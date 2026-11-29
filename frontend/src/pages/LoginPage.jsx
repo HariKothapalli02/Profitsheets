@@ -57,37 +57,27 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-[75vh] flex flex-col items-center justify-center py-8 sm:py-12 px-4 font-sans">
-
-      {/* Top Back Navigation */}
-      <div className="w-full max-w-md mb-4 flex items-center justify-between text-xs px-1">
-        <Link
-          to="/"
-          className="text-slate-500 hover:text-emerald-700 font-semibold flex items-center gap-1.5 transition-colors group"
-        >
-          <ChevronLeft className="w-4 h-4 group-hover:-translate-x-0.5 transition-transform" />
-          <span>Back to Home</span>
-        </Link>
-        <span className="inline-flex items-center gap-1 text-slate-400 font-mono text-[11px]">
-          <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-          <span>256-Bit SSL Secured</span>
-        </span>
-      </div>
-
-      {/* Main Focused Authentication Card */}
-      <div className="w-full max-w-md bg-white rounded-2xl border border-slate-200/90 shadow-sm p-6 sm:p-8 space-y-6">
-
-        {/* Brand Header */}
-        <div className="text-center space-y-2">
-          <Link to="/" className="inline-block pb-1">
-            <img
-              src="/logo.png"
-              alt="ProfitSheets"
-              className="h-9 w-auto mx-auto object-contain"
-            />
+    <div className="min-h-[70vh] flex flex-col items-center justify-center py-8 sm:py-14 px-4 font-sans">
+      <div className="w-full max-w-md space-y-6">
+        {/* Top Back Navigation */}
+        <div className="flex items-center justify-between text-xs">
+          <Link
+            to="/"
+            className="text-slate-500 hover:text-emerald-700 font-semibold flex items-center gap-1.5 transition-colors group"
+          >
+            <ChevronLeft className="w-4 h-4 group-hover:-translate-x-0.5 transition-transform" />
+            <span>Back to Home</span>
           </Link>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Sign in to ProfitSheets</h1>
-          <p className="text-xs text-slate-500">
+          <span className="inline-flex items-center gap-1 text-slate-400 font-mono text-[11px]">
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+            <span>256-Bit SSL Secured</span>
+          </span>
+        </div>
+
+        {/* Header */}
+        <div className="space-y-1.5 pt-2">
+          <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">Sign in to ProfitSheets</h1>
+          <p className="text-xs sm:text-sm text-slate-500">
             Access your watchlist, live market data, and trading portfolio.
           </p>
         </div>
@@ -116,7 +106,7 @@ export default function LoginPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="name@example.com"
-                className="w-full pl-10 pr-4 py-2.5 bg-slate-50/80 border border-slate-200 rounded-xl text-xs sm:text-sm font-semibold text-slate-900 focus:outline-none focus:ring-4 focus:ring-emerald-500/15 focus:border-emerald-600 focus:bg-white transition-all placeholder:text-slate-400"
+                className="w-full pl-10 pr-4 py-3 bg-white border border-slate-200 rounded-xl text-xs sm:text-sm font-medium text-slate-900 focus:outline-none focus:ring-4 focus:ring-emerald-500/15 focus:border-emerald-600 transition-all placeholder:text-slate-400"
               />
             </div>
           </div>
@@ -143,7 +133,7 @@ export default function LoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full pl-10 pr-10 py-2.5 bg-slate-50/80 border border-slate-200 rounded-xl text-xs sm:text-sm font-semibold text-slate-900 focus:outline-none focus:ring-4 focus:ring-emerald-500/15 focus:border-emerald-600 focus:bg-white transition-all placeholder:text-slate-400"
+                className="w-full pl-10 pr-10 py-3 bg-white border border-slate-200 rounded-xl text-xs sm:text-sm font-medium text-slate-900 focus:outline-none focus:ring-4 focus:ring-emerald-500/15 focus:border-emerald-600 transition-all placeholder:text-slate-400"
               />
               <button
                 type="button"
@@ -172,7 +162,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 active:scale-98 text-white font-bold text-xs uppercase tracking-wider rounded-xl shadow-sm hover:shadow transition-all flex items-center justify-center space-x-2 cursor-pointer"
+            className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-bold text-xs uppercase tracking-wider rounded-xl shadow-xs transition-all flex items-center justify-center space-x-2 cursor-pointer"
           >
             <span>{loading ? 'Signing in...' : 'Sign In'}</span>
             <ArrowRight className="w-4 h-4" />
@@ -180,7 +170,7 @@ export default function LoginPage() {
         </form>
 
         {/* Bottom Switch to Sign Up */}
-        <div className="text-center pt-3 border-t border-slate-100 text-xs text-slate-500">
+        <div className="text-center pt-4 border-t border-slate-200/80 text-xs text-slate-500">
           Don't have an account yet?{' '}
           <Link
             to={rawRedirect ? `/signup?redirect=${encodeURIComponent(redirectTarget)}` : '/signup'}
@@ -189,9 +179,7 @@ export default function LoginPage() {
             Create Free Account
           </Link>
         </div>
-
       </div>
-
     </div>
   );
 }

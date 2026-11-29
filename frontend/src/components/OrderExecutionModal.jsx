@@ -219,17 +219,16 @@ export default function OrderExecutionModal({
     setTimeout(() => setCopiedTag(false), 2000);
   };
 
-  const dispatchKiteBasket = (orderTag, targetWindowName) => {
+  const dispatchKiteBasket = (orderTag, targetWindowName = '_self') => {
     const rawKey = (kiteApiKey || '').trim();
     // Default to the registered Zerodha Kite App Key (or custom configured key)
     const activeKey = rawKey || 'pplopxdr29w7pa6u';
-    const targetName = targetWindowName || ('kite_basket_' + Date.now());
 
     try {
       const form = document.createElement('form');
       form.method = 'POST';
       form.action = 'https://kite.zerodha.com/connect/basket';
-      form.target = targetName;
+      form.target = targetWindowName;
 
       const apiKeyInput = document.createElement('input');
       apiKeyInput.type = 'hidden';
@@ -340,45 +339,6 @@ export default function OrderExecutionModal({
     // 2. Zerodha Kite Demat Broker Flow with Exact Lifecycle Tracking (tag must be max 8 chars for Zerodha)
     const orderTag = ('P' + Date.now().toString(36).slice(-4) + Math.random().toString(36).substring(2, 5)).toUpperCase().slice(0, 8);
 
-    // CRITICAL POP-UP BLOCKER FIX:
-    // Synchronously open the target tab reference during the live user click event!
-    // This permanently satisfies modern browser popup blocker security policies (Chrome, Safari, Edge, Firefox, Brave).
-    const targetWindowName = 'kite_basket_' + Date.now();
-    let preOpenedWindow = null;
-    try {
-      preOpenedWindow = window.open('about:blank', targetWindowName);
-      if (preOpenedWindow && preOpenedWindow.document) {
-        preOpenedWindow.document.write(`
-          <!DOCTYPE html>
-          <html>
-            <head>
-              <title>Launching Zerodha Kite...</title>
-              <meta name="viewport" content="width=device-width, initial-scale=1.0">
-              <style>
-                body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; background-color: #f8fafc; color: #1e293b; }
-                .card { text-align: center; background: white; padding: 2rem; border-radius: 1rem; border: 1px solid #e2e8f0; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1); max-width: 380px; width: 90%; }
-                .spinner { width: 36px; height: 36px; border: 3px solid #e2e8f0; border-top-color: #00965e; border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 1rem; }
-                @keyframes spin { to { transform: rotate(360deg); } }
-                h3 { margin: 0 0 0.5rem; font-size: 1.1rem; font-weight: 700; color: #0f172a; }
-                p { margin: 0; font-size: 0.85rem; color: #64748b; line-height: 1.4; }
-                .badge { display: inline-block; margin-top: 0.75rem; padding: 0.25rem 0.5rem; background: #ecfdf5; color: #065f46; border-radius: 0.375rem; font-size: 0.75rem; font-weight: 600; font-family: monospace; }
-              </style>
-            </head>
-            <body>
-              <div class="card">
-                <div class="spinner"></div>
-                <h3>Connecting to Zerodha Kite</h3>
-                <p>Preparing ${stock.symbol} ${action} ${marketSession.variety === 'amo' ? '(AMO) ' : ''}basket...</p>
-                <div class="badge">${marketSession.sessionLabel.toUpperCase()}</div>
-              </div>
-            </body>
-          </html>
-        `);
-      }
-    } catch (e) {
-      console.warn('Pre-open window blocked or failed:', e);
-    }
-
     try {
       // Step A: Save Order in MongoDB with status: 'PENDING'
       const res = await axios.post('/api/user/orders', {
@@ -400,25 +360,16 @@ export default function OrderExecutionModal({
       setManualFillPrice(priceToUse);
       setManualFillQty(Number(quantity));
 
-      // Step B: Submit order form targeting the pre-opened window!
-      dispatchKiteBasket(orderTag, targetWindowName);
-
       if (onTradeComplete) onTradeComplete();
 
-      setFeedback({
-        type: 'info',
-        msg: `Order basket launched in Zerodha Kite! Order saved as PENDING in database.`
-      });
+      // Step B: Submit order form in the same tab so Kite redirects back cleanly to /orders
+      dispatchKiteBasket(orderTag, '_self');
     } catch (err) {
-      if (preOpenedWindow) {
-        try { preOpenedWindow.close(); } catch (_) {}
-      }
       console.error('Kite order save error:', err);
       setFeedback({
         type: 'error',
         msg: err.response?.data?.error || 'Failed to record order in database.'
       });
-    } finally {
       setSubmitting(false);
     }
   };
@@ -471,11 +422,11 @@ export default function OrderExecutionModal({
 
   const modalContent = (
     <div 
-      className="fixed inset-0 top-0 left-0 right-0 bottom-0 w-screen h-screen min-h-screen z-[99999] flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4 overflow-y-auto animate-sheet-backdrop"
+      className="fixed inset-0 z-[99999] flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4 overflow-hidden animate-sheet-backdrop"
       onClick={onClose}
     >
       <div 
-        className="w-full sm:max-w-[440px] bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden border-t sm:border border-slate-200/90 flex flex-col transform transition-all animate-sheet-up max-h-[90vh] sm:max-h-[85vh] my-0 sm:my-auto"
+        className="w-full sm:max-w-[440px] bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden border-t sm:border border-slate-200/90 flex flex-col transform transition-all animate-sheet-up max-h-[92dvh] sm:max-h-[85dvh] my-0 sm:my-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Header Bar */}
@@ -487,7 +438,7 @@ export default function OrderExecutionModal({
               ? 'bg-rose-600'
               : 'bg-amber-600'
             : themeBgColor
-        } text-white px-5 pt-3 pb-3.5 sm:py-3.5 flex flex-col justify-center rounded-t-3xl sm:rounded-t-2xl transition-colors duration-200 select-none`}>
+        } shrink-0 text-white px-4 sm:px-5 pt-2.5 pb-3 sm:py-3.5 flex flex-col justify-center rounded-t-3xl sm:rounded-t-2xl transition-colors duration-200 select-none`}>
           {/* Mobile Sheet Handle Indicator */}
           <div className="w-full flex items-center justify-center pb-2 sm:hidden cursor-pointer" onClick={onClose}>
             <div className="w-10 h-1 bg-white/35 rounded-full" />
@@ -517,7 +468,7 @@ export default function OrderExecutionModal({
         </div>
 
         {/* Modal Body */}
-        <div className="p-4 sm:p-5 space-y-4 max-h-[78vh] sm:max-h-[85vh] overflow-y-auto pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:pb-5">
+        <div className="flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-5 space-y-3 sm:space-y-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pb-5">
 
           {/* ============================================================== */}
           {/* VIEW A: ACTIVE ORDER TRACKING & CONFIRMATION STAGE */}

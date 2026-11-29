@@ -77,12 +77,12 @@ export async function fetchCompanySpecificNews(symbol) {
     }
   }
 
-  // 2. For Indian stocks, query Google News RSS with Indian edition
+  // 2. For Indian stocks, query Bing News RSS (returns direct publisher article URLs)
   const queryName = COMPANY_NAMES[sym] || sym;
-  const url = `https://news.google.com/rss/search?q=${encodeURIComponent(queryName + ' stock OR share OR business OR quarterly results')}&hl=en-IN&gl=IN&ceid=IN:en`;
+  const bingUrl = `https://www.bing.com/news/search?q=${encodeURIComponent(queryName + ' share news')}&format=rss&mkt=en-IN`;
 
   try {
-    const res = await axios.get(url, {
+    const res = await axios.get(bingUrl, {
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
         'Accept': 'application/rss+xml, application/xml, text/xml, */*'
@@ -94,35 +94,40 @@ export async function fetchCompanySpecificNews(symbol) {
     const items = [];
 
     $('item').slice(0, 15).each((idx, el) => {
-      const rawTitle = $(el).find('title').text();
-      const pubDate = $(el).find('pubDate').text();
-      const description = $(el).find('description').text();
+      const title = $(el).find('title').text().trim();
+      const pubDate = $(el).find('pubDate').text().trim();
+      const rawDesc = $(el).find('description').text().trim();
+      const rawLink = $(el).find('link').text().trim();
+      const xmlSource = $(el).find('News\\:Source, source').text().trim();
 
-      // Clean title & source
-      let title = rawTitle;
-      let source = 'Financial Press';
-      if (rawTitle.includes(' - ')) {
-        const parts = rawTitle.split(' - ');
-        source = parts.pop().trim();
-        title = parts.join(' - ').trim();
+      if (!title || !rawLink) return;
+
+      // Unwrap Bing's apiclick redirect to get the direct publisher article URL
+      let directUrl = rawLink;
+      try {
+        const parsed = new URL(rawLink);
+        const target = parsed.searchParams.get('url');
+        if (target && /^https?:\/\//i.test(target)) {
+          directUrl = target;
+        }
+      } catch (_) {}
+
+      let source = xmlSource || 'Financial Press';
+      if (!xmlSource) {
+        try {
+          source = new URL(directUrl).hostname.replace(/^www\./, '');
+        } catch (_) {}
       }
 
-      // Strip HTML tags from description
-      const $desc = cheerio.load(description || '');
+      const $desc = cheerio.load(rawDesc || '');
       const cleanDesc = $desc.text().trim();
-
-      // SAFE URL: Direct Google Search for the exact headline & source.
-      // Raw Google News RSS links (news.google.com/rss/articles/CBMi...) trigger
-      // Google's anti-bot "We're sorry... automated queries" block.
-      // A clean Google Search link opens the exact article at top of Google search without any bot block.
-      const safeUrl = `https://www.google.com/search?q=${encodeURIComponent(title + ' ' + source)}`;
 
       items.push({
         id: `news_${sym}_${idx}`,
         title,
         headline: title,
         source,
-        url: safeUrl,
+        url: directUrl,
         datetime: pubDate ? new Date(pubDate).getTime() : Date.now(),
         dateStr: pubDate ? new Date(pubDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Recent',
         summary: cleanDesc.length > 20 ? cleanDesc : `${title}. Read full corporate coverage on ${source}.`,
@@ -136,7 +141,7 @@ export async function fetchCompanySpecificNews(symbol) {
       return items;
     }
   } catch (err) {
-    console.warn(`[CompanyNews] Google News RSS failed for ${sym}:`, err.message);
+    console.warn(`[CompanyNews] Bing News RSS failed for ${sym}:`, err.message);
   }
 
   // 3. Fallback: Official BSE India Corporate Announcements
