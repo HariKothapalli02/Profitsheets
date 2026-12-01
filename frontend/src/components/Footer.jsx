@@ -1,7 +1,15 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { getLastScreenSymbol } from '../utils/recentSearches';
 
 export default function Footer() {
+  const [lastScreenSymbol, setLastScreenSymbol] = useState(getLastScreenSymbol);
+
+  useEffect(() => {
+    const updateLastScreen = () => setLastScreenSymbol(getLastScreenSymbol());
+    window.addEventListener('last_screen_updated', updateLastScreen);
+    return () => window.removeEventListener('last_screen_updated', updateLastScreen);
+  }, []);
   const currentYear = new Date().getFullYear();
 
   return (
@@ -28,7 +36,7 @@ export default function Footer() {
 
           {/* Right: Clean Minimalist Nav Links */}
           <nav className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-semibold text-slate-600">
-            <Link to="/" className="hover:text-emerald-700 transition-colors">
+            <Link to={`/company/${lastScreenSymbol}`} className="hover:text-emerald-700 transition-colors">
               Screens
             </Link>
             <Link to="/watchlist" className="hover:text-emerald-700 transition-colors">

@@ -9,22 +9,29 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { getStoredWatchlist } from '../utils/watchlist';
+import { getLastScreenSymbol } from '../utils/recentSearches';
 
 export default function MobileBottomNav() {
   const location = useLocation();
   const { user } = useAuth();
   const [watchlistCount, setWatchlistCount] = useState(0);
+  const [lastScreenSymbol, setLastScreenSymbol] = useState(getLastScreenSymbol);
 
-  // Keep watchlist count synchronized
+  // Keep watchlist count & last viewed screen synchronized
   useEffect(() => {
     const updateCount = () => {
       const list = getStoredWatchlist();
       setWatchlistCount(list.length);
     };
+    const updateLastScreen = () => setLastScreenSymbol(getLastScreenSymbol());
 
     updateCount();
     window.addEventListener('watchlist_updated', updateCount);
-    return () => window.removeEventListener('watchlist_updated', updateCount);
+    window.addEventListener('last_screen_updated', updateLastScreen);
+    return () => {
+      window.removeEventListener('watchlist_updated', updateCount);
+      window.removeEventListener('last_screen_updated', updateLastScreen);
+    };
   }, []);
 
   const navItems = [
@@ -36,7 +43,7 @@ export default function MobileBottomNav() {
     },
     {
       label: 'Screens',
-      to: '/company/RELIANCE',
+      to: `/company/${lastScreenSymbol}`,
       icon: Compass,
       isActive: location.pathname.startsWith('/company')
     },

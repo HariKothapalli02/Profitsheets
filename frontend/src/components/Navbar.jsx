@@ -20,7 +20,7 @@ import {
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import { useKite } from '../context/KiteContext';
-import { getRecentSearches, addRecentSearch } from '../utils/recentSearches';
+import { getRecentSearches, addRecentSearch, getLastScreenSymbol } from '../utils/recentSearches';
 import { getStoredWatchlist } from '../utils/watchlist';
 
 export default function Navbar() {
@@ -40,18 +40,24 @@ export default function Navbar() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [watchlistCount, setWatchlistCount] = useState(0);
+  const [lastScreenSymbol, setLastScreenSymbol] = useState(getLastScreenSymbol);
 
   const navSearchRef = useRef(null);
 
-  // Update watchlist count
+  // Update watchlist count & last viewed screen
   useEffect(() => {
     const updateCount = () => {
       const list = getStoredWatchlist();
       setWatchlistCount(list.length);
     };
+    const updateLastScreen = () => setLastScreenSymbol(getLastScreenSymbol());
     updateCount();
     window.addEventListener('watchlist_updated', updateCount);
-    return () => window.removeEventListener('watchlist_updated', updateCount);
+    window.addEventListener('last_screen_updated', updateLastScreen);
+    return () => {
+      window.removeEventListener('watchlist_updated', updateCount);
+      window.removeEventListener('last_screen_updated', updateLastScreen);
+    };
   }, []);
 
   useEffect(() => {
@@ -153,7 +159,7 @@ export default function Navbar() {
               </Link>
 
               <Link
-                to="/company/RELIANCE"
+                to={`/company/${lastScreenSymbol}`}
                 className={`hover:text-slate-900 transition-colors ${location.pathname.startsWith('/company') ? 'text-emerald-600 font-extrabold' : ''}`}
               >
                 SCREENS
@@ -392,7 +398,7 @@ export default function Navbar() {
             </Link>
 
             <Link
-              to="/company/RELIANCE"
+              to={`/company/${lastScreenSymbol}`}
               onClick={() => setMobileMenuOpen(false)}
               className="flex items-center justify-between p-2.5 rounded-lg hover:bg-slate-50"
             >

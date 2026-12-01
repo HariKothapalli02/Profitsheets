@@ -34,3 +34,23 @@ export function clearRecentSearches() {
   return [];
 }
 
+const LAST_SCREEN_KEY = 'ps_last_screen_symbol';
+
+export function getLastScreenSymbol() {
+  try {
+    const val = localStorage.getItem(LAST_SCREEN_KEY);
+    return val && val.trim() ? val.trim().toUpperCase() : 'RELIANCE';
+  } catch {
+    return 'RELIANCE';
+  }
+}
+
+export function setLastScreenSymbol(symbol) {
+  if (!symbol) return;
+  const clean = symbol.trim().toUpperCase();
+  try {
+    localStorage.setItem(LAST_SCREEN_KEY, clean);
+    window.dispatchEvent(new Event('last_screen_updated'));
+  } catch {}
+}
+

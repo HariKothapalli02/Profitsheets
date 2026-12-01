@@ -37,6 +37,7 @@ import {
 import OrderExecutionModal from '../components/OrderExecutionModal';
 import AuthRequiredModal from '../components/AuthRequiredModal';
 import ScreenerChart from '../components/ScreenerChart';
+import { getLastScreenSymbol, setLastScreenSymbol } from '../utils/recentSearches';
 import { CompanyPageSkeleton } from '../components/LoadingAnimations';
 
 export default function CompanyPage() {
@@ -71,6 +72,13 @@ export default function CompanyPage() {
     setToast({ message, type });
     setTimeout(() => setToast(null), 3000);
   };
+
+  // Remember last viewed stock screen for the SCREENS tab
+  useEffect(() => {
+    if (symbol) {
+      setLastScreenSymbol(currentSymbol);
+    }
+  }, [symbol, currentSymbol]);
 
   // Watchlist synchronization
   useEffect(() => {
