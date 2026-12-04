@@ -13,7 +13,7 @@ export default function Footer() {
   const currentYear = new Date().getFullYear();
 
   return (
-    <footer className="bg-white border-t border-slate-200/90 mt-auto font-sans text-slate-600">
+    <footer className="bg-white border-t border-slate-100 mt-auto font-sans text-slate-600">
       <div className="w-full max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 pt-6 pb-36 md:py-6">
         
         {/* Main Single Row: Brand & Inline Navigation */}

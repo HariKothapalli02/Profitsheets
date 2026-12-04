@@ -68,7 +68,7 @@ export async function fetchCompanySpecificNews(symbol) {
           summary: `${a.title}. Verified corporate financial reporting via ${a.publisher || 'Financial Press'}.`,
           image: 'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=600&q=80',
           category: 'Corporate Update'
-        }));
+        })).sort((a, b) => (b.datetime || 0) - (a.datetime || 0));
         newsCache.set(sym, { items, ts: Date.now() });
         return items;
       }
@@ -137,6 +137,7 @@ export async function fetchCompanySpecificNews(symbol) {
     });
 
     if (items.length > 0) {
+      items.sort((a, b) => (b.datetime || 0) - (a.datetime || 0));
       newsCache.set(sym, { items, ts: Date.now() });
       return items;
     }
@@ -159,7 +160,7 @@ export async function fetchCompanySpecificNews(symbol) {
         summary: b.summary || `${b.headline}. Official regulatory announcement filed under Regulation 30.`,
         image: 'https://images.unsplash.com/photo-1590283603385-17ffb3a7f29f?auto=format&fit=crop&w=600&q=80',
         category: b.type || 'Regulatory Disclosure'
-      }));
+      })).sort((a, b) => (b.datetime || 0) - (a.datetime || 0));
       newsCache.set(sym, { items: bseNews, ts: Date.now() });
       return bseNews;
     }

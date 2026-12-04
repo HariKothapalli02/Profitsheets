@@ -105,11 +105,11 @@ export default function WatchlistPage() {
   return (
     <div className="space-y-6 w-full max-w-[1720px] mx-auto pb-6 sm:pb-8 font-sans">
       
-      {/* 1. Header (Unslopped, Clean Origin-UI Style) */}
-      <div className="reveal-init bg-white rounded-xl border border-slate-200/90 p-5 sm:p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {/* 1. Header (Modern Fintech Style) */}
+      <div className="reveal-init bg-white rounded-3xl border border-slate-100 p-5 sm:p-6 shadow-[0_2px_16px_rgba(0,0,0,0.03)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center space-x-2 text-xs font-semibold text-slate-500 mb-1">
-            <Bookmark className="w-3.5 h-3.5 text-emerald-600 fill-emerald-600" />
+            <Bookmark className="w-3.5 h-3.5 text-[#00b386] fill-[#00b386]" />
             <span className="uppercase tracking-wider">PORTFOLIO WATCHLIST</span>
           </div>
           <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">

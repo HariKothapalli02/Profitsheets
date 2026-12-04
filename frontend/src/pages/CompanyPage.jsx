@@ -215,15 +215,15 @@ export default function CompanyPage() {
   return (
     <div className="space-y-4 w-full max-w-[1720px] mx-auto pb-6 md:pb-8 font-sans">
       
-      {/* 1. TOP HEADER & LIVE EXCHANGE TICK CARD */}
-      <div className="reveal-init bg-white rounded-xl border border-slate-200/90 p-3.5 sm:p-6 shadow-xs space-y-3.5 sm:space-y-5">
+      {/* 1. TOP HEADER & LIVE EXCHANGE TICK CARD (Modern Fintech) */}
+      <div className="reveal-init bg-white rounded-3xl border border-slate-100 p-4 sm:p-6 shadow-[0_2px_16px_rgba(0,0,0,0.03)] space-y-4 sm:space-y-5">
         
         {/* Main Header Container */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3.5 sm:gap-5 pb-3.5 sm:pb-5 border-b border-slate-100">
           
           {/* Left Column: Identity & Badges */}
           <div className="flex items-start space-x-3 sm:space-x-3.5 min-w-0">
-            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-slate-100 border border-slate-200 text-slate-800 flex items-center justify-center font-black text-sm sm:text-base shrink-0 tracking-tight select-none">
+            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-[#f6f7f9] text-slate-900 flex items-center justify-center font-bold text-sm sm:text-base shrink-0 tracking-tight select-none">
               {data.symbol === 'RELIANCE' ? '₹' : (data.symbol === 'NVDA' ? '$' : data.symbol.substring(0, 2))}
             </div>
 
@@ -313,12 +313,12 @@ export default function CompanyPage() {
               </button>
             </div>
 
-            {/* Quick Action Buttons Group (Direct BUY & SELL) */}
-            <div className="grid grid-cols-2 gap-2 w-full sm:w-auto sm:flex sm:items-center">
+            {/* Quick Action Buttons Group (Direct BUY & SELL - Groww/Kite Style) */}
+            <div className="grid grid-cols-2 gap-2.5 w-full sm:w-auto sm:flex sm:items-center">
               <button
                 type="button"
                 onClick={() => handleOpenOrder('BUY')}
-                className="w-full sm:w-auto px-4 py-2 rounded-lg bg-[#00965e] hover:bg-[#007f50] active:scale-[0.98] text-white font-bold text-xs tracking-wider shadow-xs transition-all cursor-pointer flex items-center justify-center gap-1.5 min-h-[38px]"
+                className="w-full sm:w-auto px-5 py-2.5 rounded-full bg-[#00b386] hover:bg-[#009973] active:scale-[0.98] text-white font-bold text-xs tracking-wider shadow-xs transition-all cursor-pointer flex items-center justify-center gap-1.5 min-h-[40px]"
               >
                 <ArrowUpRight className="w-3.5 h-3.5" />
                 <span>BUY</span>
@@ -327,7 +327,7 @@ export default function CompanyPage() {
               <button
                 type="button"
                 onClick={() => handleOpenOrder('SELL')}
-                className="w-full sm:w-auto px-4 py-2 rounded-lg bg-[#df1d44] hover:bg-[#c21437] active:scale-[0.98] text-white font-bold text-xs tracking-wider shadow-xs transition-all cursor-pointer flex items-center justify-center gap-1.5 min-h-[38px]"
+                className="w-full sm:w-auto px-5 py-2.5 rounded-full bg-[#eb5b3c] hover:bg-[#d6492a] active:scale-[0.98] text-white font-bold text-xs tracking-wider shadow-xs transition-all cursor-pointer flex items-center justify-center gap-1.5 min-h-[40px]"
               >
                 <ArrowDownRight className="w-3.5 h-3.5" />
                 <span>SELL</span>
@@ -336,26 +336,26 @@ export default function CompanyPage() {
           </div>
         </div>
 
-        {/* 2. REAL INSTITUTIONAL KEY STATS MATRIX */}
-        <div className="reveal-init stagger-1 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-2.5 pt-0.5">
-          <div className="bg-slate-50/80 hover:bg-slate-100/70 p-2 sm:p-2.5 rounded-xl border border-slate-200/80 transition-colors">
+        {/* 2. KEY STATS MATRIX */}
+        <div className="reveal-init stagger-1 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3 pt-0.5">
+          <div className="bg-[#f6f7f9]/80 hover:bg-[#f6f7f9] p-2.5 sm:p-3 rounded-2xl transition-colors">
             <span className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider block truncate">Market Cap</span>
-            <p className="font-mono font-black text-slate-900 text-xs sm:text-sm mt-0.5 tabular-nums truncate">{data.marketCap || '-'}</p>
+            <p className="font-mono font-bold text-slate-900 text-xs sm:text-sm mt-0.5 tabular-nums truncate">{data.marketCap || '-'}</p>
           </div>
 
-          <div className="bg-slate-50/80 hover:bg-slate-100/70 p-2 sm:p-2.5 rounded-xl border border-slate-200/80 transition-colors">
+          <div className="bg-[#f6f7f9]/80 hover:bg-[#f6f7f9] p-2.5 sm:p-3 rounded-2xl transition-colors">
             <span className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider block truncate">Stock P/E</span>
-            <p className="font-mono font-black text-slate-900 text-xs sm:text-sm mt-0.5 tabular-nums truncate">{data.stockPE || '24.5'}</p>
+            <p className="font-mono font-bold text-slate-900 text-xs sm:text-sm mt-0.5 tabular-nums truncate">{data.stockPE || '24.5'}</p>
           </div>
 
-          <div className="bg-slate-50/80 hover:bg-slate-100/70 p-2 sm:p-2.5 rounded-xl border border-slate-200/80 transition-colors">
+          <div className="bg-[#f6f7f9]/80 hover:bg-[#f6f7f9] p-2.5 sm:p-3 rounded-2xl transition-colors">
             <span className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider block truncate">ROCE / ROE</span>
-            <p className="font-mono font-black text-emerald-700 text-xs sm:text-sm mt-0.5 tabular-nums truncate">{data.roce || '21.4%'} / {data.roe || '18.5%'}</p>
+            <p className="font-mono font-bold text-[#00b386] text-xs sm:text-sm mt-0.5 tabular-nums truncate">{data.roce || '21.4%'} / {data.roe || '18.5%'}</p>
           </div>
 
-          <div className="bg-slate-50/80 hover:bg-slate-100/70 p-2 sm:p-2.5 rounded-xl border border-slate-200/80 transition-colors">
+          <div className="bg-[#f6f7f9]/80 hover:bg-[#f6f7f9] p-2.5 sm:p-3 rounded-2xl transition-colors">
             <span className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider block truncate">Book Value</span>
-            <p className="font-mono font-black text-slate-900 text-xs sm:text-sm mt-0.5 tabular-nums truncate">
+            <p className="font-mono font-bold text-slate-900 text-xs sm:text-sm mt-0.5 tabular-nums truncate">
               {data.bookValue ? data.bookValue.replace(/₹/g, currencySymbol) : `${currencySymbol} 112.50`}
             </p>
           </div>

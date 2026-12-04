@@ -389,58 +389,58 @@ export default function HomePage() {
     <div className="space-y-4 sm:space-y-8 pb-6 sm:pb-8 font-sans text-slate-900">
 
       {/* 1. TOP MARKET PULSE & BENCHMARK INDICES BAR */}
-      <section className="reveal-init bg-white rounded-2xl border border-slate-200/90 p-3 sm:p-5 shadow-xs space-y-3">
+      <section className="reveal-init bg-white rounded-3xl border border-slate-100 p-3.5 sm:p-5 shadow-[0_2px_16px_rgba(0,0,0,0.03)] space-y-3.5">
 
         {/* Responsive Header Bar */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 sm:pb-3 border-b border-slate-100">
-          <div className="flex items-center justify-between sm:justify-start space-x-2">
-            <div className="flex items-center space-x-1.5 px-2.5 py-1 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-mono">
+          <div className="flex items-center justify-between sm:justify-start space-x-2.5">
+            <div className="flex items-center space-x-1.5 px-3 py-1 rounded-full bg-[#00b386]/10 text-[#00b386] text-[11px] font-mono">
               <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#00b386] opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-[#00b386]"></span>
               </span>
-              <span className="font-bold tracking-wider">MARKET PULSE</span>
+              <span className="font-bold tracking-wider">MARKETS LIVE</span>
             </div>
 
-            <div className="flex items-center space-x-1.5 text-[11px] text-slate-500 font-mono bg-slate-50 px-2 py-0.5 rounded-md border border-slate-200/80">
-              <span className="text-emerald-700 font-semibold">{marketPulse?.breadth?.advances || '1,482 Adv'}</span>
+            <div className="flex items-center space-x-1.5 text-[11px] text-slate-500 font-mono bg-[#f6f7f9] px-2.5 py-1 rounded-full">
+              <span className="text-[#00b386] font-semibold">{marketPulse?.breadth?.advances || '1,482 Adv'}</span>
               <span className="text-slate-300">/</span>
-              <span className="text-rose-600 font-semibold">{marketPulse?.breadth?.declines || '984 Dec'}</span>
+              <span className="text-[#eb5b3c] font-semibold">{marketPulse?.breadth?.declines || '984 Dec'}</span>
             </div>
           </div>
 
           {/* Full-width Segmented Tab Control on Mobile */}
-          <div className="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl text-xs sm:flex sm:space-x-1 sm:w-auto">
+          <div className="grid grid-cols-3 gap-1 bg-[#f6f7f9] p-1 rounded-full text-xs sm:flex sm:space-x-1 sm:w-auto">
             <button
               onClick={() => setIndexTab('BENCHMARK')}
-              className={`py-1.5 px-2 sm:px-3 sm:py-1 rounded-lg text-center transition-all cursor-pointer text-[11px] sm:text-xs font-medium ${indexTab === 'BENCHMARK' ? 'bg-white text-slate-900 shadow-xs font-semibold' : 'text-slate-600 hover:text-slate-900'
+              className={`py-1.5 px-3 sm:px-3.5 sm:py-1 rounded-full text-center transition-all cursor-pointer text-[11px] sm:text-xs font-medium ${indexTab === 'BENCHMARK' ? 'bg-white text-slate-900 shadow-xs font-semibold' : 'text-slate-500 hover:text-slate-900'
                 }`}
             >
-              Benchmark
+              Indices
             </button>
             <button
               onClick={() => setIndexTab('SECTORS')}
-              className={`py-1.5 px-2 sm:px-3 sm:py-1 rounded-lg text-center transition-all cursor-pointer text-[11px] sm:text-xs font-medium ${indexTab === 'SECTORS' ? 'bg-white text-slate-900 shadow-xs font-semibold' : 'text-slate-600 hover:text-slate-900'
+              className={`py-1.5 px-3 sm:px-3.5 sm:py-1 rounded-full text-center transition-all cursor-pointer text-[11px] sm:text-xs font-medium ${indexTab === 'SECTORS' ? 'bg-white text-slate-900 shadow-xs font-semibold' : 'text-slate-500 hover:text-slate-900'
                 }`}
             >
-              Sector Heat
+              Sectors
             </button>
             <button
               onClick={() => setIndexTab('GLOBAL')}
-              className={`py-1.5 px-2 sm:px-3 sm:py-1 rounded-lg text-center transition-all cursor-pointer text-[11px] sm:text-xs font-medium ${indexTab === 'GLOBAL' ? 'bg-white text-slate-900 shadow-xs font-semibold' : 'text-slate-600 hover:text-slate-900'
+              className={`py-1.5 px-3 sm:px-3.5 sm:py-1 rounded-full text-center transition-all cursor-pointer text-[11px] sm:text-xs font-medium ${indexTab === 'GLOBAL' ? 'bg-white text-slate-900 shadow-xs font-semibold' : 'text-slate-500 hover:text-slate-900'
                 }`}
             >
-              Global Macro
+              Global
             </button>
           </div>
         </div>
 
         {/* Dynamic Indices: Symmetrical 2x2 Grid on Mobile, 4-Col Grid on Desktop */}
         {indexTab === 'BENCHMARK' && (
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
             {indicesLoading && indices.length === 0 ? (
               [1, 2, 3, 4].map(n => (
-                <div key={n} className="h-20 rounded-xl bg-slate-50 border border-slate-100 p-3 animate-pulse"></div>
+                <div key={n} className="h-20 rounded-2xl bg-[#f6f7f9] p-3 animate-pulse"></div>
               ))
             ) : (
               indices.map((idx, i) => {
@@ -448,14 +448,14 @@ export default function HomePage() {
                 return (
                   <div
                     key={i}
-                    className="bg-slate-50/70 hover:bg-white rounded-xl p-2.5 sm:p-3 border border-slate-200/90 transition-all flex flex-col justify-between space-y-1.5 group"
+                    className="bg-[#f6f7f9]/80 hover:bg-[#f6f7f9] rounded-2xl p-3 sm:p-3.5 transition-all flex flex-col justify-between space-y-2 group"
                   >
                     <div className="flex items-center justify-between">
-                      <div className="flex items-center space-x-1 min-w-0">
+                      <div className="flex items-center space-x-1.5 min-w-0">
                         <span className="font-bold text-slate-900 text-xs sm:text-sm truncate">
                           {idx.symbol}
                         </span>
-                        <span className="text-[9px] font-mono uppercase px-1 py-0.2 rounded bg-slate-200/60 text-slate-600">
+                        <span className="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded-full bg-white text-slate-500">
                           {idx.exchange}
                         </span>
                       </div>
@@ -464,11 +464,11 @@ export default function HomePage() {
                       </div>
                     </div>
 
-                    <div className="flex items-baseline justify-between pt-1 border-t border-slate-100">
+                    <div className="flex items-baseline justify-between pt-1">
                       <span className="text-xs sm:text-sm font-bold font-mono text-slate-900 tabular-nums">
                         {Number(idx.price || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </span>
-                      <span className={`text-[10px] sm:text-xs font-mono font-bold inline-flex items-center px-1.5 py-0.5 rounded ${isPositive ? 'text-emerald-700 bg-emerald-50 border border-emerald-200/60' : 'text-rose-700 bg-rose-50 border border-rose-200/60'
+                      <span className={`text-[10px] sm:text-xs font-mono font-bold inline-flex items-center px-2 py-0.5 rounded-full ${isPositive ? 'text-[#00b386] bg-[#00b386]/10' : 'text-[#eb5b3c] bg-[#eb5b3c]/10'
                         }`}>
                         {isPositive ? '+' : ''}{Number(idx.changePercent || 0).toFixed(2)}%
                       </span>
@@ -567,38 +567,38 @@ export default function HomePage() {
         </div>
       )}
 
-      {/* 2. INSTITUTIONAL HERO SECTION */}
-      <section className="reveal-init stagger-1 relative overflow-hidden rounded-2xl sm:rounded-3xl border border-slate-200/90 bg-gradient-to-b from-white via-slate-50/40 to-white p-4 sm:p-9 text-center space-y-4 sm:space-y-6 shadow-xs">
+      {/* 2. GROWW-STYLE MODERN FINTECH HERO SECTION */}
+      <section className="reveal-init stagger-1 relative overflow-hidden rounded-3xl bg-[#f6f7f9]/80 border border-slate-100 p-5 sm:p-10 text-center space-y-5 sm:space-y-6">
         {/* Ambient Gradient Glow Backdrop */}
-        <div className="absolute -top-24 -left-24 w-80 h-80 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none animate-pulse-glow"></div>
-        <div className="absolute -bottom-24 -right-24 w-80 h-80 bg-teal-500/10 rounded-full blur-3xl pointer-events-none animate-pulse-glow" style={{ animationDelay: '1.5s' }}></div>
+        <div className="absolute -top-24 -left-24 w-80 h-80 bg-[#00b386]/10 rounded-full blur-3xl pointer-events-none animate-pulse-glow"></div>
+        <div className="absolute -bottom-24 -right-24 w-80 h-80 bg-teal-400/10 rounded-full blur-3xl pointer-events-none animate-pulse-glow" style={{ animationDelay: '1.5s' }}></div>
 
-        <div className="relative max-w-5xl mx-auto space-y-3.5 sm:space-y-5">
+        <div className="relative max-w-4xl mx-auto space-y-4 sm:space-y-5">
 
-          {/* Institutional Telemetry Pill */}
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50/90 border border-emerald-200/80 shadow-2xs">
+          {/* Fintech Telemetry Pill */}
+          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white border border-slate-200/70 shadow-2xs">
             <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#00b386] opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-[#00b386]"></span>
             </span>
-            <span className="text-[10px] sm:text-xs font-bold text-emerald-800 tracking-wider font-mono">
-              INSTITUTIONAL EQUITIES SCREENER • REAL-TIME NSE & BSE
+            <span className="text-[10px] sm:text-xs font-bold text-slate-700 tracking-wider font-mono">
+              NSE & BSE LIVE • ZERO-CLUTTER INVESTING
             </span>
           </div>
 
-          {/* High-Authority Headline & Subtitle */}
-          <div className="space-y-1.5 sm:space-y-2">
-            <h1 className="text-xl sm:text-3xl lg:text-4xl font-extrabold text-slate-900 tracking-tight leading-[1.2]">
-              Search, Screen & Analyze Indian Equities with <span className="bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 bg-clip-text text-transparent">Audited Precision</span>
+          {/* Clean Fintech Headline & Subtitle */}
+          <div className="space-y-2">
+            <h1 className="text-2xl sm:text-4xl lg:text-[42px] font-bold text-[#12161c] tracking-tight leading-[1.15]">
+              All Things Stocks. <span className="text-[#00b386]">Simple & Real-Time.</span>
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 max-w-2xl mx-auto leading-relaxed">
-              Real-time ticks, 3-year audited financial statements, verified BSE corporate disclosures, and 1-click Zerodha Kite order execution across 4,000+ listed equities.
+              Live prices, clean candlestick charts, audited financials, and 1-click Zerodha Kite or virtual paper trading across 4,000+ stocks.
             </p>
           </div>
 
-          {/* Omnibar Command Search Palette */}
-          <div className="relative text-left max-w-3xl mx-auto pt-1" ref={searchRef}>
-            <div className="relative flex items-center bg-white/95 backdrop-blur-sm rounded-xl sm:rounded-2xl border border-slate-300 shadow-sm hover:border-slate-400 focus-within:border-emerald-600 focus-within:ring-4 focus-within:ring-emerald-500/15 focus-within:shadow-md transition-all duration-200 p-1 sm:p-1.5">
+          {/* Pill Command Search Bar */}
+          <div className="relative text-left max-w-2xl mx-auto pt-1" ref={searchRef}>
+            <div className="relative flex items-center bg-white rounded-full border border-slate-200/90 shadow-[0_6px_24px_rgba(0,0,0,0.05)] hover:border-slate-300 focus-within:border-[#00b386] focus-within:ring-4 focus-within:ring-[#00b386]/15 transition-all duration-200 px-2 py-1">
               <div className="pl-3 sm:pl-3.5 pr-2 text-slate-400 flex items-center">
                 {loading ? (
                   <Loader2 className="w-4 h-4 sm:w-5 sm:h-5 animate-spin text-emerald-600" />

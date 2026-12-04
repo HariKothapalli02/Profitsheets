@@ -20,7 +20,7 @@ import SupportPage from './pages/SupportPage';
 
 export default function App() {
   return (
-    <div className="min-h-screen flex flex-col bg-[#f8fafc] text-slate-900 font-sans antialiased">
+    <div className="min-h-screen flex flex-col bg-white text-[#12161c] font-sans antialiased">
       {/* Global Scroll-to-Top Enforcer on all route changes */}
       <ScrollToTop />
 
