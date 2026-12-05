@@ -4,61 +4,78 @@ import { getDetailedFinancialStatements, fetchYahooMarketCap, generateFallbackSt
 import { fetchBseCorporateAnnouncements, getBseScripCode } from './bseAnnouncements.js';
 import { mongoDao } from './mongo.js';
 
+const inFlightFinancials = new Map();
+
 // Real-Time Financial Provider with MongoDB Atlas 24-Hour Cache Shield
 export async function getCompanyFinancials(symbol, eodhdApiKey = process.env.EODHD_API_KEY || null) {
   const sym = (symbol || '').trim().toUpperCase().replace('.NS', '').replace('.BO', '');
+  if (inFlightFinancials.has(sym)) {
+    return inFlightFinancials.get(sym);
+  }
+  const task = _getCompanyFinancialsInternal(sym, eodhdApiKey).finally(() => {
+    inFlightFinancials.delete(sym);
+  });
+  inFlightFinancials.set(sym, task);
+  return task;
+}
+
+async function _getCompanyFinancialsInternal(sym, eodhdApiKey = process.env.EODHD_API_KEY || null) {
   const info = ANGEL_TOKENS[sym] || { token: '', exchange: 'NSE', name: `${sym} Limited` };
   const bseCode = getBseScripCode(sym);
 
-  // 1. Check MongoDB Atlas Cache first (24-Hour TTL)
-  const cached = await mongoDao.getCachedFinancials(sym);
-
-  // 2. Concurrently fetch fresh live market quote (real-time price, day change & volume)
-  let quote = null;
-  try {
-    quote = await fetchAngelMarketQuote(sym);
-  } catch (e) {
-    quote = null;
-  }
-
-  if (!quote || !quote.price) {
-    try {
-      const liveQ = await fetchLiveQuote(sym);
-      if (liveQ && liveQ.price) {
-        quote = {
-          symbol: sym,
-          token: info.token,
-          name: sym === 'TATAMOTORS' ? 'Tata Motors Limited' : (liveQ.name || info.name),
-          exchange: liveQ.exchange || info.exchange,
-          currency: liveQ.currency || (['AAPL', 'NVDA', 'MSFT', 'TSLA', 'GOOGL', 'AMZN', 'META'].includes(sym.toUpperCase()) ? 'USD' : 'INR'),
-          currencySymbol: liveQ.currencySymbol || (['AAPL', 'NVDA', 'MSFT', 'TSLA', 'GOOGL', 'AMZN', 'META'].includes(sym.toUpperCase()) ? '$' : '₹'),
-          price: liveQ.price,
-          open: liveQ.open,
-          high: liveQ.high,
-          low: liveQ.low,
-          previousClose: liveQ.previousClose,
-          todayOpen: liveQ.todayOpen,
-          todayClose: liveQ.todayClose,
-          todayHigh: liveQ.todayHigh,
-          todayLow: liveQ.todayLow,
-          yesterdayOpen: liveQ.yesterdayOpen,
-          yesterdayClose: liveQ.yesterdayClose,
-          yesterdayHigh: liveQ.yesterdayHigh,
-          yesterdayLow: liveQ.yesterdayLow,
-          today: liveQ.today,
-          yesterday: liveQ.yesterday,
-          change: liveQ.change,
-          changePercent: liveQ.changePercent,
-          volume: liveQ.volume,
-          fiftyTwoWeekHigh: liveQ.fiftyTwoWeekHigh,
-          fiftyTwoWeekLow: liveQ.fiftyTwoWeekLow,
-          marketCap: liveQ.marketCap
-        };
+  // 1 & 2. Concurrently check MongoDB Atlas 24h Cache AND fetch fresh live quote
+  const [cached, angelOrLiveQuote] = await Promise.all([
+    mongoDao.getCachedFinancials(sym),
+    (async () => {
+      let q = null;
+      try {
+        q = await fetchAngelMarketQuote(sym);
+      } catch (e) {
+        q = null;
       }
-    } catch (e) {
-      console.warn(`Quote fetch notice for ${sym}:`, e.message);
-    }
-  }
+      if (!q || !q.price) {
+        try {
+          const liveQ = await fetchLiveQuote(sym);
+          if (liveQ && liveQ.price) {
+            q = {
+              symbol: sym,
+              token: info.token,
+              name: sym === 'TATAMOTORS' ? 'Tata Motors Limited' : (liveQ.name || info.name),
+              exchange: liveQ.exchange || info.exchange,
+              currency: liveQ.currency || (['AAPL', 'NVDA', 'MSFT', 'TSLA', 'GOOGL', 'AMZN', 'META'].includes(sym.toUpperCase()) ? 'USD' : 'INR'),
+              currencySymbol: liveQ.currencySymbol || (['AAPL', 'NVDA', 'MSFT', 'TSLA', 'GOOGL', 'AMZN', 'META'].includes(sym.toUpperCase()) ? '$' : '₹'),
+              price: liveQ.price,
+              open: liveQ.open,
+              high: liveQ.high,
+              low: liveQ.low,
+              previousClose: liveQ.previousClose,
+              todayOpen: liveQ.todayOpen,
+              todayClose: liveQ.todayClose,
+              todayHigh: liveQ.todayHigh,
+              todayLow: liveQ.todayLow,
+              yesterdayOpen: liveQ.yesterdayOpen,
+              yesterdayClose: liveQ.yesterdayClose,
+              yesterdayHigh: liveQ.yesterdayHigh,
+              yesterdayLow: liveQ.yesterdayLow,
+              today: liveQ.today,
+              yesterday: liveQ.yesterday,
+              change: liveQ.change,
+              changePercent: liveQ.changePercent,
+              volume: liveQ.volume,
+              fiftyTwoWeekHigh: liveQ.fiftyTwoWeekHigh,
+              fiftyTwoWeekLow: liveQ.fiftyTwoWeekLow,
+              marketCap: liveQ.marketCap
+            };
+          }
+        } catch (e) {
+          console.warn(`Quote fetch notice for ${sym}:`, e.message);
+        }
+      }
+      return q;
+    })()
+  ]);
+
+  let quote = angelOrLiveQuote;
 
   if (!quote || !quote.price) {
     const fq = generateFallbackQuote(sym);

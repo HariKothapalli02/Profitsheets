@@ -104,6 +104,49 @@ export default function CompanyPage() {
     if (currentSymbol) addRecentSearch(currentSymbol);
   }, [currentSymbol]);
 
+  // Automatic 10-second live price polling (paused when browser tab is hidden)
+  useEffect(() => {
+    if (!currentSymbol) return;
+    let isMounted = true;
+
+    const pollLiveQuote = async () => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      try {
+        const res = await axios.get(`/api/stocks/quote?symbol=${encodeURIComponent(currentSymbol)}`, { timeout: 8000 });
+        const q = res.data;
+        if (!isMounted || !q || q.currentPrice === undefined) return;
+        setData((prev) => {
+          if (!prev) return prev;
+          return {
+            ...prev,
+            currentPrice: q.currentPrice ?? prev.currentPrice,
+            change: q.change ?? prev.change,
+            changePercent: q.changePercent ?? prev.changePercent,
+            previousClose: q.previousClose ?? prev.previousClose,
+            todayOpen: q.open ?? prev.todayOpen,
+            todayHigh: q.high ?? prev.todayHigh,
+            todayLow: q.low ?? prev.todayLow,
+            volume: q.volume ?? prev.volume
+          };
+        });
+      } catch (_) {}
+    };
+
+    const intervalId = setInterval(pollLiveQuote, 10000);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        pollLiveQuote();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      isMounted = false;
+      clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [currentSymbol]);
+
   const fetchCompanyData = async (retryCount = 0) => {
     setLoading(true);
     try {

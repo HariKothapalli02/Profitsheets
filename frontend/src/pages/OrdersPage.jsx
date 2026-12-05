@@ -261,7 +261,7 @@ export default function OrdersPage({ onGoToMarkets }) {
             Order Execution & Trade Journal
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Real-time tracking of order lifecycles (Pending $\rightarrow$ Executed) for Zerodha Kite and Demo paper trading.
+            Real-time tracking of order lifecycles (Pending → Executed) for Zerodha Kite and Demo paper trading.
           </p>
         </div>
 

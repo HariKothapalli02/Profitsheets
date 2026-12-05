@@ -25,6 +25,19 @@ const app = express();
 const PORT = process.env.PORT || 5000;
 const JWT_SECRET = process.env.JWT_SECRET || 'profitsheets_jwt_secret_default_key_2026';
 const FINNHUB_KEY = process.env.FINNHUB_API_KEY || 'dbrlm59r01qvp4idnnn0dbrlm59r01qvp4idnnng';
+const ADMIN_EMAILS = new Set(
+  (process.env.ADMIN_EMAILS || '')
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean)
+);
+
+function isAdminUser(user) {
+  if (!user) return false;
+  if (user.role === 'admin') return true;
+  if (user.email && ADMIN_EMAILS.has(String(user.email).trim().toLowerCase())) return true;
+  return false;
+}
 
 app.use(cors());
 app.use(express.json());
@@ -68,6 +81,22 @@ function authenticateToken(req, res, next) {
   });
 }
 
+async function requireAdmin(req, res, next) {
+  try {
+    if (!req.user?.id) {
+      return res.status(401).json({ error: 'Authentication required' });
+    }
+    const user = await mongoDao.findUserById(req.user.id);
+    if (!user || !isAdminUser(user)) {
+      return res.status(403).json({ error: 'Admin privileges required' });
+    }
+    req.adminUser = user;
+    next();
+  } catch (err) {
+    return res.status(500).json({ error: 'Failed to verify admin privileges' });
+  }
+}
+
 // -------------------------------------------------------------
 // AUTHENTICATION ROUTES (MONGODB)
 // -------------------------------------------------------------
@@ -103,7 +132,14 @@ app.post('/api/auth/register', async (req, res) => {
     res.status(201).json({
       message: 'Account created successfully',
       token,
-      user: { id: newUser.id, name: newUser.name, email: newUser.email, walletBalance: newUser.walletBalance }
+      user: {
+        id: newUser.id,
+        name: newUser.name,
+        email: newUser.email,
+        role: isAdminUser(newUser) ? 'admin' : 'user',
+        isAdmin: isAdminUser(newUser),
+        walletBalance: newUser.walletBalance
+      }
     });
   } catch (err) {
     console.error('Register error:', err);
@@ -133,7 +169,14 @@ app.post('/api/auth/login', async (req, res) => {
     res.json({
       message: 'Login successful',
       token,
-      user: { id: user.id, name: user.name, email: user.email, walletBalance: user.walletBalance || 500000.00 }
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: isAdminUser(user) ? 'admin' : (user.role || 'user'),
+        isAdmin: isAdminUser(user),
+        walletBalance: user.walletBalance || 500000.00
+      }
     });
   } catch (err) {
     console.error('Login error:', err);
@@ -151,6 +194,8 @@ app.get('/api/auth/me', authenticateToken, async (req, res) => {
         id: user.id,
         name: user.name,
         email: user.email,
+        role: isAdminUser(user) ? 'admin' : (user.role || 'user'),
+        isAdmin: isAdminUser(user),
         walletBalance: user.walletBalance || 500000.00,
         createdAt: user.createdAt
       }
@@ -518,7 +563,7 @@ app.get('/api/stocks/bse-announcements', async (req, res) => {
 });
 
 // Provider status & configuration
-app.get('/api/config/providers', async (req, res) => {
+app.get('/api/config/providers', authenticateToken, requireAdmin, async (req, res) => {
   const eodhdKey = await mongoDao.getSetting('eodhd_api_key', process.env.EODHD_API_KEY || '');
   res.json({
     bseAnnouncements: { active: true, source: 'Official BSE India Corporate API (Free)' },
@@ -527,7 +572,7 @@ app.get('/api/config/providers', async (req, res) => {
   });
 });
 
-app.post('/api/config/eodhd', async (req, res) => {
+app.post('/api/config/eodhd', authenticateToken, requireAdmin, async (req, res) => {
   const { eodhd_api_key } = req.body;
   const clean = (eodhd_api_key || '').trim();
   await mongoDao.setSetting('eodhd_api_key', clean);
@@ -608,21 +653,23 @@ app.get('/api/user/watchlist/details', authenticateToken, async (req, res) => {
     const quotes = await Promise.all(
       (list || []).map(async (sym) => {
         try {
-          const fin = await getCompanyFinancials(sym);
+          const q = await fetchLiveQuote(sym);
           return {
             symbol: sym,
-            name: fin.name || sym,
-            currentPrice: fin.currentPrice || 0,
-            change: fin.change || 0,
-            changePercent: fin.changePercent || 0,
-            exchange: fin.exchange || 'NSE',
-            high: fin.high || 0,
-            low: fin.low || 0,
-            volume: fin.volume || 0,
-            sector: fin.sector || 'Equities'
+            name: q.name || sym,
+            currentPrice: q.price || 0,
+            change: q.change || 0,
+            changePercent: q.changePercent || 0,
+            exchange: q.exchange || 'NSE',
+            currency: q.currency || 'INR',
+            currencySymbol: q.currencySymbol || (q.currency === 'USD' ? '$' : '₹'),
+            high: q.high || 0,
+            low: q.low || 0,
+            volume: q.volume || 0,
+            sector: 'Equities'
           };
         } catch (e) {
-          return { symbol: sym, name: sym, currentPrice: 0, change: 0, changePercent: 0, exchange: 'NSE' };
+          return { symbol: sym, name: sym, currentPrice: 0, change: 0, changePercent: 0, exchange: 'NSE', currency: 'INR', currencySymbol: '₹' };
         }
       })
     );
@@ -642,18 +689,23 @@ app.post('/api/stocks/batch', async (req, res) => {
       symbols.slice(0, 30).map(async (sym) => {
         try {
           const cleanSym = String(sym).trim().toUpperCase();
-          const fin = await getCompanyFinancials(cleanSym);
+          const q = await fetchLiveQuote(cleanSym);
+          const curr = q.currency || 'INR';
+          const currSym = q.currencySymbol || (curr === 'USD' ? '$' : '₹');
           return {
             symbol: cleanSym,
-            name: fin.name || cleanSym,
-            currentPrice: fin.currentPrice || 0,
-            change: fin.change || 0,
-            changePercent: fin.changePercent || 0,
-            exchange: fin.exchange || 'NSE',
-            high: fin.high || 0,
-            low: fin.low || 0,
-            volume: fin.volume || 0,
-            highLow: fin.highLow || '-'
+            name: q.name || cleanSym,
+            currentPrice: q.price || 0,
+            previousClose: q.previousClose || 0,
+            change: q.change || 0,
+            changePercent: q.changePercent || 0,
+            exchange: q.exchange || 'NSE',
+            currency: curr,
+            currencySymbol: currSym,
+            high: q.high || 0,
+            low: q.low || 0,
+            volume: q.volume || 0,
+            highLow: (q.fiftyTwoWeekHigh && q.fiftyTwoWeekLow) ? `${currSym} ${q.fiftyTwoWeekHigh} / ${q.fiftyTwoWeekLow}` : '-'
           };
         } catch (e) {
           return null;
@@ -1008,7 +1060,7 @@ app.delete('/api/user/orders', authenticateToken, async (req, res) => {
 // -------------------------------------------------------------
 // SETTINGS (ANGEL ONE SMARTAPI & KITE PUBLISHER)
 // -------------------------------------------------------------
-app.get('/api/config/angel', async (req, res) => {
+app.get('/api/config/angel', authenticateToken, requireAdmin, async (req, res) => {
   const key = await mongoDao.getSetting('angel_api_key', process.env.ANGEL_API_KEY || 'o8RqGmQN');
   res.json({
     angel_api_key: key,
@@ -1017,7 +1069,7 @@ app.get('/api/config/angel', async (req, res) => {
   });
 });
 
-app.post('/api/config/angel', async (req, res) => {
+app.post('/api/config/angel', authenticateToken, requireAdmin, async (req, res) => {
   const { angel_api_key, jwt_token, feed_token } = req.body;
   const cleanKey = (angel_api_key || '').trim();
   if (cleanKey) await mongoDao.setSetting('angel_api_key', cleanKey);
@@ -1038,7 +1090,7 @@ app.get('/api/config/kite', async (req, res) => {
   });
 });
 
-app.post('/api/config/kite', async (req, res) => {
+app.post('/api/config/kite', authenticateToken, requireAdmin, async (req, res) => {
   const { kite_api_key } = req.body;
   const cleanKey = (kite_api_key || '').trim();
   await mongoDao.setSetting('kite_api_key', cleanKey);
@@ -1048,6 +1100,74 @@ app.post('/api/config/kite', async (req, res) => {
     kite_api_key: cleanKey,
     isConfigured: Boolean(cleanKey.length > 0)
   });
+});
+
+const DEFAULT_HOMEPAGE_CONFIG = {
+  horizonSymbols: ['RELIANCE', 'TCS', 'HDFCBANK', 'INFY'],
+  trendingChips: [
+    { label: 'Reliance', sym: 'RELIANCE' },
+    { label: 'TCS', sym: 'TCS' },
+    { label: 'HDFC Bank', sym: 'HDFCBANK' },
+    { label: 'Infosys', sym: 'INFY' },
+    { label: 'Tata Motors', sym: 'TATAMOTORS' },
+    { label: 'SBI', sym: 'SBIN' },
+    { label: 'ICICI Bank', sym: 'ICICIBANK' },
+    { label: 'Lalithaa', sym: 'LALITHAA' }
+  ]
+};
+
+app.get('/api/config/homepage', async (req, res) => {
+  try {
+    const saved = await mongoDao.getSetting('homepage_config', DEFAULT_HOMEPAGE_CONFIG);
+    const horizonSymbols = Array.isArray(saved?.horizonSymbols)
+      ? saved.horizonSymbols.map((s) => String(s).trim().toUpperCase()).filter(Boolean)
+      : DEFAULT_HOMEPAGE_CONFIG.horizonSymbols;
+    const trendingChips = Array.isArray(saved?.trendingChips)
+      ? saved.trendingChips
+          .filter((c) => c && (c.sym || c.symbol))
+          .map((c) => ({
+            label: String(c.label || c.sym || c.symbol).trim(),
+            sym: String(c.sym || c.symbol).trim().toUpperCase()
+          }))
+      : DEFAULT_HOMEPAGE_CONFIG.trendingChips;
+
+    res.json({ horizonSymbols, trendingChips });
+  } catch (err) {
+    res.json(DEFAULT_HOMEPAGE_CONFIG);
+  }
+});
+
+app.post('/api/config/homepage', authenticateToken, requireAdmin, async (req, res) => {
+  try {
+    const { horizonSymbols, trendingChips } = req.body || {};
+
+    const cleanHorizon = Array.isArray(horizonSymbols)
+      ? [...new Set(horizonSymbols.map((s) => String(s).trim().toUpperCase()).filter(Boolean))].slice(0, 12)
+      : DEFAULT_HOMEPAGE_CONFIG.horizonSymbols;
+
+    const cleanTrending = Array.isArray(trendingChips)
+      ? trendingChips
+          .filter((c) => c && (c.sym || c.symbol))
+          .map((c) => ({
+            label: String(c.label || c.sym || c.symbol).trim(),
+            sym: String(c.sym || c.symbol).trim().toUpperCase()
+          }))
+          .slice(0, 16)
+      : DEFAULT_HOMEPAGE_CONFIG.trendingChips;
+
+    const payload = {
+      horizonSymbols: cleanHorizon,
+      trendingChips: cleanTrending
+    };
+
+    await mongoDao.setSetting('homepage_config', payload);
+    res.json({
+      message: 'Homepage stock cards & trending chips updated',
+      ...payload
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to save homepage configuration' });
+  }
 });
 
 // SPA Fallback & Kite Gateway Redirect Handler

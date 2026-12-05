@@ -17,6 +17,8 @@ import HistoryPage from './pages/HistoryPage';
 import WatchlistPage from './pages/WatchlistPage';
 import AboutPage from './pages/AboutPage';
 import SupportPage from './pages/SupportPage';
+import HoldingsPage from './pages/HoldingsPage';
+import AdminPage from './pages/AdminPage';
 
 export default function App() {
   return (
@@ -45,6 +47,8 @@ export default function App() {
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/history" element={<Navigate to="/orders" replace />} />
           <Route path="/watchlist" element={<WatchlistPage />} />
+          <Route path="/holdings" element={<HoldingsPage />} />
+          <Route path="/admin" element={<AdminPage />} />
 
           {/* 4. Screener Company Report with Live Ticks & Buy/Sell Terminal */}
           <Route path="/company/:symbol" element={<CompanyPage />} />

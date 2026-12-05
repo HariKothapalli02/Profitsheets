@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import axios from 'axios';
+import HoldingsSection from '../components/HoldingsSection';
 
 export default function ProfilePage() {
   const navigate = useNavigate();
@@ -396,6 +397,9 @@ export default function ProfilePage() {
         </div>
 
       </div>
+
+      {/* 2.5. KITE-STYLE PAPER TRADING PORTFOLIO & HOLDINGS */}
+      <HoldingsSection orders={orders} ordersLoading={ordersLoading} />
 
       {/* 3. Recent Activity & Market Leaders Dual Section */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">

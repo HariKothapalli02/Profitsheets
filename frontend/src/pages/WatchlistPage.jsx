@@ -23,11 +23,13 @@ import {
   getStoredWatchlist 
 } from '../utils/watchlist';
 import { CardGridSkeleton, BrandedSpinner } from '../components/LoadingAnimations';
+import { computeHoldingsFromOrders } from '../utils/holdings';
 
 export default function WatchlistPage() {
   const { user, token } = useAuth();
   const [symbols, setSymbols] = useState([]);
   const [stockDetails, setStockDetails] = useState([]);
+  const [holdingsBySymbol, setHoldingsBySymbol] = useState({});
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
@@ -40,6 +42,22 @@ export default function WatchlistPage() {
     try {
       const currentList = (user && token) ? await fetchWatchlist(token) : getStoredWatchlist();
       setSymbols(currentList);
+
+      if (user && token) {
+        try {
+          const ordersRes = await axios.get('/api/user/orders');
+          const holdings = computeHoldingsFromOrders(ordersRes.data?.orders || []);
+          const hMap = {};
+          holdings.forEach((h) => {
+            hMap[h.symbol.toUpperCase()] = h;
+          });
+          setHoldingsBySymbol(hMap);
+        } catch (_) {
+          setHoldingsBySymbol({});
+        }
+      } else {
+        setHoldingsBySymbol({});
+      }
 
       if (currentList.length > 0) {
         // Fetch batch quotes from backend (public/guest accessible)
@@ -265,6 +283,38 @@ export default function WatchlistPage() {
                     </span>
                   </div>
                 </div>
+
+                {/* Company-Specific Holding Strip (shown only if user holds this stock) */}
+                {(() => {
+                  const holding = holdingsBySymbol[stock.symbol?.toUpperCase()];
+                  if (!holding || holding.shares <= 0) return null;
+                  const ltp = Number(stock.currentPrice || holding.lastPrice || 0);
+                  const curVal = holding.shares * ltp;
+                  const pnlVal = curVal - holding.buyValue;
+                  const pnlPct = holding.buyValue > 0 ? (pnlVal / holding.buyValue) * 100 : 0;
+                  const isGain = pnlVal >= 0;
+
+                  return (
+                    <div className="p-2.5 rounded-xl bg-[#f6f7f9] border border-slate-100 space-y-1.5 text-[11px] font-mono">
+                      <div className="flex items-center justify-between">
+                        <span className="font-sans font-bold text-slate-700 text-[10px] uppercase tracking-wider">
+                          Your Holding
+                        </span>
+                        <span className="font-bold text-slate-900">
+                          {holding.shares} Qty • Avg {currencySymbol}{holding.avgPrice.toLocaleString(isUSD ? 'en-US' : 'en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between pt-1 border-t border-slate-200/70">
+                        <span className="text-slate-500">
+                          Val: <strong className="text-slate-900">{currencySymbol}{curVal.toLocaleString(isUSD ? 'en-US' : 'en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+                        </span>
+                        <span className={`font-bold ${isGain ? 'text-[#00b386]' : 'text-[#eb5b3c]'}`}>
+                          {isGain ? '+' : ''}{currencySymbol}{Math.abs(pnlVal).toLocaleString(isUSD ? 'en-US' : 'en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ({isGain ? '+' : ''}{pnlPct.toFixed(2)}%)
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 {/* Card Footer Actions */}
                 <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-100">

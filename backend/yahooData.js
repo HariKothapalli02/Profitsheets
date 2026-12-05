@@ -12,8 +12,9 @@ const cache = {
   search: new Map()
 };
 
-const QUOTE_TTL = 8 * 1000; // 8 seconds cache for fresh live pricing
+const QUOTE_TTL = 30 * 1000; // 30 seconds cache for fast multi-page navigation
 const CANDLE_TTL = 60 * 1000;
+const inFlightQuotes = new Map();
 
 // Curated Indian Bluechips & Global Leaders
 export const POPULAR_SYMBOLS = [
@@ -197,6 +198,19 @@ export async function fetchLiveQuote(symbol) {
   if (cached && (Date.now() - cached.ts < QUOTE_TTL)) {
     return cached.data;
   }
+
+  if (inFlightQuotes.has(cleanSym)) {
+    return inFlightQuotes.get(cleanSym);
+  }
+
+  const task = _fetchLiveQuoteInternal(symbol, cleanSym).finally(() => {
+    inFlightQuotes.delete(cleanSym);
+  });
+  inFlightQuotes.set(cleanSym, task);
+  return task;
+}
+
+async function _fetchLiveQuoteInternal(symbol, cleanSym) {
 
   const primaryYahoo = resolveYahooSymbol(symbol);
   const candidates = [

@@ -29,6 +29,7 @@ import {
 import axios from 'axios';
 import { getRecentSearches, addRecentSearch, clearRecentSearches } from '../utils/recentSearches';
 import { useAuth } from '../context/AuthContext';
+import { computeHoldingsFromOrders, enrichHoldingsWithQuotes } from '../utils/holdings';
 
 export default function HomePage() {
   const navigate = useNavigate();
@@ -56,6 +57,24 @@ export default function HomePage() {
   const [popularLoading, setPopularLoading] = useState(true);
   const [popularTab, setPopularTab] = useState('ALL'); // 'ALL' | 'GAINERS' | 'LOSERS' | 'VOLUME' | 'BLUECHIPS'
   const [stockViewMode, setStockViewMode] = useState('GRID'); // 'GRID' | 'LIST'
+
+  // Admin-controlled homepage Trending chips & Active Market Horizon cards
+  const [trendingChips, setTrendingChips] = useState([
+    { label: 'Reliance', sym: 'RELIANCE' },
+    { label: 'TCS', sym: 'TCS' },
+    { label: 'HDFC Bank', sym: 'HDFCBANK' },
+    { label: 'Infosys', sym: 'INFY' },
+    { label: 'Tata Motors', sym: 'TATAMOTORS' },
+    { label: 'SBI', sym: 'SBIN' },
+    { label: 'ICICI Bank', sym: 'ICICIBANK' },
+    { label: 'Lalithaa', sym: 'LALITHAA' }
+  ]);
+  const [horizonCards, setHorizonCards] = useState([
+    { symbol: 'RELIANCE', currentPrice: 1377.5, changePercent: 2.43 },
+    { symbol: 'TCS', currentPrice: 3842.2, changePercent: 1.18 },
+    { symbol: 'HDFCBANK', currentPrice: 1724.8, changePercent: 0.85 },
+    { symbol: 'INFY', currentPrice: 1892.4, changePercent: 1.64 }
+  ]);
 
   // Kite callback notice
   const [kiteStatusNotice, setKiteStatusNotice] = useState(null);
@@ -127,10 +146,37 @@ export default function HomePage() {
     }
   };
 
-  // Fetch popular stock quotes for market movers section
+  // Fetch popular stock quotes & admin-configured homepage cards/chips
   useEffect(() => {
     fetchPopularStocks();
+    fetchHomepageConfig();
   }, []);
+
+  const fetchHomepageConfig = async () => {
+    try {
+      const cfgRes = await axios.get('/api/config/homepage');
+      const cfg = cfgRes.data || {};
+      if (Array.isArray(cfg.trendingChips)) {
+        setTrendingChips(cfg.trendingChips);
+      }
+      if (Array.isArray(cfg.horizonSymbols)) {
+        if (cfg.horizonSymbols.length === 0) {
+          setHorizonCards([]);
+        } else {
+          // Immediately show configured symbols, then enrich with live quotes
+          setHorizonCards(cfg.horizonSymbols.map((sym) => ({ symbol: sym, currentPrice: null, changePercent: null })));
+          try {
+            const batchRes = await axios.post('/api/stocks/batch', { symbols: cfg.horizonSymbols });
+            if (Array.isArray(batchRes.data?.stocks) && batchRes.data.stocks.length > 0) {
+              setHorizonCards(batchRes.data.stocks);
+            }
+          } catch (_) {}
+        }
+      }
+    } catch (err) {
+      console.warn('Failed to load homepage config:', err.message);
+    }
+  };
 
   const fetchPopularStocks = async () => {
     setPopularLoading(true);
@@ -170,38 +216,24 @@ export default function HomePage() {
       const pending = orders.filter(o => o.status === 'PENDING' || o.status === 'OPEN').length;
       setPendingOrdersCount(pending);
 
-      const holdingsMap = {};
-      orders
-        .filter(o => o.status === 'COMPLETE' || o.status === 'EXECUTED')
-        .forEach(o => {
-          const sym = o.symbol.toUpperCase();
-          if (!holdingsMap[sym]) {
-            holdingsMap[sym] = {
-              symbol: sym,
-              shares: 0,
-              totalInvested: 0,
-              lastPrice: o.executedPrice || o.price,
-              exchange: o.exchange || 'NSE'
-            };
-          }
-          if (o.action === 'BUY') {
-            holdingsMap[sym].shares += Number(o.quantity || 0);
-            holdingsMap[sym].totalInvested += Number(o.total || (o.quantity * (o.executedPrice || o.price)));
-          } else if (o.action === 'SELL') {
-            holdingsMap[sym].shares = Math.max(0, holdingsMap[sym].shares - Number(o.quantity || 0));
-          }
+      const baseHoldings = computeHoldingsFromOrders(orders);
+      if (baseHoldings.length === 0) {
+        setBoughtStocks([]);
+        setTotalHoldingsValue(0);
+        return;
+      }
+
+      let enriched = enrichHoldingsWithQuotes(baseHoldings, []);
+      try {
+        const batchRes = await axios.post('/api/stocks/batch', {
+          symbols: baseHoldings.map(h => h.symbol)
         });
+        enriched = enrichHoldingsWithQuotes(baseHoldings, batchRes.data?.stocks || []);
+      } catch (_) {}
 
-      const activeHoldings = Object.values(holdingsMap)
-        .filter(h => h.shares > 0)
-        .map(h => ({
-          ...h,
-          avgPrice: h.shares > 0 ? (h.totalInvested / h.shares).toFixed(2) : h.lastPrice
-        }));
-
-      setBoughtStocks(activeHoldings);
-      const totalVal = activeHoldings.reduce((sum, h) => sum + (h.shares * Number(h.avgPrice)), 0);
-      setTotalHoldingsValue(totalVal);
+      setBoughtStocks(enriched);
+      const totalCurVal = enriched.reduce((sum, h) => sum + h.currentValue, 0);
+      setTotalHoldingsValue(totalCurVal);
     } catch (err) {
       console.warn('Failed to fetch user bought stocks:', err.message);
     }
@@ -286,46 +318,6 @@ export default function HomePage() {
       setIsInputFocused(false);
     }
   };
-
-  // Curated Screener Investment Strategies
-  const screenerThemes = [
-    {
-      title: 'Magic Formula',
-      desc: 'High ROCE (>22%) paired with an attractive price-to-earnings ratio (<25x) for compounding.',
-      tag: 'Value',
-      sample: ['LALITHAA', 'TCS', 'SBCL']
-    },
-    {
-      title: 'High Growth Compounders',
-      desc: '3-year sales and profit CAGR >20%, ROE >18%, with positive free cash flow generation.',
-      tag: 'Growth',
-      sample: ['TCS', 'INFY', 'LALITHAA']
-    },
-    {
-      title: 'Virtually Debt-Free Leaders',
-      desc: 'Conservative capital structure (debt to equity < 0.10) with resilient balance sheets.',
-      tag: 'Safety',
-      sample: ['TCS', 'HDFCBANK', 'RELIANCE']
-    },
-    {
-      title: 'Make in India Capex',
-      desc: 'Domestic indigenisation beneficiaries with multi-year order book visibility and PLI incentives.',
-      tag: 'Thematic',
-      sample: ['AVANTEL', 'HBLPOWER', 'TATAMOTORS']
-    },
-    {
-      title: 'Undervalued Value Buys',
-      desc: 'Trading below historical median P/E with high dividend payouts and steady capital return.',
-      tag: 'Value',
-      sample: ['SANDUMA', 'ITC', 'SBIN']
-    },
-    {
-      title: 'Bhavcopy Delivery Surge',
-      desc: 'Equities seeing >50% delivery percentage and institutional accumulation above the 50 DMA.',
-      tag: 'Institutional',
-      sample: ['LALITHAA', 'HDFCBANK', 'RELIANCE']
-    }
-  ];
 
   // Sector Performance Radar Data
   const sectorData = [
@@ -573,7 +565,7 @@ export default function HomePage() {
         <div className="absolute -top-24 -left-24 w-80 h-80 bg-[#00b386]/10 rounded-full blur-3xl pointer-events-none animate-pulse-glow"></div>
         <div className="absolute -bottom-24 -right-24 w-80 h-80 bg-teal-400/10 rounded-full blur-3xl pointer-events-none animate-pulse-glow" style={{ animationDelay: '1.5s' }}></div>
 
-        <div className="relative max-w-4xl mx-auto space-y-4 sm:space-y-5">
+        <div className="relative w-full space-y-4 sm:space-y-5">
 
           {/* Fintech Telemetry Pill */}
           <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white border border-slate-200/70 shadow-2xs">
@@ -597,7 +589,7 @@ export default function HomePage() {
           </div>
 
           {/* Pill Command Search Bar */}
-          <div className="relative text-left max-w-2xl mx-auto pt-1" ref={searchRef}>
+          <div className="relative text-left max-w-3xl mx-auto pt-1" ref={searchRef}>
             <div className="relative flex items-center bg-white rounded-full border border-slate-200/90 shadow-[0_6px_24px_rgba(0,0,0,0.05)] hover:border-slate-300 focus-within:border-[#00b386] focus-within:ring-4 focus-within:ring-[#00b386]/15 transition-all duration-200 px-2 py-1">
               <div className="pl-3 sm:pl-3.5 pr-2 text-slate-400 flex items-center">
                 {loading ? (
@@ -706,39 +698,33 @@ export default function HomePage() {
           </div>
 
           {/* Clean Trending Equities Row - BALANCED FLEX NO-ORPHAN */}
-          <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 pt-1 text-xs text-slate-500 max-w-4xl mx-auto">
-            <span className="text-slate-400 shrink-0 text-[11px] font-semibold uppercase tracking-wider flex items-center gap-1 mr-1">
-              <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-              <span>Trending:</span>
-            </span>
-            {[
-              { label: 'Reliance', sym: 'RELIANCE' },
-              { label: 'TCS', sym: 'TCS' },
-              { label: 'HDFC Bank', sym: 'HDFCBANK' },
-              { label: 'Infosys', sym: 'INFY' },
-              { label: 'Tata Motors', sym: 'TATAMOTORS' },
-              { label: 'SBI', sym: 'SBIN' },
-              { label: 'ICICI Bank', sym: 'ICICIBANK' },
-              { label: 'Lalithaa', sym: 'LALITHAA' }
-            ].map((c) => (
-              <button
-                key={c.sym}
-                onClick={() => handleSelectCompany(c.sym)}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-50/90 hover:bg-emerald-50 border border-slate-200/90 hover:border-emerald-300 text-slate-700 hover:text-emerald-800 text-[11px] font-mono font-medium transition-all duration-150 hover:-translate-y-0.5 active:scale-95 cursor-pointer shrink-0 shadow-2xs"
-              >
-                <span>{c.label}</span>
-              </button>
-            ))}
-          </div>
+          {trendingChips.length > 0 && (
+            <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 pt-1 text-xs text-slate-500 max-w-4xl mx-auto">
+              <span className="text-slate-400 shrink-0 text-[11px] font-semibold uppercase tracking-wider flex items-center gap-1 mr-1">
+                <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                <span>Trending:</span>
+              </span>
+              {trendingChips.map((c) => (
+                <button
+                  key={c.sym}
+                  onClick={() => handleSelectCompany(c.sym)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-50/90 hover:bg-emerald-50 border border-slate-200/90 hover:border-emerald-300 text-slate-700 hover:text-emerald-800 text-[11px] font-mono font-medium transition-all duration-150 hover:-translate-y-0.5 active:scale-95 cursor-pointer shrink-0 shadow-2xs"
+                >
+                  <span>{c.label}</span>
+                </button>
+              ))}
+            </div>
+          )}
 
           {/* Focal Crafted Horizon Element: Live Terminal Quick Deck */}
-          <div className="pt-2 sm:pt-3 max-w-4xl mx-auto text-left">
-            <div className="bg-white/95 rounded-2xl border border-slate-200/90 p-3 sm:p-4.5 shadow-xs space-y-3">
+          {horizonCards.length > 0 && (
+            <div className="pt-2 sm:pt-3 w-full text-left">
+              <div className="bg-white/95 rounded-2xl border border-slate-200/90 p-3.5 sm:p-5 shadow-xs space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-slate-100 text-xs">
                 <div className="flex items-center gap-2">
                   <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
                   <span className="font-bold text-slate-900 tracking-tight">Active Market Horizon</span>
-                  <span className="text-[10px] font-mono text-slate-400">Live Indian Bluechips</span>
+                  <span className="text-[10px] font-mono text-slate-400">Live Indian &amp; Global Equities</span>
                 </div>
                 <div className="flex items-center gap-2 text-[11px] font-mono text-slate-500 flex-wrap">
                   <span className="text-emerald-700 font-semibold">{marketPulse?.breadth?.advances || '1,482 Adv'}</span>
@@ -749,36 +735,56 @@ export default function HomePage() {
                 </div>
               </div>
 
-              {/* 4 Bluechip Equities Live Ticker Grid */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5">
-                {[
-                  { sym: 'RELIANCE', name: 'Reliance Ind.', price: '1,377.50', chg: '+2.43%', up: true },
-                  { sym: 'TCS', name: 'Tata Consultancy', price: '3,842.20', chg: '+1.18%', up: true },
-                  { sym: 'HDFCBANK', name: 'HDFC Bank', price: '1,724.80', chg: '+0.85%', up: true },
-                  { sym: 'INFY', name: 'Infosys Ltd', price: '1,892.40', chg: '+1.64%', up: true }
-                ].map((stock) => (
-                  <div
-                    key={stock.sym}
-                    onClick={() => handleSelectCompany(stock.sym)}
-                    className="group p-2.5 sm:p-3 rounded-xl bg-slate-50/70 hover:bg-white border border-slate-200/80 hover:border-emerald-300 hover:shadow-xs transition-all duration-200 cursor-pointer flex flex-col justify-between space-y-1.5"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-mono font-black text-xs sm:text-sm text-slate-900 group-hover:text-emerald-700 transition-colors">
-                        {stock.sym}
-                      </span>
-                      <span className="inline-flex items-center text-[10px] font-mono font-bold px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-700 border border-emerald-200/60">
-                        {stock.chg}
-                      </span>
+              {/* Admin-Controlled Live Equities Ticker Grid (Balanced Ratios) */}
+              <div className={`grid gap-2.5 sm:gap-3 ${
+                horizonCards.length === 1 ? 'grid-cols-1' :
+                horizonCards.length === 2 ? 'grid-cols-2' :
+                horizonCards.length === 3 ? 'grid-cols-2 sm:grid-cols-3' :
+                horizonCards.length === 5 ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5' :
+                horizonCards.length === 6 ? 'grid-cols-2 sm:grid-cols-3' :
+                'grid-cols-2 sm:grid-cols-4'
+              }`}>
+                {horizonCards.map((stock, idx) => {
+                  const sym = stock.symbol || stock.sym;
+                  const price = stock.currentPrice;
+                  const chgPct = Number(stock.changePercent || 0);
+                  const isUp = chgPct >= 0;
+                  const currSym = stock.currencySymbol || (stock.currency === 'USD' || ['NMS', 'NYQ', 'NGM', 'NASDAQ', 'NYSE'].includes(stock.exchange?.toUpperCase()) ? '$' : '₹');
+                  const isOddLastOnMobile = horizonCards.length % 2 === 1 && idx === horizonCards.length - 1;
+
+                  return (
+                    <div
+                      key={sym}
+                      onClick={() => handleSelectCompany(sym)}
+                      className={`group p-3 sm:p-3.5 rounded-xl bg-[#f6f7f9]/80 hover:bg-white border border-slate-100 hover:border-[#00b386]/40 hover:shadow-xs transition-all duration-200 cursor-pointer flex flex-col justify-between space-y-2 ${
+                        isOddLastOnMobile ? 'col-span-2 sm:col-span-1' : ''
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono font-bold text-xs sm:text-sm text-slate-900 group-hover:text-[#00b386] transition-colors">
+                          {sym}
+                        </span>
+                        <span className={`inline-flex items-center text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-full ${
+                          isUp ? 'bg-[#00b386]/10 text-[#00b386]' : 'bg-[#eb5b3c]/10 text-[#eb5b3c]'
+                        }`}>
+                          {price !== null && price !== undefined ? `${isUp ? '+' : ''}${chgPct.toFixed(2)}%` : '...'}
+                        </span>
+                      </div>
+                      <div className="flex items-baseline justify-between pt-0.5 text-xs font-mono">
+                        <span className="text-slate-800 font-bold">
+                          {price !== null && price !== undefined
+                            ? `${currSym}${Number(price).toLocaleString(currSym === '$' ? 'en-US' : 'en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                            : 'Loading...'}
+                        </span>
+                        <span className="text-[10px] text-slate-400 group-hover:text-[#00b386] transition-colors">Screen →</span>
+                      </div>
                     </div>
-                    <div className="flex items-baseline justify-between pt-0.5 text-xs font-mono">
-                      <span className="text-slate-800 font-bold">₹{stock.price}</span>
-                      <span className="text-[10px] text-slate-400 group-hover:text-emerald-600 transition-colors">Screen →</span>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
-          </div>
+            </div>
+          )}
 
           {/* Recent Searches Line */}
           {recentSearches.length > 0 && (
@@ -807,7 +813,7 @@ export default function HomePage() {
           )}
 
           {/* Institutional Feature Highlights (3 Live Micro-Cards) */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-3 max-w-3xl mx-auto text-left">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 w-full text-left">
             <div className="group flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50/80 border border-slate-200/80 hover:bg-white hover:border-emerald-200 hover:shadow-xs transition-all duration-200">
               <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                 <Zap className="w-4 h-4 text-emerald-600" />
@@ -843,97 +849,164 @@ export default function HomePage() {
       </section>
 
       {/* 3. USER PORTFOLIO / PAPER TRADING BANNER */}
-      {user && (boughtStocks.length > 0 || pendingOrdersCount > 0) && (
-        <section className="bg-slate-50/80 rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 mb-3 border-b border-slate-200 gap-2.5">
-            <div className="flex items-center space-x-2.5">
-              <div className="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0">
-                <Briefcase className="w-4 h-4" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h2 className="text-xs sm:text-sm font-semibold text-slate-900">
-                    Active portfolio & paper positions
-                  </h2>
-                  <span className="px-1.5 py-0.2 rounded text-[10px] font-mono font-medium bg-emerald-100 text-emerald-800">
-                    {boughtStocks.length} active
-                  </span>
+      {user && (boughtStocks.length > 0 || pendingOrdersCount > 0) && (() => {
+        const totalBuyVal = boughtStocks.reduce((s, h) => s + (h.buyValue || 0), 0);
+        const totalCurVal = boughtStocks.reduce((s, h) => s + (h.currentValue || 0), 0);
+        const totalPnl = totalCurVal - totalBuyVal;
+        const totalPnlPct = totalBuyVal > 0 ? (totalPnl / totalBuyVal) * 100 : 0;
+        const isPortfolioGain = totalPnl >= 0;
+
+        return (
+          <section className="bg-white rounded-3xl border border-slate-100 p-4 sm:p-6 shadow-[0_2px_16px_rgba(0,0,0,0.03)] space-y-4">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between pb-3.5 border-b border-slate-100 gap-3">
+              <div className="flex items-center space-x-3">
+                <div className="w-9 h-9 rounded-2xl bg-[#00b386] text-white flex items-center justify-center shrink-0">
+                  <Briefcase className="w-4 h-4" />
                 </div>
-                <p className="text-[11px] sm:text-xs text-slate-500 mt-0.5">
-                  Tracked from executed paper orders and Kite dispatches.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between sm:justify-end space-x-3 pt-1 sm:pt-0">
-              <div className="text-left sm:text-right">
-                <span className="text-[10px] text-slate-400 block font-mono">Allocated value</span>
-                <span className="text-xs sm:text-sm font-semibold font-mono text-emerald-700">
-                  ₹{Number(totalHoldingsValue).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                </span>
-              </div>
-
-              {pendingOrdersCount > 0 && (
-                <div className="px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-mono font-medium">
-                  {pendingOrdersCount} in Kite
-                </div>
-              )}
-
-              <button
-                onClick={() => navigate('/orders')}
-                className="px-2.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium rounded-lg transition-colors flex items-center space-x-1 cursor-pointer shrink-0"
-              >
-                <span>Journal</span>
-                <ArrowRight className="w-3 h-3" />
-              </button>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3">
-            {boughtStocks.map((stock, i) => (
-              <div
-                key={i}
-                className="bg-white rounded-xl border border-slate-200 p-3 sm:p-3.5 flex flex-col justify-between"
-              >
                 <div>
-                  <div className="flex items-center justify-between pb-1.5 border-b border-slate-100">
-                    <span className="font-mono font-semibold text-xs sm:text-sm text-slate-900">{stock.symbol}</span>
-                    <span className="text-[10px] font-mono px-1 py-0.2 rounded bg-slate-100 text-slate-600">
-                      {stock.exchange || 'NSE'}
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-sm sm:text-base font-bold text-slate-900">
+                      Active portfolio &amp; paper positions
+                    </h2>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#00b386]/10 text-[#00b386]">
+                      {boughtStocks.length} active
                     </span>
                   </div>
+                  <p className="text-[11px] sm:text-xs text-slate-500 mt-0.5">
+                    Live LTP, Buy Value, Current Value &amp; P&amp;L tracked from executed orders.
+                  </p>
+                </div>
+              </div>
 
-                  <div className="grid grid-cols-2 gap-2 mt-2 text-xs">
-                    <div>
-                      <span className="text-[10px] text-slate-400 block">Quantity</span>
-                      <strong className="font-mono text-slate-800 font-semibold">{stock.shares}</strong>
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-slate-400 block">Avg buy</span>
-                      <strong className="font-mono text-slate-800 font-semibold text-[11px] sm:text-xs">
-                        ₹{Number(stock.avgPrice).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                      </strong>
-                    </div>
-                  </div>
+              <div className="flex flex-wrap items-center justify-between lg:justify-end gap-3 sm:gap-5">
+                <div className="text-left sm:text-right">
+                  <span className="text-[10px] text-slate-400 block font-mono">Buy Value</span>
+                  <span className="text-xs sm:text-sm font-bold font-mono text-slate-700">
+                    ₹{totalBuyVal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </span>
                 </div>
 
-                <div className="pt-2 mt-2 border-t border-slate-100 flex items-center justify-between text-xs">
-                  <span className="text-slate-500 font-mono text-[11px]">
-                    ₹{(stock.shares * Number(stock.avgPrice)).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                <div className="text-left sm:text-right">
+                  <span className="text-[10px] text-slate-400 block font-mono">Current Value</span>
+                  <span className="text-xs sm:text-sm font-bold font-mono text-slate-900">
+                    ₹{totalCurVal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </span>
+                </div>
+
+                <div className="text-left sm:text-right">
+                  <span className="text-[10px] text-slate-400 block font-mono">Total P&amp;L</span>
+                  <span className={`text-xs sm:text-sm font-bold font-mono ${isPortfolioGain ? 'text-[#00b386]' : 'text-[#eb5b3c]'}`}>
+                    {isPortfolioGain ? '+' : '-'}₹{Math.abs(totalPnl).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ({isPortfolioGain ? '+' : ''}{totalPnlPct.toFixed(2)}%)
+                  </span>
+                </div>
+
+                {pendingOrdersCount > 0 && (
+                  <div className="px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-mono font-medium">
+                    {pendingOrdersCount} in Kite
+                  </div>
+                )}
+
+                <div className="flex items-center gap-2">
                   <button
-                    onClick={() => handleSelectCompany(stock.symbol)}
-                    className="text-emerald-700 font-medium hover:underline flex items-center gap-0.5 cursor-pointer text-xs"
+                    onClick={() => navigate('/holdings')}
+                    className="px-3 py-1.5 bg-[#00b386] hover:bg-[#009973] text-white text-xs font-bold rounded-full transition-colors cursor-pointer shrink-0"
                   >
-                    <span>Analyze</span>
-                    <ChevronRight className="w-3 h-3" />
+                    Holdings →
+                  </button>
+                  <button
+                    onClick={() => navigate('/orders')}
+                    className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium rounded-full transition-colors flex items-center space-x-1 cursor-pointer shrink-0"
+                  >
+                    <span>Journal</span>
+                    <ArrowRight className="w-3 h-3" />
                   </button>
                 </div>
               </div>
-            ))}
-          </div>
-        </section>
-      )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {boughtStocks.map((stock, i) => {
+                const currSym = stock.currencySymbol || '₹';
+                const isGain = (stock.pnl || 0) >= 0;
+                const isDayUp = (stock.dayChgPct || 0) >= 0;
+
+                return (
+                  <div
+                    key={i}
+                    className="bg-[#f6f7f9]/80 hover:bg-[#f6f7f9] rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between transition-colors"
+                  >
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between pb-2 border-b border-slate-200/70">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-mono font-bold text-xs sm:text-sm text-slate-900">{stock.symbol}</span>
+                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-white text-slate-500">
+                            {stock.exchange || 'NSE'}
+                          </span>
+                        </div>
+                        <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full ${isGain ? 'bg-[#00b386]/10 text-[#00b386]' : 'bg-[#eb5b3c]/10 text-[#eb5b3c]'}`}>
+                          {isGain ? '+' : ''}{Number(stock.netChgPct || 0).toFixed(2)}%
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2 text-[11px] font-mono">
+                        <div>
+                          <span className="text-[10px] font-sans text-slate-400 block">Qty</span>
+                          <strong className="text-slate-900 font-bold">{stock.shares}</strong>
+                        </div>
+                        <div>
+                          <span className="text-[10px] font-sans text-slate-400 block">Avg Buy</span>
+                          <strong className="text-slate-800 font-semibold">
+                            {currSym}{Number(stock.avgPrice || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </strong>
+                        </div>
+                        <div className="text-right">
+                          <span className="text-[10px] font-sans text-slate-400 block">LTP</span>
+                          <strong className="text-slate-900 font-bold">
+                            {currSym}{Number(stock.ltp || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </strong>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2 pt-1.5 border-t border-slate-200/60 text-[11px] font-mono">
+                        <div>
+                          <span className="text-[10px] font-sans text-slate-400 block">Buy Value</span>
+                          <span className="text-slate-700 font-semibold">
+                            {currSym}{Number(stock.buyValue || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </span>
+                        </div>
+                        <div className="text-right">
+                          <span className="text-[10px] font-sans text-slate-400 block">Current Value</span>
+                          <strong className="text-slate-900 font-bold">
+                            {currSym}{Number(stock.currentValue || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </strong>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="pt-2.5 mt-2.5 border-t border-slate-200/70 flex items-center justify-between text-xs">
+                      <div className="font-mono text-[11px]">
+                        <span className={`font-bold ${isGain ? 'text-[#00b386]' : 'text-[#eb5b3c]'}`}>
+                          P&amp;L: {isGain ? '+' : '-'}{currSym}{Math.abs(stock.pnl || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </span>
+                        <span className={`ml-1.5 text-[10px] ${isDayUp ? 'text-[#00b386]' : 'text-[#eb5b3c]'}`}>
+                          ({isDayUp ? '+' : ''}{Number(stock.dayChgPct || 0).toFixed(2)}% 1D)
+                        </span>
+                      </div>
+                      <button
+                        onClick={() => handleSelectCompany(stock.symbol)}
+                        className="text-[#00b386] font-bold hover:underline flex items-center gap-0.5 cursor-pointer text-xs shrink-0"
+                      >
+                        <span>Analyze</span>
+                        <ChevronRight className="w-3 h-3" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })()}
 
       {/* 4. LIVE MARKET MOVERS */}
       <section className="reveal-init bg-white rounded-2xl border border-slate-200/90 p-3.5 sm:p-6 shadow-xs space-y-3.5">
@@ -1201,98 +1274,38 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 6. PROVEN SCREENER INVESTMENT THEMES */}
-      <section className="reveal-init space-y-3">
-        <div className="flex items-center justify-between px-0.5">
-          <div>
-            <h2 className="text-sm sm:text-base font-semibold text-slate-900">
-              Institutional screener presets
-            </h2>
-            <p className="text-[11px] sm:text-xs text-slate-500 mt-0.5">
-              Screen for high-probability setups curated by fundamental valuation
-            </p>
-          </div>
-          <button
-            onClick={() => handleSelectCompany('RELIANCE')}
-            className="text-xs font-medium text-emerald-700 hover:underline flex items-center gap-0.5 cursor-pointer shrink-0"
-          >
-            <span>Explore all</span>
-            <ChevronRight className="w-3.5 h-3.5" />
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3.5">
-          {screenerThemes.map((theme, i) => (
-            <div
-              key={i}
-              className="bg-white rounded-xl border border-slate-200 p-3.5 sm:p-4 transition-colors flex flex-col justify-between space-y-2.5"
-            >
-              <div className="space-y-1">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-xs sm:text-sm font-semibold text-slate-900">
-                    {theme.title}
-                  </h3>
-                  <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-slate-100 text-slate-600">
-                    {theme.tag}
-                  </span>
-                </div>
-
-                <p className="text-[11px] sm:text-xs text-slate-500 leading-relaxed">
-                  {theme.desc}
-                </p>
-              </div>
-
-              <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
-                <span className="text-[11px] text-slate-400">Sample:</span>
-                <div className="flex items-center gap-1.5">
-                  {theme.sample.map((sym, j) => (
-                    <button
-                      key={j}
-                      onClick={() => handleSelectCompany(sym)}
-                      className="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-mono text-[11px] font-medium transition-colors cursor-pointer"
-                    >
-                      {sym}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* 7. PLATFORM CAPABILITY HIGHLIGHTS */}
-      <section className="reveal-init bg-slate-900 text-white rounded-2xl p-4 sm:p-6 md:p-8">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
-          <div className="space-y-1">
-            <div className="flex items-center space-x-1.5 text-emerald-400 text-xs font-mono font-medium">
+      {/* 6. PLATFORM CAPABILITY HIGHLIGHTS */}
+      <section className="reveal-init bg-[#f6f7f9]/90 border border-slate-100 rounded-3xl p-4 sm:p-6">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 sm:gap-5">
+          <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-100 shadow-2xs space-y-2">
+            <div className="inline-flex items-center space-x-2 px-2.5 py-1 rounded-full bg-[#00b386]/10 text-[#00b386] text-xs font-mono font-bold">
               <Zap className="w-3.5 h-3.5" />
               <span>1-Click Kite Gateway</span>
             </div>
-            <h4 className="text-xs sm:text-sm font-semibold text-white">Direct demat dispatch</h4>
-            <p className="text-xs text-slate-400 leading-relaxed">
+            <h4 className="text-sm sm:text-base font-bold text-slate-900">Direct demat dispatch</h4>
+            <p className="text-xs sm:text-[13px] text-slate-600 leading-relaxed">
               Connect official Zerodha Kite Publisher to execute basket and single-leg trades directly from company reports.
             </p>
           </div>
 
-          <div className="space-y-1">
-            <div className="flex items-center space-x-1.5 text-slate-300 text-xs font-mono font-medium">
+          <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-100 shadow-2xs space-y-2">
+            <div className="inline-flex items-center space-x-2 px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-mono font-bold">
               <FileText className="w-3.5 h-3.5" />
               <span>Audited financials</span>
             </div>
-            <h4 className="text-xs sm:text-sm font-semibold text-white">3-year audited statements</h4>
-            <p className="text-xs text-slate-400 leading-relaxed">
-              Comprehensive balance sheets, P&L, quarterly results, con-call transcripts, and BSE corporate announcements.
+            <h4 className="text-sm sm:text-base font-bold text-slate-900">3-year audited statements</h4>
+            <p className="text-xs sm:text-[13px] text-slate-600 leading-relaxed">
+              Comprehensive balance sheets, P&amp;L, quarterly results, con-call transcripts, and BSE corporate announcements.
             </p>
           </div>
 
-          <div className="space-y-1">
-            <div className="flex items-center space-x-1.5 text-slate-300 text-xs font-mono font-medium">
+          <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-100 shadow-2xs space-y-2">
+            <div className="inline-flex items-center space-x-2 px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 text-xs font-mono font-bold">
               <Wallet className="w-3.5 h-3.5" />
               <span>Paper trading</span>
             </div>
-            <h4 className="text-xs sm:text-sm font-semibold text-white">₹5,00,000 virtual balance</h4>
-            <p className="text-xs text-slate-400 leading-relaxed">
+            <h4 className="text-sm sm:text-base font-bold text-slate-900">₹5,00,000 virtual balance</h4>
+            <p className="text-xs sm:text-[13px] text-slate-600 leading-relaxed">
               Test strategies against real-time live market quotes with zero financial risk and MongoDB order journal persistence.
             </p>
           </div>

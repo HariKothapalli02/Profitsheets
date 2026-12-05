@@ -42,10 +42,10 @@ export default function MobileBottomNav() {
       isActive: location.pathname === '/' || location.pathname === '/markets'
     },
     {
-      label: 'Screens',
-      to: `/company/${lastScreenSymbol}`,
+      label: 'Holdings',
+      to: '/holdings',
       icon: Compass,
-      isActive: location.pathname.startsWith('/company')
+      isActive: location.pathname === '/holdings'
     },
     {
       label: 'Watchlist',

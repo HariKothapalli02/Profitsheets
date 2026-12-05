@@ -139,7 +139,7 @@ export default function Navbar() {
         <div className="flex items-center justify-between h-16 gap-3">
 
           {/* Left: Logo & Desktop Navigation */}
-          <div className="flex items-center space-x-6 lg:space-x-8">
+          <div className="flex items-center space-x-6 lg:space-x-8 shrink-0">
             {/* ProfitSheets Logo */}
             <Link to="/" className="flex items-center group shrink-0 py-1">
               <img
@@ -159,10 +159,10 @@ export default function Navbar() {
               </Link>
 
               <Link
-                to={`/company/${lastScreenSymbol}`}
-                className={`px-3.5 py-1.5 rounded-full transition-colors ${location.pathname.startsWith('/company') ? 'bg-[#00b386]/10 text-[#00b386] font-bold' : 'hover:bg-[#f6f7f9] hover:text-slate-900'}`}
+                to="/holdings"
+                className={`px-3.5 py-1.5 rounded-full transition-colors ${location.pathname === '/holdings' ? 'bg-[#00b386]/10 text-[#00b386] font-bold' : 'hover:bg-[#f6f7f9] hover:text-slate-900'}`}
               >
-                Screens
+                Holdings
               </Link>
 
               <Link
@@ -186,82 +186,82 @@ export default function Navbar() {
             </nav>
           </div>
 
-          {/* Right: Search Bar, Auth Actions & Mobile Hamburger */}
-          <div className="flex items-center space-x-2 sm:space-x-3">
-
-            {/* Desktop Search Bar (shown on subpages) */}
-            {!isHomePage && (
-              <div className="relative hidden sm:block w-56 lg:w-72" ref={navSearchRef}>
-                <div className="relative flex items-center bg-[#f6f7f9] hover:bg-slate-100/80 rounded-full border border-transparent focus-within:bg-white focus-within:border-[#00b386] focus-within:ring-4 focus-within:ring-[#00b386]/10 transition-all">
-                  <div className="pl-3 pr-1 text-slate-400">
-                    {isSearching ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600" />
-                    ) : (
-                      <Search className="w-3.5 h-3.5" />
-                    )}
-                  </div>
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    onFocus={() => setIsFocused(true)}
-                    onKeyDown={handleSearchKeyDown}
-                    placeholder="Search company (e.g. RELIANCE, TCS)..."
-                    className="w-full py-1.5 pr-3 text-xs text-slate-800 placeholder-slate-400 bg-transparent focus:outline-none font-sans"
-                  />
+          {/* Center: Expanded Search Bar (shown on subpages) */}
+          {!isHomePage && (
+            <div className="relative hidden sm:block flex-1 max-w-2xl mx-2 lg:mx-6" ref={navSearchRef}>
+              <div className="relative flex items-center bg-[#f6f7f9] hover:bg-slate-100/80 rounded-full border border-transparent focus-within:bg-white focus-within:border-[#00b386] focus-within:ring-4 focus-within:ring-[#00b386]/10 transition-all">
+                <div className="pl-3.5 pr-1.5 text-slate-400">
+                  {isSearching ? (
+                    <Loader2 className="w-4 h-4 animate-spin text-[#00b386]" />
+                  ) : (
+                    <Search className="w-4 h-4" />
+                  )}
                 </div>
-
-                {/* Autocomplete dropdown */}
-                {searchResults.length > 0 && (
-                  <div className="absolute top-full right-0 left-0 mt-1 bg-white rounded-lg border border-slate-200 shadow-xl overflow-hidden z-50 divide-y divide-slate-100 max-h-72 overflow-y-auto">
-                    {searchResults.map((item, idx) => (
-                      <div
-                        key={idx}
-                        onClick={() => handleSelectStock(item)}
-                        className={`px-3 py-2 cursor-pointer flex items-center justify-between text-left ${idx === selectedIndex ? 'bg-emerald-50' : 'hover:bg-slate-50'
-                          }`}
-                      >
-                        <div>
-                          <div className="text-xs font-bold text-slate-900 leading-tight">
-                            {item.name || item.symbol}
-                          </div>
-                          <div className="text-[10px] text-slate-500 font-mono">
-                            {item.symbol} • {item.sector || 'Equities'}
-                          </div>
-                        </div>
-                        <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-mono">
-                          {item.exchange || 'NSE'}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {/* Recent Searches */}
-                {isFocused && !searchQuery.trim() && recentSearches.length > 0 && (
-                  <div className="absolute top-full right-0 left-0 mt-1 bg-white rounded-lg border border-slate-200 shadow-xl overflow-hidden z-50 divide-y divide-slate-100 text-left">
-                    <div className="px-3 py-1.5 bg-slate-50 text-[10px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
-                      <Clock className="w-3 h-3 text-emerald-600" />
-                      <span>Recent Searches</span>
-                    </div>
-                    {recentSearches.slice(0, 5).map((sym, idx) => (
-                      <div
-                        key={idx}
-                        onClick={() => {
-                          addRecentSearch(sym);
-                          navigate(`/company/${sym}`);
-                          setIsFocused(false);
-                        }}
-                        className="px-3 py-2 cursor-pointer hover:bg-slate-50 flex items-center justify-between transition-colors"
-                      >
-                        <span className="text-xs font-bold font-mono text-slate-800">{sym}</span>
-                        <span className="text-[10px] text-slate-400">View →</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onFocus={() => setIsFocused(true)}
+                  onKeyDown={handleSearchKeyDown}
+                  placeholder="Search 4,000+ stocks (e.g. RELIANCE, TCS, NVDA)..."
+                  className="w-full py-2 pr-4 text-xs sm:text-sm text-slate-800 placeholder-slate-400 bg-transparent focus:outline-none font-sans"
+                />
               </div>
-            )}
+
+              {/* Autocomplete dropdown */}
+              {searchResults.length > 0 && (
+                <div className="absolute top-full right-0 left-0 mt-1.5 bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden z-50 divide-y divide-slate-100 max-h-72 overflow-y-auto">
+                  {searchResults.map((item, idx) => (
+                    <div
+                      key={idx}
+                      onClick={() => handleSelectStock(item)}
+                      className={`px-3.5 py-2.5 cursor-pointer flex items-center justify-between text-left ${idx === selectedIndex ? 'bg-emerald-50' : 'hover:bg-slate-50'
+                        }`}
+                    >
+                      <div>
+                        <div className="text-xs font-bold text-slate-900 leading-tight">
+                          {item.name || item.symbol}
+                        </div>
+                        <div className="text-[10px] text-slate-500 font-mono">
+                          {item.symbol} • {item.sector || 'Equities'}
+                        </div>
+                      </div>
+                      <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-mono">
+                        {item.exchange || 'NSE'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Recent Searches */}
+              {isFocused && !searchQuery.trim() && recentSearches.length > 0 && (
+                <div className="absolute top-full right-0 left-0 mt-1.5 bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden z-50 divide-y divide-slate-100 text-left">
+                  <div className="px-3.5 py-2 bg-slate-50 text-[10px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+                    <Clock className="w-3 h-3 text-[#00b386]" />
+                    <span>Recent Searches</span>
+                  </div>
+                  {recentSearches.slice(0, 5).map((sym, idx) => (
+                    <div
+                      key={idx}
+                      onClick={() => {
+                        addRecentSearch(sym);
+                        navigate(`/company/${sym}`);
+                        setIsFocused(false);
+                      }}
+                      className="px-3.5 py-2 cursor-pointer hover:bg-slate-50 flex items-center justify-between transition-colors"
+                    >
+                      <span className="text-xs font-bold font-mono text-slate-800">{sym}</span>
+                      <span className="text-[10px] text-slate-400">View →</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Right: Auth Actions & Mobile Hamburger */}
+          <div className="flex items-center space-x-2 sm:space-x-3 shrink-0">
 
             {/* Desktop Auth Controls */}
             {user ? (
@@ -308,9 +308,17 @@ export default function Navbar() {
                     <Link
                       to="/orders"
                       onClick={() => setProfileOpen(false)}
-                      className="block px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                      className="block px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 border-b border-slate-100"
                     >
                       Trade Orders & History
+                    </Link>
+
+                    <Link
+                      to="/admin"
+                      onClick={() => setProfileOpen(false)}
+                      className="block px-3 py-2 text-xs font-medium text-[#00b386] hover:bg-emerald-50/60"
+                    >
+                      Admin Panel (Home Cards)
                     </Link>
 
                     <button
@@ -405,11 +413,11 @@ export default function Navbar() {
             </Link>
 
             <Link
-              to={`/company/${lastScreenSymbol}`}
+              to="/holdings"
               onClick={() => setMobileMenuOpen(false)}
               className="flex items-center justify-between p-2.5 rounded-lg hover:bg-slate-50"
             >
-              <span>SCREENS</span>
+              <span>HOLDINGS</span>
               <ChevronRight className="w-4 h-4 text-slate-400" />
             </Link>
 
