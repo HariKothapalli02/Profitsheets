@@ -713,6 +713,7 @@ export default function HomePage() {
 
       {/* 3. USER PORTFOLIO / PAPER TRADING BANNER */}
       {user && (boughtStocks.length > 0 || pendingOrdersCount > 0) && (() => {
+        const paperBalance = Number(user?.walletBalance ?? 500000);
         const totalBuyVal = boughtStocks.reduce((s, h) => s + (h.buyValue || 0), 0);
         const totalCurVal = boughtStocks.reduce((s, h) => s + (h.currentValue || 0), 0);
         const totalPnl = totalCurVal - totalBuyVal;
@@ -720,57 +721,77 @@ export default function HomePage() {
         const isPortfolioGain = totalPnl >= 0;
 
         return (
-          <section className="space-y-4">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between pb-3 border-b border-black/[0.08] gap-4">
-              <div className="flex items-center space-x-3.5">
-                <div className="w-10 h-10 rounded-xl bg-[#009973] text-white flex items-center justify-center shrink-0">
-                  <Briefcase className="w-5 h-5" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2.5">
-                    <h2 className="font-display text-lg sm:text-xl font-semibold text-neutral-900">
-                      Active portfolio &amp; paper positions
-                    </h2>
-                    <span className="px-2.5 py-0.5 rounded-md text-xs font-mono font-semibold bg-[#009973]/10 text-[#009973]">
-                      {boughtStocks.length} active
-                    </span>
+          <section className="space-y-3 sm:space-y-4">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between pb-3 border-b border-black/[0.08] gap-3 sm:gap-4">
+              <div className="flex items-center justify-between sm:justify-start gap-3">
+                <div className="flex items-center space-x-2.5 sm:space-x-3.5 min-w-0">
+                  <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-[#009973] text-white flex items-center justify-center shrink-0">
+                    <Briefcase className="w-4 h-4 sm:w-5 sm:h-5" />
                   </div>
-                  <p className="text-xs sm:text-sm text-neutral-500 mt-0.5">
-                    Live LTP, Buy Value, Current Value &amp; P&amp;L tracked from executed orders.
-                  </p>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <h2 className="font-display text-base sm:text-xl font-semibold text-neutral-900 truncate">
+                        <span className="sm:hidden">Portfolio</span>
+                        <span className="hidden sm:inline">Active portfolio &amp; paper positions</span>
+                      </h2>
+                      <span className="px-2 py-0.5 rounded-md text-xs font-mono font-semibold bg-[#009973]/10 text-[#009973] whitespace-nowrap shrink-0">
+                        {boughtStocks.length} active
+                      </span>
+                    </div>
+                    <p className="hidden sm:block text-sm text-neutral-500 mt-0.5">
+                      Live LTP, Buy Value, Current Value &amp; P&amp;L tracked from executed orders.
+                    </p>
+                  </div>
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => navigate('/holdings')}
+                  className="sm:hidden px-3 py-1.5 bg-[#009973] hover:bg-[#007f5f] text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                >
+                  Holdings →
+                </button>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between lg:justify-end gap-4 sm:gap-6">
+              <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center justify-between lg:justify-end gap-2 sm:gap-6">
                 <div className="text-left sm:text-right">
-                  <span className="text-xs text-neutral-500 block">Buy Value</span>
-                  <span className="text-sm sm:text-base font-semibold font-mono text-neutral-800">
+                  <span className="text-xs text-neutral-600 block">Paper Balance</span>
+                  <span className="text-xs sm:text-base font-semibold font-mono text-emerald-700 tabular-nums">
+                    ₹{paperBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </span>
+                </div>
+
+                <div className="text-left sm:text-right">
+                  <span className="text-xs text-neutral-600 block">Invested</span>
+                  <span className="text-xs sm:text-base font-semibold font-mono text-neutral-800 tabular-nums">
                     ₹{totalBuyVal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </span>
                 </div>
 
-                <div className="text-left sm:text-right">
-                  <span className="text-xs text-neutral-500 block">Current Value</span>
-                  <span className="text-sm sm:text-base font-semibold font-mono text-neutral-900">
+                <div className="text-right">
+                  <span className="text-xs text-neutral-600 block">Current Value</span>
+                  <span className="text-xs sm:text-base font-semibold font-mono text-neutral-900 tabular-nums">
                     ₹{totalCurVal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </span>
                 </div>
 
-                <div className="text-left sm:text-right">
-                  <span className="text-xs text-neutral-500 block">Total P&amp;L</span>
-                  <span className={`text-sm sm:text-base font-semibold font-mono ${isPortfolioGain ? 'text-[#009973]' : 'text-[#dc2626]'}`}>
-                    {isPortfolioGain ? '+' : '-'}₹{Math.abs(totalPnl).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ({isPortfolioGain ? '+' : ''}{totalPnlPct.toFixed(2)}%)
+                <div className="hidden sm:block text-right">
+                  <span className="text-xs text-neutral-600 block">Total P&amp;L</span>
+                  <span className={`text-base font-semibold font-mono tabular-nums ${isPortfolioGain ? 'text-[#009973]' : 'text-[#dc2626]'}`}>
+                    {isPortfolioGain ? '+' : '-'}₹{Math.abs(totalPnl).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    <span> ({isPortfolioGain ? '+' : ''}{totalPnlPct.toFixed(2)}%)</span>
                   </span>
                 </div>
 
                 {pendingOrdersCount > 0 && (
-                  <div className="px-3 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs font-mono font-medium">
+                  <div className="hidden sm:block px-3 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs font-mono font-medium">
                     {pendingOrdersCount} in Kite
                   </div>
                 )}
 
-                <div className="flex items-center gap-2.5">
+                <div className="hidden sm:flex items-center gap-2.5">
                   <button
+                    type="button"
                     onClick={() => navigate('/holdings')}
                     className="px-4 py-2 bg-[#009973] hover:bg-[#007f5f] text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer shrink-0"
                   >
@@ -787,7 +808,7 @@ export default function HomePage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="hidden sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {boughtStocks.map((stock, i) => {
                 const currSym = stock.currencySymbol || '₹';
                 const isGain = (stock.pnl || 0) >= 0;
@@ -801,44 +822,44 @@ export default function HomePage() {
                     <div className="space-y-3">
                       <div className="flex items-center justify-between pb-2.5 border-b border-black/[0.06]">
                         <div className="flex items-center gap-2">
-                          <span className="font-mono font-semibold text-sm sm:text-base text-neutral-900">{stock.symbol}</span>
-                          <span className="text-xs font-mono px-2 py-0.5 rounded-md bg-white border border-black/[0.06] text-neutral-500">
+                          <span className="font-mono font-semibold text-base text-neutral-900">{stock.symbol}</span>
+                          <span className="text-xs font-mono font-medium px-2 py-0.5 rounded-md bg-neutral-100 border border-black/[0.06] text-neutral-700">
                             {stock.exchange || 'NSE'}
                           </span>
                         </div>
-                        <span className={`text-xs font-mono font-semibold px-2 py-0.5 rounded-md ${isGain ? 'bg-[#009973]/10 text-[#009973]' : 'bg-[#dc2626]/10 text-[#dc2626]'}`}>
+                        <span className={`text-xs sm:text-sm font-mono font-semibold px-2 py-0.5 rounded-md ${isGain ? 'bg-[#009973]/10 text-[#009973]' : 'bg-[#dc2626]/10 text-[#dc2626]'}`}>
                           {isGain ? '+' : ''}{Number(stock.netChgPct || 0).toFixed(2)}%
                         </span>
                       </div>
 
-                      <div className="grid grid-cols-3 gap-2 text-xs sm:text-[13px] font-mono">
+                      <div className="grid grid-cols-3 gap-2 text-sm font-mono">
                         <div>
-                          <span className="text-xs font-sans text-neutral-400 block">Qty</span>
+                          <span className="text-xs font-sans font-medium text-neutral-600 block">Qty</span>
                           <strong className="text-neutral-900 font-semibold">{stock.shares}</strong>
                         </div>
                         <div>
-                          <span className="text-xs font-sans text-neutral-400 block">Avg buy</span>
-                          <strong className="text-neutral-800 font-semibold">
+                          <span className="text-xs font-sans font-medium text-neutral-600 block">Avg buy</span>
+                          <strong className="text-neutral-900 font-semibold">
                             {currSym}{Number(stock.avgPrice || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                           </strong>
                         </div>
                         <div className="text-right">
-                          <span className="text-xs font-sans text-neutral-400 block">LTP</span>
+                          <span className="text-xs font-sans font-medium text-neutral-600 block">LTP</span>
                           <strong className="text-neutral-900 font-semibold">
                             {currSym}{Number(stock.ltp || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                           </strong>
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2 pt-2 border-t border-black/[0.06] text-xs sm:text-[13px] font-mono">
+                      <div className="grid grid-cols-2 gap-2 pt-2 border-t border-black/[0.06] text-sm font-mono">
                         <div>
-                          <span className="text-xs font-sans text-neutral-400 block">Buy value</span>
-                          <span className="text-neutral-700 font-semibold">
+                          <span className="text-xs font-sans font-medium text-neutral-600 block">Buy value</span>
+                          <span className="text-neutral-900 font-semibold">
                             {currSym}{Number(stock.buyValue || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                           </span>
                         </div>
                         <div className="text-right">
-                          <span className="text-xs font-sans text-neutral-400 block">Current value</span>
+                          <span className="text-xs font-sans font-medium text-neutral-600 block">Current value</span>
                           <strong className="text-neutral-900 font-semibold">
                             {currSym}{Number(stock.currentValue || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                           </strong>
@@ -846,7 +867,7 @@ export default function HomePage() {
                       </div>
                     </div>
 
-                    <div className="pt-3 mt-3 border-t border-black/[0.06] flex items-center justify-between text-xs sm:text-[13px]">
+                    <div className="pt-3 mt-3 border-t border-black/[0.06] flex items-center justify-between text-sm">
                       <div className="font-mono">
                         <span className={`font-semibold ${isGain ? 'text-[#009973]' : 'text-[#dc2626]'}`}>
                           P&amp;L: {isGain ? '+' : '-'}{currSym}{Math.abs(stock.pnl || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
@@ -884,13 +905,13 @@ export default function HomePage() {
                   Market movers &amp; bluechips
                 </h2>
               </div>
-              <p className="text-xs sm:text-sm text-neutral-500 mt-0.5">
+              <p className="hidden sm:block text-sm text-neutral-500 mt-0.5">
                 Live quotes, 52-week bounds, and intraday range dynamics
               </p>
             </div>
 
-            {/* Mobile View Mode Switcher (Grid vs List) */}
-            <div className="flex items-center gap-1 bg-neutral-200/70 p-1 rounded-xl shrink-0">
+            {/* Desktop View Mode Switcher (Grid vs List) */}
+            <div className="hidden sm:flex items-center gap-1 bg-neutral-200/70 p-1 rounded-xl shrink-0">
               <button
                 onClick={() => setStockViewMode('GRID')}
                 title="Card Grid view"
@@ -952,7 +973,88 @@ export default function HomePage() {
           </div>
         </div>
 
-        {/* Stock List / Grid View Content */}
+        {/* Mobile: Borderless Table List (same as Sector Radar) */}
+        <div className="sm:hidden">
+          {popularLoading && filteredPopular.length === 0 ? (
+            <div className="space-y-2 py-2">
+              {[1, 2, 3, 4].map((n) => (
+                <div key={n} className="h-10 bg-neutral-100 rounded animate-pulse" />
+              ))}
+            </div>
+          ) : (
+            <>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-black/[0.08] text-xs font-semibold text-neutral-600">
+                      <th className="py-2 pr-2">Stock</th>
+                      <th className="py-2 px-2 text-right">Price</th>
+                      <th className="py-2 px-2 text-center">Trend</th>
+                      <th className="py-2 pl-2 text-right">Chg</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-black/[0.06] text-xs">
+                    {filteredPopular.map((stock, i) => {
+                      if (!showAllMoversMobile && i >= 4) return null;
+                      const isPositive = (stock.changePercent || 0) >= 0;
+                      const isIndianStock = stock.exchange === 'NSE' || stock.exchange === 'BSE' || stock.currency === 'INR' || (!['AAPL', 'NVDA', 'MSFT', 'TSLA', 'GOOGL', 'AMZN', 'META'].includes(stock.symbol?.toUpperCase()));
+                      const cardCurrencySymbol = stock.currencySymbol || (isIndianStock ? '₹' : '$');
+                      const isUSD = cardCurrencySymbol === '$';
+
+                      return (
+                        <tr
+                          key={i}
+                          onClick={() => handleSelectCompany(stock.symbol)}
+                          className="active:bg-neutral-50 cursor-pointer"
+                        >
+                          <td className="py-2.5 pr-2 font-semibold text-neutral-900 whitespace-nowrap">
+                            {stock.symbol}
+                          </td>
+                          <td className="py-2.5 px-2 text-right font-mono font-semibold text-neutral-900 tabular-nums whitespace-nowrap">
+                            {cardCurrencySymbol}{Number(stock.price || 0).toLocaleString(isUSD ? 'en-US' : 'en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </td>
+                          <td className="py-2.5 px-2 text-center">
+                            <svg
+                              width="44"
+                              height="16"
+                              viewBox="0 0 44 16"
+                              className="inline-block"
+                              aria-hidden="true"
+                            >
+                              <polyline
+                                fill="none"
+                                stroke={isPositive ? '#009973' : '#dc2626'}
+                                strokeWidth="1.75"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                points={isPositive ? '2,13 11,10 19,12 28,6 35,8 42,2' : '2,3 11,6 19,4 28,10 35,8 42,14'}
+                              />
+                            </svg>
+                          </td>
+                          <td className={`py-2.5 pl-2 text-right font-mono font-semibold tabular-nums whitespace-nowrap ${isPositive ? 'text-[#009973]' : 'text-[#dc2626]'}`}>
+                            {isPositive ? '+' : ''}{Number(stock.changePercent || 0).toFixed(2)}%
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              {filteredPopular.length > 4 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllMoversMobile((prev) => !prev)}
+                  className="w-full py-2.5 border-t border-black/[0.08] text-xs font-semibold text-[#009973] hover:bg-neutral-50 transition-colors cursor-pointer"
+                >
+                  {showAllMoversMobile ? 'Show fewer stocks' : `View all ${filteredPopular.length} stocks`}
+                </button>
+              )}
+            </>
+          )}
+        </div>
+
+        {/* Desktop Stock List / Grid View Content */}
+        <div className="hidden sm:block">
         {stockViewMode === 'LIST' ? (
           /* High-Density List View */
           <div className="space-y-3">
@@ -1100,6 +1202,7 @@ export default function HomePage() {
             )}
           </div>
         )}
+        </div>
       </section>
 
       {/* 5. SECTOR PERFORMANCE RADAR (Horizontal Snap Strip on Mobile, 4-Col Grid on Desktop) */}

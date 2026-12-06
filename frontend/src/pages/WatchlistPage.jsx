@@ -520,17 +520,17 @@ export default function WatchlistPage() {
   }
 
   return (
-                    <div className="p-2.5 rounded-xl bg-[#f6f7f9] border border-slate-100 space-y-1.5 text-[11px] font-mono">
-                      <div className="flex items-center justify-between">
-                        <span className="font-sans font-bold text-slate-700 text-[10px] uppercase tracking-wider">
+                    <div className="p-3 rounded-xl bg-[#f6f7f9] border border-slate-200/80 space-y-2 text-xs sm:text-sm font-mono">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-sans font-bold text-slate-800 text-xs uppercase tracking-wider">
                           Your Holding
                         </span>
                         <span className="font-bold text-slate-900">
                           {holding.shares} Qty • Avg {currencySymbol}{holding.avgPrice.toLocaleString(isUSD ? 'en-US' : 'en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </span>
                       </div>
-                      <div className="flex items-center justify-between pt-1 border-t border-slate-200/70">
-                        <span className="text-slate-500">
+                      <div className="flex items-center justify-between pt-1.5 border-t border-slate-200/80">
+                        <span className="text-slate-700 font-medium">
                           Val: <strong className="text-slate-900">{currencySymbol}{curVal.toLocaleString(isUSD ? 'en-US' : 'en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
                         </span>
                         <span className={`font-bold ${isGain ? 'text-[#00b386]' : 'text-[#eb5b3c]'}`}>
@@ -542,8 +542,8 @@ export default function WatchlistPage() {
                 })()}
 
                 {/* Card Footer Actions */}
-                <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-100">
-                  <span className="text-[10px] font-mono text-slate-400">
+                <div className="flex items-center justify-between text-xs sm:text-sm pt-1.5 border-t border-slate-100">
+                  <span className="text-xs font-mono text-slate-600 font-medium">
                     {stock.exchange || 'NSE'} • Vol: {Number(stock.volume || 0).toLocaleString('en-IN')}
                   </span>
 

@@ -1446,7 +1446,7 @@ export default function CompanyPage() {
 
       {/* Mobile Sticky Quick-Trade Bar (Docked right above MobileBottomNav, collapsible via right-side arrow) */}
       {showQuickTrade ? (
-        <div className="md:hidden fixed bottom-[calc(66px+env(safe-area-inset-bottom))] left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200/90 px-3 py-2 flex items-center justify-between gap-2 shadow-[0_-2px_10px_rgba(0,0,0,0.04)] select-none">
+        <div className="md:hidden fixed bottom-[calc(68px+env(safe-area-inset-bottom))] left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200/90 px-3 py-2 flex items-center justify-between gap-2 shadow-[0_-2px_10px_rgba(0,0,0,0.04)] select-none">
           <div className="min-w-0">
             <div className="flex items-baseline gap-1.5 font-mono">
               <span className="text-sm font-black text-slate-900 tabular-nums">
@@ -1490,7 +1490,7 @@ export default function CompanyPage() {
           type="button"
           onClick={() => setShowQuickTrade(true)}
           aria-label="Show quick trade bar"
-          className="md:hidden fixed bottom-[calc(76px+env(safe-area-inset-bottom))] right-3 z-30 p-2 rounded-full bg-white border border-slate-200 shadow-md text-slate-700 hover:bg-slate-50 cursor-pointer"
+          className="md:hidden fixed bottom-[calc(80px+env(safe-area-inset-bottom))] right-3 z-30 p-2 rounded-full bg-white border border-slate-200 shadow-md text-slate-700 hover:bg-slate-50 cursor-pointer"
         >
           <ChevronUp className="w-4 h-4" />
         </button>

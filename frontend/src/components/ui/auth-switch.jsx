@@ -104,19 +104,26 @@ export default function AuthSwitch({ initialMode }) {
           justify-content: center;
           align-items: center;
           padding: 0;
+          position: fixed;
+          inset: 0;
+          width: 100%;
+          height: 100dvh;
           overflow: hidden;
+          overscroll-behavior: none;
         }
 
         .auth-switch .auth-container {
           position: relative;
           width: 100%;
           max-width: none;
-          height: 100vh;
-          min-height: 100dvh;
+          height: 100dvh;
+          min-height: 0;
+          max-height: 100dvh;
           background: #ffffff;
           border-radius: 0;
           border: none;
           overflow: hidden;
+          overscroll-behavior: none;
         }
 
         .auth-switch .forms-container {
