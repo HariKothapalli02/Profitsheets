@@ -22,7 +22,7 @@ import AdminPage from './pages/AdminPage';
 
 export default function App() {
   return (
-    <div className="min-h-screen flex flex-col bg-white text-[#12161c] font-sans antialiased">
+    <div className="min-h-screen flex flex-col bg-[#fafafa] text-[#171717] font-sans antialiased">
       {/* Global Scroll-to-Top Enforcer on all route changes */}
       <ScrollToTop />
 

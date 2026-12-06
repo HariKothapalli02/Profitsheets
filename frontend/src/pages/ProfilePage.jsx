@@ -135,28 +135,25 @@ export default function ProfilePage() {
     <div className="w-full max-w-[1720px] mx-auto space-y-6 sm:space-y-8 pb-6 sm:pb-8 font-sans">
       
       {/* 1. Header Profile & Identity Hub */}
-      <div className="bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-8 shadow-xs relative overflow-hidden">
-        {/* Subtle decorative background gradient glow */}
-        <div className="absolute top-0 right-0 -mr-16 -mt-16 w-72 h-72 bg-gradient-to-bl from-emerald-50/70 via-slate-50/40 to-transparent rounded-full blur-3xl pointer-events-none" />
-
+      <div className="bg-white rounded-2xl border border-black/[0.08] p-6 sm:p-8 relative overflow-hidden">
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           {/* User Avatar & Identity info */}
           <div className="flex items-start sm:items-center space-x-4 sm:space-x-5">
             <div className="relative shrink-0">
-              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-800 text-white font-black text-2xl sm:text-3xl flex items-center justify-center shadow-md ring-4 ring-slate-100/90">
+              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-neutral-900 text-white font-semibold text-2xl sm:text-3xl flex items-center justify-center">
                 {initials}
               </div>
-              <span className="absolute -bottom-1 -right-1 w-5 h-5 bg-emerald-500 border-2 border-white rounded-full flex items-center justify-center shadow-xs" title="Live Session Active">
+              <span className="absolute -bottom-1 -right-1 w-5 h-5 bg-emerald-500 border-2 border-white rounded-full flex items-center justify-center" title="Live Session Active">
                 <span className="w-1.5 h-1.5 bg-white rounded-full"></span>
               </span>
             </div>
 
-            <div className="space-y-1.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="font-display text-2xl sm:text-3xl lg:text-4xl font-semibold text-neutral-900 tracking-tight">
                   {user.name}
                 </h1>
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold text-[10px] uppercase border border-emerald-200/80 font-mono">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 font-semibold text-xs border border-emerald-200/80 font-mono">
                   <CheckCircle2 className="w-3 h-3 text-emerald-600" />
                   <span>Verified Trader</span>
                 </span>
@@ -210,15 +207,15 @@ export default function ProfilePage() {
           </div>
 
           {/* Quick Header Navigation Actions */}
-          <div className="flex flex-wrap items-center gap-2.5 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100">
+          <div className="flex flex-wrap items-center gap-2.5 pt-2 lg:pt-0 border-t lg:border-t-0 border-black/[0.06]">
             <Link
               to="/orders"
-              className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-xs transition-all flex items-center space-x-2"
+              className="px-4 py-2.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white font-semibold text-sm transition-colors flex items-center space-x-2"
             >
-              <History className="w-3.5 h-3.5" />
+              <History className="w-4 h-4" />
               <span>Orders Journal</span>
               {orders.length > 0 && (
-                <span className="px-1.5 py-0.2 rounded-full bg-slate-700 text-[10px] font-mono">
+                <span className="px-2 py-0.5 rounded-md bg-neutral-700 text-xs font-mono">
                   {orders.length}
                 </span>
               )}
@@ -226,18 +223,18 @@ export default function ProfilePage() {
 
             <Link
               to="/"
-              className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-colors flex items-center space-x-1.5"
+              className="px-4 py-2.5 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-700 font-semibold text-sm transition-colors flex items-center space-x-1.5"
             >
-              <Compass className="w-3.5 h-3.5" />
+              <Compass className="w-4 h-4" />
               <span>Screener</span>
             </Link>
 
             <button
               onClick={() => { logout(); navigate('/login'); }}
-              className="px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs transition-colors flex items-center space-x-1.5 cursor-pointer"
+              className="px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-semibold text-sm transition-colors flex items-center space-x-1.5 cursor-pointer"
             >
-              <LogOut className="w-3.5 h-3.5" />
-              <span>Sign Out</span>
+              <LogOut className="w-4 h-4" />
+              <span>Sign out</span>
             </button>
           </div>
         </div>
@@ -247,109 +244,109 @@ export default function ProfilePage() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
         
         {/* Card 1: Available Demo Capital */}
-        <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-xs flex flex-col justify-between space-y-4 hover:border-slate-300 transition-colors">
+        <div className="bg-white rounded-2xl border border-black/[0.08] p-6 flex flex-col justify-between space-y-4">
           <div>
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-                Available Demo Capital
+              <span className="text-xs sm:text-sm font-medium text-neutral-500">
+                Available demo capital
               </span>
-              <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold text-sm">
+              <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-semibold text-base">
                 ₹
               </div>
             </div>
 
             <div className="mt-3">
-              <h2 className="text-3xl font-black font-mono text-slate-900 tracking-tight">
+              <h2 className="text-3xl sm:text-4xl font-semibold font-mono text-neutral-900 tracking-tight tabular-nums">
                 ₹{balance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </h2>
-              <div className="flex items-center gap-1.5 text-xs text-slate-500 font-medium mt-1">
+              <div className="flex items-center gap-2 text-xs sm:text-sm text-neutral-500 font-medium mt-1.5">
                 <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-                <span>Virtual Demo Trading Balance</span>
+                <span>Virtual demo trading balance</span>
               </div>
             </div>
           </div>
 
-          <div className="space-y-3 pt-3 border-t border-slate-100">
+          <div className="space-y-3 pt-3 border-t border-black/[0.06]">
             {/* Visual Capital Progress Bar */}
             <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-[11px] font-mono">
-                <span className="text-slate-500">Capital Utilization</span>
-                <span className="text-emerald-700 font-bold">100% Available</span>
+              <div className="flex items-center justify-between text-xs font-mono">
+                <span className="text-neutral-500">Capital utilization</span>
+                <span className="text-emerald-700 font-semibold">100% Available</span>
               </div>
-              <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+              <div className="w-full bg-neutral-100 h-2 rounded-full overflow-hidden">
                 <div className="bg-emerald-500 h-full rounded-full w-full"></div>
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 text-[11px] font-mono pt-1">
-              <div className="bg-slate-50 p-2 rounded-lg border border-slate-100">
-                <span className="text-slate-400 block text-[10px]">Initial Fund</span>
-                <span className="font-bold text-slate-800">₹5,00,000</span>
+            <div className="grid grid-cols-2 gap-2.5 text-xs font-mono pt-1">
+              <div className="bg-[#fafafa] p-2.5 rounded-lg border border-black/[0.06]">
+                <span className="text-neutral-500 block text-xs font-sans">Initial fund</span>
+                <span className="font-semibold text-neutral-800">₹5,00,000</span>
               </div>
-              <div className="bg-slate-50 p-2 rounded-lg border border-slate-100">
-                <span className="text-slate-400 block text-[10px]">Max Risk/Trade (2%)</span>
-                <span className="font-bold text-indigo-700">₹10,000</span>
+              <div className="bg-[#fafafa] p-2.5 rounded-lg border border-black/[0.06]">
+                <span className="text-neutral-500 block text-xs font-sans">Max risk/trade (2%)</span>
+                <span className="font-semibold text-indigo-700">₹10,000</span>
               </div>
             </div>
           </div>
         </div>
 
         {/* Card 2: Demo P&L Performance */}
-        <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-xs flex flex-col justify-between space-y-4 hover:border-slate-300 transition-colors">
+        <div className="bg-white rounded-2xl border border-black/[0.08] p-6 flex flex-col justify-between space-y-4">
           <div>
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-                Demo P&L Performance
+              <span className="text-xs sm:text-sm font-medium text-neutral-500">
+                Demo P&amp;L performance
               </span>
-              <div className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold ${
+              <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-semibold ${
                 isProfit ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'
               }`}>
-                <TrendingUp className="w-4 h-4" />
+                <TrendingUp className="w-5 h-5" />
               </div>
             </div>
 
             <div className="mt-3">
-              <h2 className={`text-3xl font-black font-mono tracking-tight ${
+              <h2 className={`text-3xl sm:text-4xl font-semibold font-mono tracking-tight tabular-nums ${
                 isProfit ? 'text-emerald-600' : 'text-rose-600'
               }`}>
                 {isProfit ? '+' : ''}₹{pnl.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </h2>
-              <div className="flex items-center gap-1.5 mt-1">
-                <span className={`inline-flex items-center gap-0.5 text-xs font-bold font-mono px-2 py-0.5 rounded-md ${
+              <div className="flex items-center gap-2 mt-1.5">
+                <span className={`inline-flex items-center gap-0.5 text-xs sm:text-sm font-semibold font-mono px-2.5 py-0.5 rounded-md ${
                   isProfit ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
                 }`}>
-                  {isProfit ? '↗' : '↘'} {isProfit ? '+' : ''}{pnlPct}% Overall Return
+                  {isProfit ? '↗' : '↘'} {isProfit ? '+' : ''}{pnlPct}% Overall return
                 </span>
               </div>
             </div>
           </div>
 
-          <div className="space-y-3 pt-3 border-t border-slate-100">
-            <div className="grid grid-cols-2 gap-2 text-[11px] font-mono">
-              <div className="bg-slate-50 p-2 rounded-lg border border-slate-100">
-                <span className="text-slate-400 block text-[10px]">Filled Orders</span>
-                <span className="font-bold text-slate-800">{completedOrders.length} Completed</span>
+          <div className="space-y-3 pt-3 border-t border-black/[0.06]">
+            <div className="grid grid-cols-2 gap-2.5 text-xs font-mono">
+              <div className="bg-[#fafafa] p-2.5 rounded-lg border border-black/[0.06]">
+                <span className="text-neutral-500 block text-xs font-sans">Filled orders</span>
+                <span className="font-semibold text-neutral-800">{completedOrders.length} Completed</span>
               </div>
-              <div className="bg-slate-50 p-2 rounded-lg border border-slate-100">
-                <span className="text-slate-400 block text-[10px]">Total Volume</span>
-                <span className="font-bold text-slate-800">
+              <div className="bg-[#fafafa] p-2.5 rounded-lg border border-black/[0.06]">
+                <span className="text-neutral-500 block text-xs font-sans">Total volume</span>
+                <span className="font-semibold text-neutral-800">
                   ₹{totalVolume.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
                 </span>
               </div>
             </div>
 
-            <p className="text-[11px] text-slate-400 leading-relaxed">
-              Realized P&L tracked against the ₹5,00,000 baseline with circuit-breaker protection.
+            <p className="text-xs text-neutral-500 leading-relaxed">
+              Realized P&amp;L tracked against the ₹5,00,000 baseline with circuit-breaker protection.
             </p>
           </div>
         </div>
 
         {/* Card 3: Broker Gateway */}
-        <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-xs flex flex-col justify-between space-y-4 hover:border-slate-300 transition-colors">
+        <div className="bg-white rounded-2xl border border-black/[0.08] p-6 flex flex-col justify-between space-y-4">
           <div>
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-                Broker Gateway
+              <span className="text-xs sm:text-sm font-medium text-neutral-500">
+                Broker gateway
               </span>
               <div className="w-9 h-9 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center font-bold">
                 <Zap className="w-4 h-4 fill-current" />

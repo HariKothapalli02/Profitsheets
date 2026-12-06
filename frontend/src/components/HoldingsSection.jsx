@@ -70,14 +70,14 @@ export default function HoldingsSection({ orders = [], ordersLoading = false }) 
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           {/* Paper vs All Toggle */}
-          <div className="inline-flex bg-[#f6f7f9] p-1 rounded-full text-[11px] font-semibold">
+          <div className="inline-flex bg-[#f4f4f5] p-1 rounded-xl text-xs sm:text-[13px] font-medium">
             <button
               type="button"
               onClick={() => setPortfolioScope('PAPER')}
-              className={`px-3 py-1 rounded-full transition-all cursor-pointer ${
-                portfolioScope === 'PAPER' ? 'bg-white text-slate-900 shadow-xs font-bold' : 'text-slate-500'
+              className={`px-3.5 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                portfolioScope === 'PAPER' ? 'bg-white text-neutral-900 font-semibold' : 'text-neutral-500'
               }`}
             >
               Paper Trading
@@ -85,8 +85,8 @@ export default function HoldingsSection({ orders = [], ordersLoading = false }) 
             <button
               type="button"
               onClick={() => setPortfolioScope('ALL')}
-              className={`px-3 py-1 rounded-full transition-all cursor-pointer ${
-                portfolioScope === 'ALL' ? 'bg-white text-slate-900 shadow-xs font-bold' : 'text-slate-500'
+              className={`px-3.5 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                portfolioScope === 'ALL' ? 'bg-white text-neutral-900 font-semibold' : 'text-neutral-500'
               }`}
             >
               All Holdings
@@ -94,14 +94,14 @@ export default function HoldingsSection({ orders = [], ordersLoading = false }) 
           </div>
 
           {/* Filter Input */}
-          <div className="relative flex items-center bg-[#f6f7f9] rounded-full px-3 py-1.5 w-44 sm:w-52">
-            <Search className="w-3.5 h-3.5 text-slate-400 mr-1.5 shrink-0" />
+          <div className="relative flex items-center bg-[#f4f4f5] rounded-xl px-3.5 py-2 w-48 sm:w-56">
+            <Search className="w-4 h-4 text-neutral-400 mr-2 shrink-0" />
             <input
               type="text"
               value={holdingSearch}
               onChange={(e) => setHoldingSearch(e.target.value)}
               placeholder="Filter symbol..."
-              className="bg-transparent text-xs text-slate-800 placeholder-slate-400 focus:outline-none w-full"
+              className="bg-transparent text-sm text-neutral-800 placeholder-neutral-400 focus:outline-none w-full"
             />
           </div>
 
@@ -109,49 +109,49 @@ export default function HoldingsSection({ orders = [], ordersLoading = false }) 
             type="button"
             onClick={() => refreshHoldingsQuotes(orders, portfolioScope)}
             disabled={holdingsLoading}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#f6f7f9] hover:bg-slate-200/70 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#f4f4f5] hover:bg-neutral-200/70 text-neutral-700 text-xs sm:text-sm font-medium transition-colors cursor-pointer"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${holdingsLoading ? 'animate-spin text-[#00b386]' : ''}`} />
+            <RefreshCw className={`w-4 h-4 ${holdingsLoading ? 'animate-spin text-[#009973]' : ''}`} />
             <span>Refresh LTP</span>
           </button>
         </div>
       </div>
 
       {/* 4-Metric Portfolio Summary Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="p-3.5 rounded-2xl bg-[#f6f7f9]/80 space-y-1">
-          <span className="text-[11px] font-semibold text-slate-500 block">Total Investment (Buy Val)</span>
-          <p className="text-lg sm:text-xl font-bold font-mono text-slate-900 tabular-nums">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div className="p-4 sm:p-5 rounded-xl bg-[#fafafa] border border-black/[0.06] space-y-1.5">
+          <span className="text-xs sm:text-[13px] font-medium text-neutral-500 block">Total investment (Buy val)</span>
+          <p className="text-xl sm:text-2xl font-semibold font-mono text-neutral-900 tabular-nums">
             ₹{totalInvested.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </p>
         </div>
 
-        <div className="p-3.5 rounded-2xl bg-[#f6f7f9]/80 space-y-1">
-          <span className="text-[11px] font-semibold text-slate-500 block">Current Value</span>
-          <p className="text-lg sm:text-xl font-bold font-mono text-slate-900 tabular-nums">
+        <div className="p-4 sm:p-5 rounded-xl bg-[#fafafa] border border-black/[0.06] space-y-1.5">
+          <span className="text-xs sm:text-[13px] font-medium text-neutral-500 block">Current value</span>
+          <p className="text-xl sm:text-2xl font-semibold font-mono text-neutral-900 tabular-nums">
             ₹{totalCurrent.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </p>
         </div>
 
-        <div className="p-3.5 rounded-2xl bg-[#f6f7f9]/80 space-y-1">
-          <span className="text-[11px] font-semibold text-slate-500 block">Day&apos;s P&amp;L</span>
-          <div className="flex items-baseline gap-1.5 flex-wrap font-mono">
-            <p className={`text-lg sm:text-xl font-bold tabular-nums ${isDayGain ? 'text-[#00b386]' : 'text-[#eb5b3c]'}`}>
+        <div className="p-4 sm:p-5 rounded-xl bg-[#fafafa] border border-black/[0.06] space-y-1.5">
+          <span className="text-xs sm:text-[13px] font-medium text-neutral-500 block">Day&apos;s P&amp;L</span>
+          <div className="flex items-baseline gap-2 flex-wrap font-mono">
+            <p className={`text-xl sm:text-2xl font-semibold tabular-nums ${isDayGain ? 'text-[#009973]' : 'text-[#dc2626]'}`}>
               {isDayGain ? '+' : '-'}₹{Math.abs(totalDayPnl).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </p>
-            <span className={`text-[11px] font-bold ${isDayGain ? 'text-[#00b386]' : 'text-[#eb5b3c]'}`}>
+            <span className={`text-xs sm:text-sm font-semibold ${isDayGain ? 'text-[#009973]' : 'text-[#dc2626]'}`}>
               ({isDayGain ? '+' : ''}{totalDayPct.toFixed(2)}%)
             </span>
           </div>
         </div>
 
-        <div className="p-3.5 rounded-2xl bg-[#f6f7f9]/80 space-y-1">
-          <span className="text-[11px] font-semibold text-slate-500 block">Total P&amp;L</span>
-          <div className="flex items-baseline gap-1.5 flex-wrap font-mono">
-            <p className={`text-lg sm:text-xl font-bold tabular-nums ${isTotalGain ? 'text-[#00b386]' : 'text-[#eb5b3c]'}`}>
+        <div className="p-4 sm:p-5 rounded-xl bg-[#fafafa] border border-black/[0.06] space-y-1.5">
+          <span className="text-xs sm:text-[13px] font-medium text-neutral-500 block">Total P&amp;L</span>
+          <div className="flex items-baseline gap-2 flex-wrap font-mono">
+            <p className={`text-xl sm:text-2xl font-semibold tabular-nums ${isTotalGain ? 'text-[#009973]' : 'text-[#dc2626]'}`}>
               {isTotalGain ? '+' : '-'}₹{Math.abs(totalPnl).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </p>
-            <span className={`text-[11px] font-bold ${isTotalGain ? 'text-[#00b386]' : 'text-[#eb5b3c]'}`}>
+            <span className={`text-xs sm:text-sm font-semibold ${isTotalGain ? 'text-[#009973]' : 'text-[#dc2626]'}`}>
               ({isTotalGain ? '+' : ''}{totalPnlPct.toFixed(2)}%)
             </span>
           </div>
@@ -191,53 +191,53 @@ export default function HoldingsSection({ orders = [], ordersLoading = false }) 
           <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-100 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-                  <th className="py-2.5 pr-4">Instrument</th>
-                  <th className="py-2.5 px-3 text-right">Qty.</th>
-                  <th className="py-2.5 px-3 text-right">Avg. cost</th>
-                  <th className="py-2.5 px-3 text-right">LTP</th>
-                  <th className="py-2.5 px-3 text-right">Buy value</th>
-                  <th className="py-2.5 px-3 text-right">Cur. val</th>
-                  <th className="py-2.5 px-3 text-right">P&amp;L</th>
-                  <th className="py-2.5 px-3 text-right">Net chg.</th>
-                  <th className="py-2.5 px-3 text-right">Day chg.</th>
-                  <th className="py-2.5 pl-3 text-right">Action</th>
+                <tr className="border-b border-black/[0.08] text-xs font-semibold text-neutral-500">
+                  <th className="py-3 pr-4">Instrument</th>
+                  <th className="py-3 px-3 text-right">Qty.</th>
+                  <th className="py-3 px-3 text-right">Avg. cost</th>
+                  <th className="py-3 px-3 text-right">LTP</th>
+                  <th className="py-3 px-3 text-right">Buy value</th>
+                  <th className="py-3 px-3 text-right">Cur. val</th>
+                  <th className="py-3 px-3 text-right">P&amp;L</th>
+                  <th className="py-3 px-3 text-right">Net chg.</th>
+                  <th className="py-3 px-3 text-right">Day chg.</th>
+                  <th className="py-3 pl-3 text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-xs font-mono">
+              <tbody className="divide-y divide-neutral-100 text-sm font-mono">
                 {filteredHoldings.map((h) => {
                   const isGain = h.pnl >= 0;
                   const isDayUp = h.dayChgPct >= 0;
                   const currSym = h.currencySymbol || '₹';
 
                   return (
-                    <tr key={h.symbol} className="hover:bg-[#f6f7f9]/70 transition-colors">
-                      <td className="py-3 pr-4 font-sans">
-                        <Link to={`/company/${h.symbol}`} className="font-bold text-slate-900 hover:text-[#00b386] transition-colors">
+                    <tr key={h.symbol} className="hover:bg-[#fafafa] transition-colors">
+                      <td className="py-3.5 pr-4 font-sans">
+                        <Link to={`/company/${h.symbol}`} className="font-semibold text-neutral-900 hover:text-[#009973] transition-colors">
                           {h.symbol}
                         </Link>
-                        <span className="ml-1.5 text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#f6f7f9] text-slate-500">
+                        <span className="ml-2 text-xs font-mono px-2 py-0.5 rounded-md bg-neutral-100 text-neutral-500">
                           {h.exchange}
                         </span>
                       </td>
-                      <td className="py-3 px-3 text-right font-bold text-slate-900">{h.shares}</td>
-                      <td className="py-3 px-3 text-right text-slate-700">{currSym}{h.avgPrice.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                      <td className="py-3 px-3 text-right font-bold text-slate-900">{currSym}{h.ltp.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                      <td className="py-3 px-3 text-right text-slate-600">{currSym}{h.buyValue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                      <td className="py-3 px-3 text-right font-bold text-slate-900">{currSym}{h.currentValue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                      <td className={`py-3 px-3 text-right font-bold ${isGain ? 'text-[#00b386]' : 'text-[#eb5b3c]'}`}>
+                      <td className="py-3.5 px-3 text-right font-semibold text-neutral-900">{h.shares}</td>
+                      <td className="py-3.5 px-3 text-right text-neutral-700">{currSym}{h.avgPrice.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                      <td className="py-3.5 px-3 text-right font-semibold text-neutral-900">{currSym}{h.ltp.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                      <td className="py-3.5 px-3 text-right text-neutral-600">{currSym}{h.buyValue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                      <td className="py-3.5 px-3 text-right font-semibold text-neutral-900">{currSym}{h.currentValue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                      <td className={`py-3.5 px-3 text-right font-semibold ${isGain ? 'text-[#009973]' : 'text-[#dc2626]'}`}>
                         {isGain ? '+' : '-'}{currSym}{Math.abs(h.pnl).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </td>
-                      <td className={`py-3 px-3 text-right font-bold ${isGain ? 'text-[#00b386]' : 'text-[#eb5b3c]'}`}>
+                      <td className={`py-3.5 px-3 text-right font-semibold ${isGain ? 'text-[#009973]' : 'text-[#dc2626]'}`}>
                         {isGain ? '+' : ''}{h.netChgPct.toFixed(2)}%
                       </td>
-                      <td className={`py-3 px-3 text-right font-semibold ${isDayUp ? 'text-[#00b386]' : 'text-[#eb5b3c]'}`}>
+                      <td className={`py-3.5 px-3 text-right font-medium ${isDayUp ? 'text-[#009973]' : 'text-[#dc2626]'}`}>
                         {isDayUp ? '+' : ''}{h.dayChgPct.toFixed(2)}%
                       </td>
-                      <td className="py-3 pl-3 text-right font-sans">
+                      <td className="py-3.5 pl-3 text-right font-sans">
                         <Link
                           to={`/company/${h.symbol}`}
-                          className="px-3 py-1 rounded-full bg-[#00b386]/10 hover:bg-[#00b386] text-[#00b386] hover:text-white text-[11px] font-bold transition-colors"
+                          className="px-3.5 py-1.5 rounded-lg bg-[#009973]/10 hover:bg-[#009973] text-[#009973] hover:text-white text-xs font-semibold transition-colors"
                         >
                           Trade
                         </Link>

@@ -34,46 +34,61 @@ export default function MobileBottomNav() {
     };
   }, []);
 
-  const navItems = [
-    {
-      label: 'Home',
-      to: '/',
-      icon: Home,
-      isActive: location.pathname === '/' || location.pathname === '/markets'
-    },
-    {
-      label: 'Holdings',
-      to: '/holdings',
-      icon: Compass,
-      isActive: location.pathname === '/holdings'
-    },
-    {
-      label: 'Watchlist',
-      to: '/watchlist',
-      icon: Bookmark,
-      badge: watchlistCount > 0 ? watchlistCount : null,
-      isActive: location.pathname === '/watchlist'
-    },
-    {
-      label: 'Orders',
-      to: '/orders',
-      icon: History,
-      isActive: location.pathname === '/orders' || location.pathname === '/history'
-    },
-    {
-      label: user ? 'Profile' : 'Sign In',
-      to: user ? '/profile' : '/login',
-      icon: User,
-      isActive: location.pathname === '/profile' || location.pathname === '/login' || location.pathname === '/signup'
-    }
-  ];
+  const navItems = user
+    ? [
+        {
+          label: 'Home',
+          to: '/',
+          icon: Home,
+          isActive: location.pathname === '/' || location.pathname === '/markets'
+        },
+        {
+          label: 'Holdings',
+          to: '/holdings',
+          icon: Compass,
+          isActive: location.pathname === '/holdings'
+        },
+        {
+          label: 'Watchlist',
+          to: '/watchlist',
+          icon: Bookmark,
+          badge: watchlistCount > 0 ? watchlistCount : null,
+          isActive: location.pathname === '/watchlist'
+        },
+        {
+          label: 'Orders',
+          to: '/orders',
+          icon: History,
+          isActive: location.pathname === '/orders' || location.pathname === '/history'
+        },
+        {
+          label: 'Profile',
+          to: '/profile',
+          icon: User,
+          isActive: location.pathname === '/profile'
+        }
+      ]
+    : [
+        {
+          label: 'Home',
+          to: '/',
+          icon: Home,
+          isActive: location.pathname === '/' || location.pathname === '/markets'
+        },
+        {
+          label: 'Sign In',
+          to: '/login',
+          icon: User,
+          isActive: location.pathname === '/login' || location.pathname === '/signup'
+        }
+      ];
 
   return (
     <nav 
       aria-label="Mobile Navigation Bar"
-      className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-100 shadow-[0_-4px_20px_rgba(0,0,0,0.04)] px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] transition-transform duration-300 animate-bottom-nav select-none"
+      className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-black/[0.08] shadow-[0_-4px_20px_rgba(0,0,0,0.04)] px-2 pt-2 pb-[max(0.6rem,env(safe-area-inset-bottom))] select-none"
     >
-      <div className="grid grid-cols-5 items-center justify-around max-w-md mx-auto">
+      <div className={`grid ${user ? 'grid-cols-5' : 'grid-cols-2'} items-center justify-around max-w-md mx-auto`}>
         {navItems.map((item) => {
           const Icon = item.icon;
           const active = item.isActive;
@@ -82,36 +97,36 @@ export default function MobileBottomNav() {
             <Link
               key={item.label}
               to={item.to}
-              className={`relative flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all duration-200 active:scale-95 group ${
+              className={`relative flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-colors group ${
                 active 
-                  ? 'text-[#00b386]' 
-                  : 'text-slate-400 hover:text-slate-600'
+                  ? 'text-[#009973]' 
+                  : 'text-neutral-500 hover:text-neutral-800'
               }`}
             >
               <div className="relative flex items-center justify-center">
                 <Icon 
-                  className={`w-5 h-5 transition-transform duration-200 ${
-                    active ? 'scale-105 stroke-[2.2]' : 'stroke-[1.75]'
+                  className={`w-[22px] h-[22px] ${
+                    active ? 'stroke-[2.2]' : 'stroke-[1.75]'
                   }`} 
                 />
                 {item.badge && (
-                  <span className="absolute -top-1 -right-2.5 px-1 min-w-[15px] h-[15px] rounded-full bg-[#00b386] text-white text-[9px] font-mono font-bold flex items-center justify-center leading-none">
+                  <span className="absolute -top-1.5 -right-2.5 px-1.5 min-w-[17px] h-[17px] rounded-md bg-[#009973] text-white text-[10px] font-mono font-semibold flex items-center justify-center leading-none">
                     {item.badge}
                   </span>
                 )}
               </div>
 
               <span 
-                className={`text-[10px] tracking-tight mt-1 font-medium transition-colors duration-200 ${
-                  active ? 'text-[#00b386] font-bold' : 'text-slate-500'
+                className={`text-xs mt-1 transition-colors ${
+                  active ? 'text-[#009973] font-semibold' : 'text-neutral-500 font-medium'
                 }`}
               >
                 {item.label}
               </span>
 
-              {/* Subtle active indicator pip */}
+              {/* Subtle active indicator bar */}
               {active && (
-                <span className="w-1 h-1 rounded-full bg-[#00b386] mt-0.5 animate-in fade-in zoom-in-50 duration-200" />
+                <span className="w-4 h-0.5 rounded-full bg-[#009973] mt-0.5" />
               )}
             </Link>
           );

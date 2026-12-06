@@ -181,6 +181,11 @@ export default function CompanyPage() {
 
   const handleToggleWatchlist = async () => {
     if (!data) return;
+    if (!user) {
+      setAuthAction('WATCHLIST');
+      setIsAuthModalOpen(true);
+      return;
+    }
     try {
       if (isWatchlisted) {
         await removeWatchlistSymbol(data.symbol, token);
@@ -258,76 +263,73 @@ export default function CompanyPage() {
   return (
     <div className="space-y-4 w-full max-w-[1720px] mx-auto pb-6 md:pb-8 font-sans">
       
-      {/* 1. TOP HEADER & LIVE EXCHANGE TICK CARD (Modern Fintech) */}
-      <div className="reveal-init bg-white rounded-3xl border border-slate-100 p-4 sm:p-6 shadow-[0_2px_16px_rgba(0,0,0,0.03)] space-y-4 sm:space-y-5">
+      {/* 1. TOP HEADER & LIVE EXCHANGE TICK CARD */}
+      <div className="reveal-init bg-white rounded-2xl border border-black/[0.08] p-5 sm:p-7 space-y-5">
         
         {/* Main Header Container */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3.5 sm:gap-5 pb-3.5 sm:pb-5 border-b border-slate-100">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6 pb-4 sm:pb-6 border-b border-black/[0.06]">
           
           {/* Left Column: Identity & Badges */}
-          <div className="flex items-start space-x-3 sm:space-x-3.5 min-w-0">
-            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-[#f6f7f9] text-slate-900 flex items-center justify-center font-bold text-sm sm:text-base shrink-0 tracking-tight select-none">
+          <div className="flex items-start space-x-3.5 sm:space-x-4 min-w-0">
+            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-[#fafafa] border border-black/[0.08] text-neutral-900 flex items-center justify-center font-semibold text-base sm:text-lg shrink-0 select-none">
               {data.symbol === 'RELIANCE' ? '₹' : (data.symbol === 'NVDA' ? '$' : data.symbol.substring(0, 2))}
             </div>
 
-            <div className="space-y-1 sm:space-y-1.5 min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                <h1 className="text-base sm:text-2xl lg:text-3xl font-extrabold text-slate-900 tracking-tight leading-tight">
+            <div className="space-y-1.5 min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="font-display text-xl sm:text-3xl lg:text-[34px] font-semibold text-neutral-900 tracking-[-0.02em] leading-tight">
                   {data.name}
                 </h1>
-                <span className="font-mono text-xs font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">
+                <span className="font-mono text-xs sm:text-sm font-semibold text-neutral-600 bg-neutral-100 px-2.5 py-0.5 rounded-lg border border-black/[0.06]">
                   {data.symbol}
                 </span>
                 {data.bseScripCode && data.bseScripCode !== '-' && (
-                  <span className="font-mono text-[10px] sm:text-[11px] font-semibold text-slate-500 bg-slate-50 px-2 py-0.5 rounded border border-slate-200">
+                  <span className="font-mono text-xs font-medium text-neutral-500 bg-[#fafafa] px-2.5 py-0.5 rounded-lg border border-black/[0.06]">
                     BSE: {data.bseScripCode}
                   </span>
                 )}
               </div>
 
               {/* Status Pips & Meta Info */}
-              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-[10px] sm:text-xs text-slate-500 font-medium">
-                <span className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-md text-[10px] sm:text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 font-mono">
-                  <span className="relative flex h-1.5 w-1.5 sm:h-2 sm:w-2">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-1.5 w-1.5 sm:h-2 sm:w-2 bg-emerald-500"></span>
-                  </span>
-                  {isIndian ? 'NSE LIVE' : `${data.exchange || 'NASDAQ'} LIVE`}
+              <div className="flex flex-wrap items-center gap-2 text-xs sm:text-[13px] text-neutral-500 font-medium">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80 font-mono">
+                  <span className="inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                  {isIndian ? 'NSE Live' : `${data.exchange || 'NASDAQ'} Live`}
                 </span>
-                <span className="text-slate-300">•</span>
-                <span className="font-mono text-slate-700 font-semibold">{data.exchange || 'NSE'}</span>
-                <span className="text-slate-300">•</span>
-                <span className="text-slate-400 font-mono text-[10px] sm:text-[11px]">Token: {data.token || 'Active'}</span>
-                <span className="text-slate-300">•</span>
-                <span className="text-emerald-700 font-semibold text-[10px] sm:text-[11px] flex items-center gap-1">
-                  <ShieldCheck className="w-3 sm:w-3.5 h-3 sm:h-3.5" />
-                  BSE Filings Verified
+                <span className="text-neutral-300">•</span>
+                <span className="font-mono text-neutral-700 font-semibold">{data.exchange || 'NSE'}</span>
+                <span className="text-neutral-300">•</span>
+                <span className="text-neutral-500 font-mono text-xs">Token: {data.token || 'Active'}</span>
+                <span className="text-neutral-300">•</span>
+                <span className="text-emerald-700 font-medium text-xs flex items-center gap-1">
+                  <ShieldCheck className="w-4 h-4" />
+                  BSE filings verified
                 </span>
               </div>
             </div>
           </div>
 
-          {/* Right Column: Price Display & Immediate Quick Trade Actions */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between md:justify-end gap-3 sm:gap-4 shrink-0 pt-2.5 md:pt-0 border-t md:border-t-0 border-slate-100">
+          {/* Right Column: Price Display & Quick Trade Actions */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between md:justify-end gap-3.5 sm:gap-5 shrink-0 pt-3 md:pt-0 border-t md:border-t-0 border-black/[0.06]">
             
-            {/* Live Price Block & Follow Button in neat horizontal bar on mobile */}
-            <div className="flex items-center justify-between sm:justify-end gap-3 w-full sm:w-auto">
+            {/* Live Price Block & Follow Button */}
+            <div className="flex items-center justify-between sm:justify-end gap-3.5 w-full sm:w-auto">
               <div className="text-left sm:text-right">
-                <div className="flex items-baseline sm:justify-end gap-1.5 sm:gap-2 font-mono">
-                  <span className="text-xl sm:text-3xl font-black text-slate-900 tracking-tight tabular-nums">
+                <div className="flex items-baseline sm:justify-end gap-2 font-mono">
+                  <span className="text-2xl sm:text-3xl lg:text-4xl font-semibold text-neutral-900 tracking-tight tabular-nums">
                     {currencySymbol}{Number(data.currentPrice).toLocaleString(isUSD ? 'en-US' : 'en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </span>
-                  <span className={`inline-flex items-center gap-0.5 text-[11px] sm:text-xs font-bold px-1.5 sm:px-2 py-0.5 rounded-md tabular-nums ${
+                  <span className={`inline-flex items-center gap-0.5 text-xs sm:text-sm font-semibold px-2.5 py-0.5 rounded-lg tabular-nums ${
                     isPositive 
-                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' 
-                      : 'bg-rose-50 text-rose-700 border border-rose-200'
+                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/80' 
+                      : 'bg-rose-50 text-rose-700 border border-rose-200/80'
                   }`}>
-                    {isPositive ? <ArrowUpRight className="w-3 h-3 sm:w-3.5 sm:h-3.5" /> : <ArrowDownRight className="w-3 h-3 sm:w-3.5 sm:h-3.5" />}
+                    {isPositive ? <ArrowUpRight className="w-4 h-4" /> : <ArrowDownRight className="w-4 h-4" />}
                     {isPositive ? '+' : ''}{data.changePercent || '0.00'}%
                   </span>
                 </div>
-                <p className="text-[10px] sm:text-[11px] text-slate-400 font-mono mt-0.5">
-                  Prev Close: {currencySymbol}{Number(data.previousClose || 0).toFixed(2)}
+                <p className="text-xs text-neutral-500 font-mono mt-1">
+                  Prev close: {currencySymbol}{Number(data.previousClose || 0).toFixed(2)}
                 </p>
               </div>
 
@@ -335,84 +337,84 @@ export default function CompanyPage() {
               <button
                 onClick={handleToggleWatchlist}
                 aria-label={isWatchlisted ? `Unfollow ${data.symbol}` : `Follow ${data.symbol}`}
-                className={`inline-flex items-center justify-center gap-1 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-lg text-xs font-semibold tracking-wide transition-all shadow-2xs cursor-pointer select-none shrink-0 ${
+                className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer select-none shrink-0 ${
                   isWatchlisted
-                    ? 'bg-slate-900 hover:bg-slate-800 text-white border border-slate-900'
-                    : 'bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300'
+                    ? 'bg-neutral-900 hover:bg-neutral-800 text-white border border-neutral-900'
+                    : 'bg-white hover:bg-neutral-50 text-neutral-700 hover:text-neutral-900 border border-black/[0.15]'
                 }`}
               >
                 {isWatchlisted ? (
                   <>
-                    <Bookmark className="w-3.5 h-3.5 fill-emerald-400 text-emerald-400" />
-                    <span>FOLLOWING</span>
-                    <Check className="w-3 h-3 text-emerald-400" />
+                    <Bookmark className="w-4 h-4 fill-emerald-400 text-emerald-400" />
+                    <span>Following</span>
+                    <Check className="w-3.5 h-3.5 text-emerald-400" />
                   </>
                 ) : (
                   <>
-                    <Bookmark className="w-3.5 h-3.5 text-slate-500" />
-                    <span>+ FOLLOW</span>
+                    <Bookmark className="w-4 h-4 text-neutral-500" />
+                    <span>+ Follow</span>
                   </>
                 )}
               </button>
             </div>
 
-            {/* Quick Action Buttons Group (Direct BUY & SELL - Groww/Kite Style) */}
+            {/* Quick Action Buttons Group */}
             <div className="grid grid-cols-2 gap-2.5 w-full sm:w-auto sm:flex sm:items-center">
               <button
                 type="button"
                 onClick={() => handleOpenOrder('BUY')}
-                className="w-full sm:w-auto px-5 py-2.5 rounded-full bg-[#00b386] hover:bg-[#009973] active:scale-[0.98] text-white font-bold text-xs tracking-wider shadow-xs transition-all cursor-pointer flex items-center justify-center gap-1.5 min-h-[40px]"
+                className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-[#009973] hover:bg-[#007f5f] text-white font-semibold text-sm transition-colors cursor-pointer flex items-center justify-center gap-1.5 min-h-[44px]"
               >
-                <ArrowUpRight className="w-3.5 h-3.5" />
-                <span>BUY</span>
+                <ArrowUpRight className="w-4 h-4" />
+                <span>Buy</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => handleOpenOrder('SELL')}
-                className="w-full sm:w-auto px-5 py-2.5 rounded-full bg-[#eb5b3c] hover:bg-[#d6492a] active:scale-[0.98] text-white font-bold text-xs tracking-wider shadow-xs transition-all cursor-pointer flex items-center justify-center gap-1.5 min-h-[40px]"
+                className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-[#dc2626] hover:bg-[#b91c1c] text-white font-semibold text-sm transition-colors cursor-pointer flex items-center justify-center gap-1.5 min-h-[44px]"
               >
-                <ArrowDownRight className="w-3.5 h-3.5" />
-                <span>SELL</span>
+                <ArrowDownRight className="w-4 h-4" />
+                <span>Sell</span>
               </button>
             </div>
           </div>
         </div>
 
         {/* 2. KEY STATS MATRIX */}
-        <div className="reveal-init stagger-1 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3 pt-0.5">
-          <div className="bg-[#f6f7f9]/80 hover:bg-[#f6f7f9] p-2.5 sm:p-3 rounded-2xl transition-colors">
-            <span className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider block truncate">Market Cap</span>
-            <p className="font-mono font-bold text-slate-900 text-xs sm:text-sm mt-0.5 tabular-nums truncate">{data.marketCap || '-'}</p>
+        <div className="reveal-init stagger-1 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-0.5">
+          <div className="bg-[#fafafa] hover:bg-neutral-100/70 p-3.5 rounded-xl border border-black/[0.06] transition-colors">
+            <span className="text-xs font-medium text-neutral-500 block truncate">Market cap</span>
+            <p className="font-mono font-semibold text-neutral-900 text-sm sm:text-base mt-1 tabular-nums truncate">{data.marketCap || '-'}</p>
           </div>
 
-          <div className="bg-[#f6f7f9]/80 hover:bg-[#f6f7f9] p-2.5 sm:p-3 rounded-2xl transition-colors">
-            <span className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider block truncate">Stock P/E</span>
-            <p className="font-mono font-bold text-slate-900 text-xs sm:text-sm mt-0.5 tabular-nums truncate">{data.stockPE || '24.5'}</p>
+          <div className="bg-[#fafafa] hover:bg-neutral-100/70 p-3.5 rounded-xl border border-black/[0.06] transition-colors">
+            <span className="text-xs font-medium text-neutral-500 block truncate">Stock P/E</span>
+            <p className="font-mono font-semibold text-neutral-900 text-sm sm:text-base mt-1 tabular-nums truncate">{data.stockPE || '24.5'}</p>
           </div>
 
-          <div className="bg-[#f6f7f9]/80 hover:bg-[#f6f7f9] p-2.5 sm:p-3 rounded-2xl transition-colors">
-            <span className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider block truncate">ROCE / ROE</span>
-            <p className="font-mono font-bold text-[#00b386] text-xs sm:text-sm mt-0.5 tabular-nums truncate">{data.roce || '21.4%'} / {data.roe || '18.5%'}</p>
+          <div className="bg-[#fafafa] hover:bg-neutral-100/70 p-3.5 rounded-xl border border-black/[0.06] transition-colors">
+            <span className="text-xs font-medium text-neutral-500 block truncate">ROCE / ROE</span>
+            <p className="font-mono font-semibold text-[#009973] text-sm sm:text-base mt-1 tabular-nums truncate">{data.roce || '21.4%'} / {data.roe || '18.5%'}</p>
           </div>
 
-          <div className="bg-[#f6f7f9]/80 hover:bg-[#f6f7f9] p-2.5 sm:p-3 rounded-2xl transition-colors">
-            <span className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider block truncate">Book Value</span>
-            <p className="font-mono font-bold text-slate-900 text-xs sm:text-sm mt-0.5 tabular-nums truncate">
+          <div className="bg-[#fafafa] hover:bg-neutral-100/70 p-3.5 rounded-xl border border-black/[0.06] transition-colors">
+            <span className="text-xs font-medium text-neutral-500 block truncate">Book value</span>
+            <p className="font-mono font-semibold text-neutral-900 text-sm sm:text-base mt-1 tabular-nums truncate">
               {data.bookValue ? data.bookValue.replace(/₹/g, currencySymbol) : `${currencySymbol} 112.50`}
             </p>
           </div>
 
-          <div className="bg-slate-50/80 hover:bg-slate-100/70 p-2 sm:p-2.5 rounded-xl border border-slate-200/80 transition-colors">
-            <span className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider block truncate">52-Week Range</span>
-            <p className="font-mono font-bold text-slate-800 text-[11px] sm:text-xs mt-0.5 tabular-nums truncate">
+          <div className="bg-[#fafafa] hover:bg-neutral-100/70 p-3.5 rounded-xl border border-black/[0.06] transition-colors">
+            <span className="text-xs font-medium text-neutral-500 block truncate">52-week range</span>
+            <p className="font-mono font-semibold text-neutral-800 text-xs sm:text-sm mt-1 tabular-nums truncate">
               {data.highLow ? data.highLow.replace(/₹/g, currencySymbol) : '-'}
             </p>
           </div>
 
-          <div className="bg-slate-50/80 hover:bg-slate-100/70 p-2 sm:p-2.5 rounded-xl border border-slate-200/80 transition-colors">
-            <span className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider block truncate">Delivery %</span>
-            <p className="font-mono font-black text-emerald-700 text-xs sm:text-sm mt-0.5 tabular-nums truncate">{data.deliveryAnalytics?.deliveryPercent || '48.5%'}</p>
+          <div className="bg-[#fafafa] hover:bg-neutral-100/70 p-3.5 rounded-xl border border-black/[0.06] transition-colors">
+            <span className="text-xs font-medium text-neutral-500 block truncate">Delivery %</span>
+            <p className="font-mono font-semibold text-emerald-700 text-sm sm:text-base mt-1 tabular-nums truncate">{data.deliveryAnalytics?.deliveryPercent || '48.5%'}</p>
           </div>
         </div>
 

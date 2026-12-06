@@ -251,16 +251,16 @@ export default function OrdersPage({ onGoToMarkets }) {
       )}
 
       {/* Header Banner */}
-      <div className="reveal-init bg-gradient-to-br from-violet-50/90 via-purple-50/40 to-white rounded-[2.5rem] p-6 sm:p-8 border border-purple-100/70 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="reveal-init bg-white rounded-2xl p-6 sm:p-8 border border-black/[0.08] flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-violet-100/80 text-violet-700 text-xs font-bold mb-2">
-            <Database className="w-3.5 h-3.5" />
-            <span className="uppercase tracking-wider">MONGODB EXACT ORDER TRACKING</span>
+          <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-lg bg-[#fafafa] border border-black/[0.06] text-neutral-700 text-xs font-medium mb-2.5">
+            <Database className="w-4 h-4 text-[#009973]" />
+            <span>MongoDB exact order tracking</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-            Order Execution & Trade Journal
+          <h1 className="font-display text-2xl sm:text-3xl lg:text-4xl font-semibold text-neutral-900 tracking-tight">
+            Order Execution &amp; Trade Journal
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
+          <p className="text-sm sm:text-base text-neutral-500 mt-1.5">
             Real-time tracking of order lifecycles (Pending → Executed) for Zerodha Kite and Demo paper trading.
           </p>
         </div>
@@ -268,14 +268,14 @@ export default function OrdersPage({ onGoToMarkets }) {
         <div className="flex items-center space-x-3">
           <button
             onClick={fetchOrders}
-            className="px-4 py-2.5 bg-white hover:bg-slate-50 border border-slate-200/80 rounded-2xl text-xs font-bold text-slate-700 shadow-sm transition-all flex items-center space-x-2"
+            className="px-4 py-2.5 bg-white hover:bg-neutral-50 border border-black/[0.12] rounded-xl text-sm font-medium text-neutral-700 transition-colors flex items-center space-x-2 cursor-pointer"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             <span>Refresh Journal</span>
           </button>
           <button
             onClick={onGoToMarkets}
-            className="px-5 py-2.5 bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 text-white rounded-2xl text-xs font-bold shadow-md shadow-violet-500/20 transition-all"
+            className="px-5 py-2.5 bg-[#009973] hover:bg-[#007f5f] text-white rounded-xl text-sm font-semibold transition-colors cursor-pointer"
           >
             New Trade +
           </button>
@@ -283,56 +283,56 @@ export default function OrdersPage({ onGoToMarkets }) {
       </div>
 
       {/* KPI Stats Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-4">
-        <div className="bg-white rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 border border-slate-100 shadow-sm">
-          <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">Total Orders</span>
-          <p className="text-xl sm:text-2xl font-black text-slate-900 mt-1">{orders.length}</p>
-          <span className="text-[10px] sm:text-[11px] text-violet-600 font-semibold block truncate">{completedOrders.length} Completed</span>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 sm:gap-4">
+        <div className="bg-white rounded-2xl p-4 sm:p-6 border border-black/[0.08]">
+          <span className="text-xs sm:text-[13px] text-neutral-500 font-medium block">Total orders</span>
+          <p className="text-2xl sm:text-3xl font-semibold font-mono text-neutral-900 mt-1.5">{orders.length}</p>
+          <span className="text-xs text-[#009973] font-medium block truncate mt-1">{completedOrders.length} completed</span>
         </div>
 
-        <div className="bg-white rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 border border-amber-100/80 bg-amber-50/20 shadow-sm">
-          <span className="text-[10px] text-amber-700 font-bold uppercase tracking-wider block">Pending Kite</span>
-          <p className="text-xl sm:text-2xl font-black text-amber-600 font-mono mt-1">{pendingOrders.length}</p>
-          <span className="text-[10px] sm:text-[11px] text-amber-600 font-semibold block truncate">Awaiting Fill</span>
+        <div className="bg-amber-50/40 rounded-2xl p-4 sm:p-6 border border-amber-200/70">
+          <span className="text-xs sm:text-[13px] text-amber-800 font-medium block">Pending Kite</span>
+          <p className="text-2xl sm:text-3xl font-semibold text-amber-700 font-mono mt-1.5">{pendingOrders.length}</p>
+          <span className="text-xs text-amber-700 font-medium block truncate mt-1">Awaiting fill</span>
         </div>
 
-        <div className="bg-white rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 border border-slate-100 shadow-sm">
-          <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">Buy Volume</span>
-          <p className="text-lg sm:text-2xl font-black text-emerald-600 font-mono mt-1 truncate">
+        <div className="bg-white rounded-2xl p-4 sm:p-6 border border-black/[0.08]">
+          <span className="text-xs sm:text-[13px] text-neutral-500 font-medium block">Buy volume</span>
+          <p className="text-xl sm:text-3xl font-semibold text-[#009973] font-mono mt-1.5 truncate">
             ₹{Number(totalBuyVolume).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
           </p>
-          <span className="text-[10px] sm:text-[11px] text-slate-400 font-semibold block truncate">Allocated Capital</span>
+          <span className="text-xs text-neutral-500 font-medium block truncate mt-1">Allocated capital</span>
         </div>
 
-        <div className="bg-white rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 border border-slate-100 shadow-sm">
-          <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">Sell Volume</span>
-          <p className="text-lg sm:text-2xl font-black text-rose-600 font-mono mt-1 truncate">
+        <div className="bg-white rounded-2xl p-4 sm:p-6 border border-black/[0.08]">
+          <span className="text-xs sm:text-[13px] text-neutral-500 font-medium block">Sell volume</span>
+          <p className="text-xl sm:text-3xl font-semibold text-[#dc2626] font-mono mt-1.5 truncate">
             ₹{Number(totalSellVolume).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
           </p>
-          <span className="text-[10px] sm:text-[11px] text-slate-400 font-semibold block truncate">Realized Capital</span>
+          <span className="text-xs text-neutral-500 font-medium block truncate mt-1">Realized capital</span>
         </div>
       </div>
 
       {/* Execution Mode (Real vs Virtual) & Status Filter Controls */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-200/80 pb-3">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-black/[0.08] pb-3.5">
         {/* Real vs Virtual Segmented Control */}
-        <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-2xl shrink-0 self-start">
+        <div className="flex items-center gap-1 bg-neutral-100 p-1 rounded-xl shrink-0 self-start">
           <button
             onClick={() => setModeFilter('ALL')}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+            className={`px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors cursor-pointer ${
               modeFilter === 'ALL'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-white text-neutral-900 font-semibold'
+                : 'text-neutral-600 hover:text-neutral-900'
             }`}
           >
             All Orders ({orders.length})
           </button>
           <button
             onClick={() => setModeFilter('REAL')}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+            className={`px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors flex items-center gap-1.5 cursor-pointer ${
               modeFilter === 'REAL'
-                ? 'bg-slate-900 text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-neutral-900 text-white font-semibold'
+                : 'text-neutral-600 hover:text-neutral-900'
             }`}
           >
             <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
@@ -340,13 +340,13 @@ export default function OrdersPage({ onGoToMarkets }) {
           </button>
           <button
             onClick={() => setModeFilter('VIRTUAL')}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+            className={`px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors flex items-center gap-1.5 cursor-pointer ${
               modeFilter === 'VIRTUAL'
-                ? 'bg-purple-600 text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-[#009973] text-white font-semibold'
+                : 'text-neutral-600 hover:text-neutral-900'
             }`}
           >
-            <Zap className="w-3.5 h-3.5 fill-white" />
+            <Zap className="w-3.5 h-3.5 fill-current" />
             <span>Virtual ({virtualOrdersCount})</span>
           </button>
         </div>

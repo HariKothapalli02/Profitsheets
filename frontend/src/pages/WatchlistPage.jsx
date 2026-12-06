@@ -26,7 +26,7 @@ import { CardGridSkeleton, BrandedSpinner } from '../components/LoadingAnimation
 import { computeHoldingsFromOrders } from '../utils/holdings';
 
 export default function WatchlistPage() {
-  const { user, token } = useAuth();
+  const { user, token, loading: authLoading } = useAuth();
   const [symbols, setSymbols] = useState([]);
   const [stockDetails, setStockDetails] = useState([]);
   const [holdingsBySymbol, setHoldingsBySymbol] = useState({});
@@ -38,29 +38,32 @@ export default function WatchlistPage() {
   const popularSuggestions = ['LALITHAA', 'RELIANCE', 'TCS', 'INFY', 'HDFCBANK', 'ICICIBANK'];
 
   const loadWatchlistData = async () => {
+    if (!user || !token) {
+      setSymbols([]);
+      setStockDetails([]);
+      setHoldingsBySymbol({});
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
     try {
-      const currentList = (user && token) ? await fetchWatchlist(token) : getStoredWatchlist();
+      const currentList = await fetchWatchlist(token);
       setSymbols(currentList);
 
-      if (user && token) {
-        try {
-          const ordersRes = await axios.get('/api/user/orders');
-          const holdings = computeHoldingsFromOrders(ordersRes.data?.orders || []);
-          const hMap = {};
-          holdings.forEach((h) => {
-            hMap[h.symbol.toUpperCase()] = h;
-          });
-          setHoldingsBySymbol(hMap);
-        } catch (_) {
-          setHoldingsBySymbol({});
-        }
-      } else {
+      try {
+        const ordersRes = await axios.get('/api/user/orders');
+        const holdings = computeHoldingsFromOrders(ordersRes.data?.orders || []);
+        const hMap = {};
+        holdings.forEach((h) => {
+          hMap[h.symbol.toUpperCase()] = h;
+        });
+        setHoldingsBySymbol(hMap);
+      } catch (_) {
         setHoldingsBySymbol({});
       }
 
       if (currentList.length > 0) {
-        // Fetch batch quotes from backend (public/guest accessible)
         const res = await axios.post('/api/stocks/batch', { symbols: currentList });
         setStockDetails(res.data?.stocks || []);
       } else {
@@ -81,7 +84,44 @@ export default function WatchlistPage() {
     };
 
     window.addEventListener('watchlist_updated', handleUpdate);
-    return () => window.removeEventListener('watchlist_updated', handleUpdate);
+    if (authLoading) {
+    return (
+      <div className="w-full max-w-[1720px] mx-auto py-20 flex flex-col items-center justify-center space-y-3">
+        <BrandedSpinner size="md" />
+        <span className="text-sm font-mono text-neutral-500">Loading watchlist...</span>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="bg-white rounded-2xl border border-black/[0.08] p-10 sm:p-12 text-center max-w-lg mx-auto space-y-4 my-8">
+        <div className="w-14 h-14 rounded-2xl bg-[#009973]/10 text-[#009973] flex items-center justify-center mx-auto">
+          <Bookmark className="w-7 h-7" />
+        </div>
+        <h3 className="font-display text-2xl font-semibold text-neutral-900">Sign In to View Watchlist</h3>
+        <p className="text-sm text-neutral-500 leading-relaxed">
+          Save and track your favorite stocks with real-time prices, session changes, and portfolio overlays.
+        </p>
+        <div className="flex items-center justify-center gap-3 pt-2">
+          <Link
+            to="/login?redirect=%2Fwatchlist"
+            className="px-6 py-2.5 bg-neutral-900 hover:bg-neutral-800 text-white text-sm font-semibold rounded-xl transition-colors"
+          >
+            Sign In
+          </Link>
+          <Link
+            to="/signup"
+            className="px-6 py-2.5 bg-[#009973] hover:bg-[#007f5f] text-white text-sm font-semibold rounded-xl transition-colors"
+          >
+            Create Account
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return () => window.removeEventListener('watchlist_updated', handleUpdate);
   }, [user, token]);
 
   // Quick search to add to watchlist
@@ -104,7 +144,44 @@ export default function WatchlistPage() {
       }
     }, 200);
 
-    return () => clearTimeout(timer);
+    if (authLoading) {
+    return (
+      <div className="w-full max-w-[1720px] mx-auto py-20 flex flex-col items-center justify-center space-y-3">
+        <BrandedSpinner size="md" />
+        <span className="text-sm font-mono text-neutral-500">Loading watchlist...</span>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="bg-white rounded-2xl border border-black/[0.08] p-10 sm:p-12 text-center max-w-lg mx-auto space-y-4 my-8">
+        <div className="w-14 h-14 rounded-2xl bg-[#009973]/10 text-[#009973] flex items-center justify-center mx-auto">
+          <Bookmark className="w-7 h-7" />
+        </div>
+        <h3 className="font-display text-2xl font-semibold text-neutral-900">Sign In to View Watchlist</h3>
+        <p className="text-sm text-neutral-500 leading-relaxed">
+          Save and track your favorite stocks with real-time prices, session changes, and portfolio overlays.
+        </p>
+        <div className="flex items-center justify-center gap-3 pt-2">
+          <Link
+            to="/login?redirect=%2Fwatchlist"
+            className="px-6 py-2.5 bg-neutral-900 hover:bg-neutral-800 text-white text-sm font-semibold rounded-xl transition-colors"
+          >
+            Sign In
+          </Link>
+          <Link
+            to="/signup"
+            className="px-6 py-2.5 bg-[#009973] hover:bg-[#007f5f] text-white text-sm font-semibold rounded-xl transition-colors"
+          >
+            Create Account
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return () => clearTimeout(timer);
   }, [searchQuery]);
 
   const handleRemove = async (sym) => {
@@ -120,62 +197,136 @@ export default function WatchlistPage() {
     loadWatchlistData();
   };
 
+  if (authLoading) {
+    return (
+      <div className="w-full max-w-[1720px] mx-auto py-20 flex flex-col items-center justify-center space-y-3">
+        <BrandedSpinner size="md" />
+        <span className="text-sm font-mono text-neutral-500">Loading watchlist...</span>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="bg-white rounded-2xl border border-black/[0.08] p-10 sm:p-12 text-center max-w-lg mx-auto space-y-4 my-8">
+        <div className="w-14 h-14 rounded-2xl bg-[#009973]/10 text-[#009973] flex items-center justify-center mx-auto">
+          <Bookmark className="w-7 h-7" />
+        </div>
+        <h3 className="font-display text-2xl font-semibold text-neutral-900">Sign In to View Watchlist</h3>
+        <p className="text-sm text-neutral-500 leading-relaxed">
+          Save and track your favorite stocks with real-time prices, session changes, and portfolio overlays.
+        </p>
+        <div className="flex items-center justify-center gap-3 pt-2">
+          <Link
+            to="/login?redirect=%2Fwatchlist"
+            className="px-6 py-2.5 bg-neutral-900 hover:bg-neutral-800 text-white text-sm font-semibold rounded-xl transition-colors"
+          >
+            Sign In
+          </Link>
+          <Link
+            to="/signup"
+            className="px-6 py-2.5 bg-[#009973] hover:bg-[#007f5f] text-white text-sm font-semibold rounded-xl transition-colors"
+          >
+            Create Account
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6 w-full max-w-[1720px] mx-auto pb-6 sm:pb-8 font-sans">
       
-      {/* 1. Header (Modern Fintech Style) */}
-      <div className="reveal-init bg-white rounded-3xl border border-slate-100 p-5 sm:p-6 shadow-[0_2px_16px_rgba(0,0,0,0.03)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {/* 1. Header */}
+      <div className="reveal-init bg-white rounded-2xl border border-black/[0.08] p-5 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center space-x-2 text-xs font-semibold text-slate-500 mb-1">
-            <Bookmark className="w-3.5 h-3.5 text-[#00b386] fill-[#00b386]" />
-            <span className="uppercase tracking-wider">PORTFOLIO WATCHLIST</span>
+          <div className="flex items-center space-x-2 text-xs font-medium text-neutral-500 mb-1.5">
+            <Bookmark className="w-4 h-4 text-[#009973] fill-[#009973]" />
+            <span>Portfolio watchlist</span>
           </div>
-          <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+          <h1 className="font-display text-2xl sm:text-3xl font-semibold text-neutral-900 tracking-tight">
             My Stock Watchlist ({symbols.length})
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-sm text-neutral-500 mt-1">
             Real-time price tracking, session performance, and one-click company analysis.
           </p>
         </div>
 
         {/* Quick Add Search Bar */}
-        <div className="relative w-full sm:w-72">
-          <div className="relative flex items-center bg-slate-50 hover:bg-white rounded-lg border border-slate-300 focus-within:ring-2 focus-within:ring-emerald-500 focus-within:bg-white transition-all">
-            <Search className="w-3.5 h-3.5 text-slate-400 ml-3 shrink-0" />
+        <div className="relative w-full sm:w-80">
+          <div className="relative flex items-center bg-[#fafafa] hover:bg-white rounded-xl border border-black/[0.12] focus-within:ring-4 focus-within:ring-[#009973]/12 focus-within:border-[#009973] focus-within:bg-white transition-colors">
+            <Search className="w-4 h-4 text-neutral-400 ml-3.5 shrink-0" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Add stock to watchlist..."
-              className="w-full py-2 pl-2 pr-3 text-xs text-slate-800 placeholder-slate-400 bg-transparent focus:outline-none"
+              className="w-full py-2.5 pl-2.5 pr-3.5 text-sm text-neutral-800 placeholder-neutral-400 bg-transparent focus:outline-none"
             />
           </div>
 
           {/* Autocomplete Dropdown */}
           {searchResults.length > 0 && (
-            <div className="absolute top-full right-0 left-0 mt-1 bg-white rounded-lg border border-slate-200 shadow-xl overflow-hidden z-30 divide-y divide-slate-100 max-h-60 overflow-y-auto">
+            <div className="absolute top-full right-0 left-0 mt-1.5 bg-white rounded-xl border border-black/[0.08] shadow-lg overflow-hidden z-30 divide-y divide-neutral-100 max-h-64 overflow-y-auto">
               {searchResults.map((item, idx) => {
                 const inList = symbols.includes(item.symbol);
-                return (
+                if (authLoading) {
+    return (
+      <div className="w-full max-w-[1720px] mx-auto py-20 flex flex-col items-center justify-center space-y-3">
+        <BrandedSpinner size="md" />
+        <span className="text-sm font-mono text-neutral-500">Loading watchlist...</span>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="bg-white rounded-2xl border border-black/[0.08] p-10 sm:p-12 text-center max-w-lg mx-auto space-y-4 my-8">
+        <div className="w-14 h-14 rounded-2xl bg-[#009973]/10 text-[#009973] flex items-center justify-center mx-auto">
+          <Bookmark className="w-7 h-7" />
+        </div>
+        <h3 className="font-display text-2xl font-semibold text-neutral-900">Sign In to View Watchlist</h3>
+        <p className="text-sm text-neutral-500 leading-relaxed">
+          Save and track your favorite stocks with real-time prices, session changes, and portfolio overlays.
+        </p>
+        <div className="flex items-center justify-center gap-3 pt-2">
+          <Link
+            to="/login?redirect=%2Fwatchlist"
+            className="px-6 py-2.5 bg-neutral-900 hover:bg-neutral-800 text-white text-sm font-semibold rounded-xl transition-colors"
+          >
+            Sign In
+          </Link>
+          <Link
+            to="/signup"
+            className="px-6 py-2.5 bg-[#009973] hover:bg-[#007f5f] text-white text-sm font-semibold rounded-xl transition-colors"
+          >
+            Create Account
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
                   <div
                     key={idx}
-                    className="p-2.5 hover:bg-slate-50 flex items-center justify-between text-xs transition-colors"
+                    className="p-3 hover:bg-neutral-50 flex items-center justify-between text-sm transition-colors"
                   >
                     <div>
-                      <span className="font-bold text-slate-900 block">{item.symbol}</span>
-                      <span className="text-[10px] text-slate-500 block truncate max-w-[180px]">{item.name}</span>
+                      <span className="font-semibold text-neutral-900 block">{item.symbol}</span>
+                      <span className="text-xs text-neutral-500 block truncate max-w-[190px]">{item.name}</span>
                     </div>
                     {inList ? (
-                      <span className="text-[10px] text-slate-400 font-semibold flex items-center gap-1">
-                        <Check className="w-3 h-3 text-emerald-600" />
+                      <span className="text-xs text-neutral-400 font-medium flex items-center gap-1">
+                        <Check className="w-3.5 h-3.5 text-emerald-600" />
                         Added
                       </span>
                     ) : (
                       <button
                         onClick={() => handleAddSymbol(item.symbol)}
-                        className="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold flex items-center gap-1"
+                        className="px-2.5 py-1 rounded-lg bg-[#009973] hover:bg-[#007f5f] text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
                       >
-                        <Plus className="w-3 h-3" />
+                        <Plus className="w-3.5 h-3.5" />
                         Add
                       </button>
                     )}
@@ -235,22 +386,59 @@ export default function WatchlistPage() {
             const currencySymbol = stock.currencySymbol || (isIndian ? '₹' : '$');
             const isUSD = currencySymbol === '$';
 
-            return (
+            if (authLoading) {
+    return (
+      <div className="w-full max-w-[1720px] mx-auto py-20 flex flex-col items-center justify-center space-y-3">
+        <BrandedSpinner size="md" />
+        <span className="text-sm font-mono text-neutral-500">Loading watchlist...</span>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="bg-white rounded-2xl border border-black/[0.08] p-10 sm:p-12 text-center max-w-lg mx-auto space-y-4 my-8">
+        <div className="w-14 h-14 rounded-2xl bg-[#009973]/10 text-[#009973] flex items-center justify-center mx-auto">
+          <Bookmark className="w-7 h-7" />
+        </div>
+        <h3 className="font-display text-2xl font-semibold text-neutral-900">Sign In to View Watchlist</h3>
+        <p className="text-sm text-neutral-500 leading-relaxed">
+          Save and track your favorite stocks with real-time prices, session changes, and portfolio overlays.
+        </p>
+        <div className="flex items-center justify-center gap-3 pt-2">
+          <Link
+            to="/login?redirect=%2Fwatchlist"
+            className="px-6 py-2.5 bg-neutral-900 hover:bg-neutral-800 text-white text-sm font-semibold rounded-xl transition-colors"
+          >
+            Sign In
+          </Link>
+          <Link
+            to="/signup"
+            className="px-6 py-2.5 bg-[#009973] hover:bg-[#007f5f] text-white text-sm font-semibold rounded-xl transition-colors"
+          >
+            Create Account
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
               <div
                 key={stock.symbol}
-                className="bg-white rounded-xl border border-slate-200 hover:border-slate-300 shadow-xs hover:shadow-sm p-4 sm:p-5 transition-all flex flex-col justify-between space-y-4 group"
+                className="bg-white rounded-2xl border border-black/[0.08] hover:border-black/[0.16] p-5 sm:p-6 transition-colors flex flex-col justify-between space-y-4 group"
               >
                 {/* Card Top */}
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <Link
                       to={`/company/${stock.symbol}`}
-                      className="text-base font-bold text-slate-900 hover:text-emerald-700 transition-colors flex items-center gap-1.5 group-hover:text-emerald-700"
+                      className="text-lg font-semibold text-neutral-900 hover:text-[#009973] transition-colors flex items-center gap-1.5 group-hover:text-[#009973]"
                     >
                       <span className="font-mono">{stock.symbol}</span>
-                      <ChevronRight className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 transition-opacity text-emerald-600" />
+                      <ChevronRight className="w-4 h-4 opacity-0 group-hover:opacity-100 transition-opacity text-[#009973]" />
                     </Link>
-                    <p className="text-xs text-slate-500 truncate max-w-[200px] mt-0.5">
+                    <p className="text-xs sm:text-sm text-neutral-500 truncate max-w-[220px] mt-0.5">
                       {stock.name}
                     </p>
                   </div>
@@ -258,27 +446,27 @@ export default function WatchlistPage() {
                   <button
                     onClick={() => handleRemove(stock.symbol)}
                     title={`Remove ${stock.symbol} from watchlist`}
-                    className="p-1.5 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors shrink-0"
+                    className="p-2 rounded-lg text-neutral-400 hover:text-rose-600 hover:bg-rose-50 transition-colors shrink-0 cursor-pointer"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
 
                 {/* Card Price & Performance */}
-                <div className="p-3 bg-slate-50/70 rounded-lg border border-slate-100 flex items-baseline justify-between font-mono">
+                <div className="p-3.5 bg-[#fafafa] rounded-xl border border-black/[0.06] flex items-baseline justify-between font-mono">
                   <div>
-                    <span className="text-[10px] text-slate-400 uppercase font-sans font-semibold block">Live Price</span>
-                    <span className="text-lg font-black text-slate-900 tabular-nums">
+                    <span className="text-xs text-neutral-500 font-sans font-medium block">Live price</span>
+                    <span className="text-xl font-semibold text-neutral-900 tabular-nums">
                       {currencySymbol}{Number(stock.currentPrice || 0).toLocaleString(isUSD ? 'en-US' : 'en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </span>
                   </div>
 
                   <div className="text-right">
-                    <span className="text-[10px] text-slate-400 uppercase font-sans font-semibold block">Change</span>
-                    <span className={`inline-flex items-center gap-0.5 text-xs font-bold px-1.5 py-0.5 rounded ${
+                    <span className="text-xs text-neutral-500 font-sans font-medium block">Change</span>
+                    <span className={`inline-flex items-center gap-0.5 text-xs sm:text-sm font-semibold px-2 py-0.5 rounded-md ${
                       isPos ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
                     }`}>
-                      {isPos ? <ArrowUpRight className="w-3 h-3" /> : <ArrowDownRight className="w-3 h-3" />}
+                      {isPos ? <ArrowUpRight className="w-3.5 h-3.5" /> : <ArrowDownRight className="w-3.5 h-3.5" />}
                       {isPos ? '+' : ''}{stock.changePercent || '0.00'}%
                     </span>
                   </div>
@@ -294,7 +482,44 @@ export default function WatchlistPage() {
                   const pnlPct = holding.buyValue > 0 ? (pnlVal / holding.buyValue) * 100 : 0;
                   const isGain = pnlVal >= 0;
 
-                  return (
+                  if (authLoading) {
+    return (
+      <div className="w-full max-w-[1720px] mx-auto py-20 flex flex-col items-center justify-center space-y-3">
+        <BrandedSpinner size="md" />
+        <span className="text-sm font-mono text-neutral-500">Loading watchlist...</span>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="bg-white rounded-2xl border border-black/[0.08] p-10 sm:p-12 text-center max-w-lg mx-auto space-y-4 my-8">
+        <div className="w-14 h-14 rounded-2xl bg-[#009973]/10 text-[#009973] flex items-center justify-center mx-auto">
+          <Bookmark className="w-7 h-7" />
+        </div>
+        <h3 className="font-display text-2xl font-semibold text-neutral-900">Sign In to View Watchlist</h3>
+        <p className="text-sm text-neutral-500 leading-relaxed">
+          Save and track your favorite stocks with real-time prices, session changes, and portfolio overlays.
+        </p>
+        <div className="flex items-center justify-center gap-3 pt-2">
+          <Link
+            to="/login?redirect=%2Fwatchlist"
+            className="px-6 py-2.5 bg-neutral-900 hover:bg-neutral-800 text-white text-sm font-semibold rounded-xl transition-colors"
+          >
+            Sign In
+          </Link>
+          <Link
+            to="/signup"
+            className="px-6 py-2.5 bg-[#009973] hover:bg-[#007f5f] text-white text-sm font-semibold rounded-xl transition-colors"
+          >
+            Create Account
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
                     <div className="p-2.5 rounded-xl bg-[#f6f7f9] border border-slate-100 space-y-1.5 text-[11px] font-mono">
                       <div className="flex items-center justify-between">
                         <span className="font-sans font-bold text-slate-700 text-[10px] uppercase tracking-wider">
