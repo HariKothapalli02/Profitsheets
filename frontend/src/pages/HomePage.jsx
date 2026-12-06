@@ -602,7 +602,7 @@ export default function HomePage() {
                 </div>
               </div>
 
-              <div className={`flex overflow-x-auto snap-x snap-mandatory no-scrollbar gap-3 pb-1 sm:pb-0 sm:grid sm:gap-3.5 ${
+              <div className={`grid grid-cols-1 gap-3 sm:gap-3.5 ${
                 horizonCards.length === 1 ? 'sm:grid-cols-1 max-w-sm' :
                 horizonCards.length === 2 ? 'sm:grid-cols-2' :
                 horizonCards.length === 3 ? 'sm:grid-cols-3' :
@@ -626,7 +626,7 @@ export default function HomePage() {
                       key={sym}
                       type="button"
                       onClick={() => handleSelectCompany(sym)}
-                      className="min-w-[205px] sm:min-w-0 snap-start shrink-0 group text-left bg-white rounded-xl border border-black/[0.08] hover:border-black/[0.2] p-4 sm:p-5 transition-colors cursor-pointer flex flex-col justify-between space-y-3"
+                      className="w-full min-w-0 group text-left bg-white rounded-xl border border-black/[0.08] hover:border-black/[0.2] p-4 sm:p-5 transition-colors cursor-pointer flex flex-col justify-between space-y-3"
                     >
                       <div className="flex items-start justify-between gap-3 w-full">
                         <div>
@@ -1114,13 +1114,64 @@ export default function HomePage() {
           <span className="hidden sm:inline text-[13px] text-neutral-500">Ranked by session change</span>
         </div>
 
-        {/* Horizontal snap-scroll on Mobile, 4-Col Grid on Desktop */}
-        <div className="flex overflow-x-auto snap-x snap-mandatory no-scrollbar gap-3 pb-1 sm:pb-0 sm:grid sm:grid-cols-4 sm:gap-4">
+        {/* Mobile: Borderless Table List (Name, Top, Green/Red Graph) */}
+        <div className="sm:hidden overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="border-b border-black/[0.08] text-xs font-semibold text-neutral-600">
+                <th className="py-2 pr-2">Sector</th>
+                <th className="py-2 px-2">Top</th>
+                <th className="py-2 px-2 text-center">Trend</th>
+                <th className="py-2 pl-2 text-right">Chg</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-black/[0.06] text-xs">
+              {(marketPulse?.sectors && marketPulse.sectors.length > 0 ? marketPulse.sectors : sectorData).map((sec, i) => (
+                <tr
+                  key={i}
+                  onClick={() => handleSelectCompany(sec.topStock)}
+                  className="active:bg-neutral-50 cursor-pointer"
+                >
+                  <td className="py-2.5 pr-2 font-semibold text-neutral-900 whitespace-nowrap">
+                    {sec.name}
+                  </td>
+                  <td className="py-2.5 px-2 font-mono text-neutral-700 whitespace-nowrap">
+                    {sec.topStock}
+                  </td>
+                  <td className="py-2.5 px-2 text-center">
+                    <svg
+                      width="44"
+                      height="16"
+                      viewBox="0 0 44 16"
+                      className="inline-block"
+                      aria-hidden="true"
+                    >
+                      <polyline
+                        fill="none"
+                        stroke={sec.isUp ? '#009973' : '#dc2626'}
+                        strokeWidth="1.75"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        points={sec.isUp ? '2,13 11,10 19,12 28,6 35,8 42,2' : '2,3 11,6 19,4 28,10 35,8 42,14'}
+                      />
+                    </svg>
+                  </td>
+                  <td className={`py-2.5 pl-2 text-right font-mono font-semibold tabular-nums whitespace-nowrap ${sec.isUp ? 'text-[#009973]' : 'text-[#dc2626]'}`}>
+                    {sec.isUp ? '+' : ''}{sec.change}%
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Desktop: 4-Col Grid */}
+        <div className="hidden sm:grid sm:grid-cols-4 sm:gap-4">
           {(marketPulse?.sectors && marketPulse.sectors.length > 0 ? marketPulse.sectors : sectorData).map((sec, i) => (
             <div
               key={i}
               onClick={() => handleSelectCompany(sec.topStock)}
-              className="min-w-[195px] sm:min-w-0 snap-start shrink-0 bg-white hover:border-black/[0.16] p-4 sm:p-5 rounded-xl border border-black/[0.08] transition-colors cursor-pointer flex flex-col justify-between space-y-2.5 group"
+              className="min-w-0 bg-white hover:border-black/[0.16] p-5 rounded-xl border border-black/[0.08] transition-colors cursor-pointer flex flex-col justify-between space-y-2.5 group"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-semibold text-neutral-900 truncate">

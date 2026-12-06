@@ -23,6 +23,8 @@ import {
   Filter,
   Layers,
   ChevronRight,
+  ChevronDown,
+  ChevronUp,
   Activity
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -69,6 +71,7 @@ export default function CompanyPage() {
 
   // Toast feedback state
   const [toast, setToast] = useState(null);
+  const [showQuickTrade, setShowQuickTrade] = useState(true);
 
   const showToast = (message, type = 'success') => {
     setToast({ message, type });
@@ -1171,7 +1174,7 @@ export default function CompanyPage() {
                 <h3 className="text-xs font-bold text-slate-900">
                   Official BSE Corporate Filings & Concall Transcripts
                 </h3>
-                <p className="text-xs text-slate-900">
+                <p className="text-xs text-slate-600 mt-0.5">
                   Sourced live from official BSE India Regulatory Feed (Scrip Code: {data.bseScripCode || 'Active'})
                 </p>
               </div>
@@ -1185,7 +1188,7 @@ export default function CompanyPage() {
                     className={`px-2.5 py-1 rounded-md border transition-colors cursor-pointer ${
                       bseCategoryFilter === cat
                         ? 'bg-emerald-600 text-white border-emerald-600'
-                        : 'bg-slate-50 text-slate-900 border-slate-200 hover:bg-slate-100'
+                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
                     }`}
                   >
                     {cat}
@@ -1195,7 +1198,7 @@ export default function CompanyPage() {
             </div>
 
             {filteredBseAnnouncements.length === 0 ? (
-              <div className="py-10 text-center text-xs text-slate-900 space-y-2">
+              <div className="py-10 text-center text-xs text-slate-600 space-y-2">
                 <FileText className="w-8 h-8 mx-auto text-slate-300" />
                 <p>No announcements found matching filter for {data.symbol}.</p>
                 <a
@@ -1209,20 +1212,20 @@ export default function CompanyPage() {
                 </a>
               </div>
             ) : (
-              <div className="divide-y divide-slate-100 border border-slate-200 rounded-lg overflow-hidden max-h-[460px] overflow-y-auto">
+              <div className="divide-y divide-slate-100 border-y sm:border border-slate-200 sm:rounded-lg -mx-3.5 sm:mx-0 overflow-hidden max-h-[460px] overflow-y-auto">
                 {filteredBseAnnouncements.map((item, idx) => (
-                  <div key={idx} className="p-3.5 hover:bg-slate-50 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                  <div key={idx} className="px-3.5 py-3 sm:p-3.5 hover:bg-slate-50 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 text-xs">
                     <div className="space-y-1 min-w-0 flex-1">
                       <div className="flex items-center gap-2">
                         <span className={`px-2 py-0.5 rounded text-xs font-bold uppercase tracking-wider font-mono ${
                           item.type === 'Investor Presentation' ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' :
                           item.type === 'Concall Transcript' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
                           item.type === 'Financial Results' ? 'bg-amber-50 text-amber-700 border border-amber-200' :
-                          'bg-slate-100 text-slate-900'
+                          'bg-slate-100 text-slate-600'
                         }`}>
                           {item.type}
                         </span>
-                        <span className="text-xs text-slate-900 font-mono flex items-center gap-1">
+                        <span className="text-xs text-slate-500 font-mono flex items-center gap-1">
                           <Clock className="w-3 h-3" />
                           {item.date}
                         </span>
@@ -1231,7 +1234,7 @@ export default function CompanyPage() {
                         {item.headline}
                       </p>
                       {item.summary && (
-                        <p className="text-xs text-slate-600 line-clamp-2">
+                        <p className="text-xs text-slate-500 line-clamp-2">
                           {item.summary}
                         </p>
                       )}
@@ -1441,38 +1444,57 @@ export default function CompanyPage() {
         </div>
       )}
 
-      {/* Mobile Sticky Quick-Trade Bar (Docked right above MobileBottomNav) */}
-      <div className="md:hidden fixed bottom-[58px] left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-b border-slate-200/90 px-3.5 py-2 flex items-center justify-between gap-3 shadow-[0_-2px_10px_rgba(0,0,0,0.04)] select-none">
-        <div className="min-w-0">
-          <div className="flex items-baseline gap-1.5 font-mono">
-            <span className="text-base font-black text-slate-900 tabular-nums">
-              {currencySymbol}{Number(data.currentPrice).toLocaleString(isUSD ? 'en-US' : 'en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </span>
-            <span className={`text-xs font-bold ${isPositive ? 'text-emerald-600' : 'text-rose-600'}`}>
-              {isPositive ? '+' : ''}{data.changePercent || '0.00'}%
-            </span>
+      {/* Mobile Sticky Quick-Trade Bar (Docked right above MobileBottomNav, collapsible via right-side arrow) */}
+      {showQuickTrade ? (
+        <div className="md:hidden fixed bottom-[calc(66px+env(safe-area-inset-bottom))] left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200/90 px-3 py-2 flex items-center justify-between gap-2 shadow-[0_-2px_10px_rgba(0,0,0,0.04)] select-none">
+          <div className="min-w-0">
+            <div className="flex items-baseline gap-1.5 font-mono">
+              <span className="text-sm font-black text-slate-900 tabular-nums">
+                {currencySymbol}{Number(data.currentPrice).toLocaleString(isUSD ? 'en-US' : 'en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </span>
+              <span className={`text-xs font-bold ${isPositive ? 'text-emerald-600' : 'text-rose-600'}`}>
+                {isPositive ? '+' : ''}{data.changePercent || '0.00'}%
+              </span>
+            </div>
+            <span className="text-xs text-slate-600 font-mono block truncate">{data.symbol} • {data.exchange || 'NSE'}</span>
           </div>
-          <span className="text-xs text-slate-600 font-mono block truncate">{data.symbol} • {data.exchange || 'NSE'}</span>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => handleOpenOrder('BUY')}
+              className="px-3.5 py-1.5 rounded-lg bg-[#00965e] hover:bg-[#007f50] active:scale-[0.98] text-white font-bold text-xs tracking-wider shadow-xs flex items-center gap-1 cursor-pointer transition-transform"
+            >
+              <ArrowUpRight className="w-3.5 h-3.5" />
+              <span>BUY</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleOpenOrder('SELL')}
+              className="px-3.5 py-1.5 rounded-lg bg-[#df1d44] hover:bg-[#c21437] active:scale-[0.98] text-white font-bold text-xs tracking-wider shadow-xs flex items-center gap-1 cursor-pointer transition-transform"
+            >
+              <ArrowDownRight className="w-3.5 h-3.5" />
+              <span>SELL</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowQuickTrade(false)}
+              aria-label="Hide quick trade bar"
+              className="p-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 cursor-pointer"
+            >
+              <ChevronDown className="w-4 h-4" />
+            </button>
+          </div>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => handleOpenOrder('BUY')}
-            className="px-4 py-2 rounded-lg bg-[#00965e] hover:bg-[#007f50] active:scale-[0.98] text-white font-bold text-xs tracking-wider shadow-xs flex items-center gap-1 cursor-pointer transition-transform"
-          >
-            <ArrowUpRight className="w-3.5 h-3.5" />
-            <span>BUY</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => handleOpenOrder('SELL')}
-            className="px-4 py-2 rounded-lg bg-[#df1d44] hover:bg-[#c21437] active:scale-[0.98] text-white font-bold text-xs tracking-wider shadow-xs flex items-center gap-1 cursor-pointer transition-transform"
-          >
-            <ArrowDownRight className="w-3.5 h-3.5" />
-            <span>SELL</span>
-          </button>
-        </div>
-      </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setShowQuickTrade(true)}
+          aria-label="Show quick trade bar"
+          className="md:hidden fixed bottom-[calc(76px+env(safe-area-inset-bottom))] right-3 z-30 p-2 rounded-full bg-white border border-slate-200 shadow-md text-slate-700 hover:bg-slate-50 cursor-pointer"
+        >
+          <ChevronUp className="w-4 h-4" />
+        </button>
+      )}
     </div>
   );
 }
