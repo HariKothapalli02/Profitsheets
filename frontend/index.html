@@ -7,15 +7,19 @@
     <meta name="theme-color" content="#00965e" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <title>ProfitSheets - Investment Made Simple | Stock Data, News & 1-Click Trading</title>
-    <!-- Google Fonts: Instrument Sans (Display), Figtree (Interface), Geist Mono (Financial Figures) -->
+    <!-- Google Fonts: Plus Jakarta Sans (Display), Inter (UI & Body), JetBrains Mono (Numeric Tickers) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=Instrument+Sans:wght@500;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
     <!-- Zerodha Kite Publisher Official Script -->
     <script src="https://kite.trade/publisher.js?v=3" async></script>
   </head>
-  <body class="bg-[#f8fafc] text-slate-800 antialiased selection:bg-[#28C76F]/20 selection:text-[#0c324e]">
-    <div id="root"></div>
+  <body class="bg-[#fafafa] text-[#171717] antialiased selection:bg-[#28C76F]/20 selection:text-[#0c324e]">
+    <div id="root">
+      <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:#fafafa;font-family:Inter,-apple-system,sans-serif;font-weight:700;font-size:24px;color:#0c324e;">
+        Profit<span style="color:#009973;">Sheets</span>
+      </div>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

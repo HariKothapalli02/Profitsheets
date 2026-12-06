@@ -17,7 +17,8 @@ import {
   AlertCircle, 
   RefreshCw,
   Moon,
-  Sun
+  Sun,
+  ArrowLeft
 } from 'lucide-react';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
@@ -316,14 +317,30 @@ export default function OrderExecutionModal({
 
         if (onTradeComplete) onTradeComplete();
 
-        setFeedback({
-          type: 'success',
-          msg: `Demo ${action} order for ${quantity} shares of ${stock.symbol} executed with Virtual Cash!`
-        });
+        const unitPriceMinor = Math.max(0, Math.round(Number(priceToUse || 0) * 100));
+        const orderNo = String(Math.floor(100000 + Math.random() * 900000));
+        window.dispatchEvent(
+          new CustomEvent('ps_order_receipt', {
+            detail: {
+              orderNumber: orderNo,
+              currency: isUSD ? 'USD' : 'INR',
+              locale: isUSD ? 'en-US' : 'en-IN',
+              stampLabel: action === 'BUY' ? 'BOUGHT' : 'SOLD',
+              successMessage: `Demo ${action} · ${quantity} shares executed`,
+              items: [
+                {
+                  id: stock.symbol,
+                  name: `${action} ${stock.symbol}`,
+                  description: `${exchange} · ${product} · ${orderType}`,
+                  quantity: Number(quantity),
+                  price: unitPriceMinor
+                }
+              ]
+            }
+          })
+        );
 
-        demoCloseTimerRef.current = setTimeout(() => {
-          onClose();
-        }, 2500);
+        onClose();
       } catch (err) {
         console.error('Demo trade error:', err);
         setFeedback({
@@ -422,11 +439,11 @@ export default function OrderExecutionModal({
 
   const modalContent = (
     <div 
-      className="fixed inset-0 z-[99999] flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4 overflow-hidden animate-sheet-backdrop"
+      className="fixed inset-0 z-[99999] flex flex-col sm:items-center sm:justify-center bg-white sm:bg-black/60 sm:backdrop-blur-xs p-0 sm:p-4 overflow-hidden"
       onClick={onClose}
     >
       <div 
-        className="w-full sm:max-w-[440px] bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden border-t sm:border border-slate-200/90 flex flex-col transform transition-all animate-sheet-up max-h-[92dvh] sm:max-h-[85dvh] my-0 sm:my-auto"
+        className="w-full h-full sm:h-auto sm:max-w-[440px] bg-white sm:rounded-2xl sm:shadow-2xl overflow-hidden sm:border border-slate-200/90 flex flex-col sm:max-h-[85dvh] my-0 sm:my-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Header Bar */}
@@ -438,37 +455,43 @@ export default function OrderExecutionModal({
               ? 'bg-rose-600'
               : 'bg-amber-600'
             : themeBgColor
-        } shrink-0 text-white px-4 sm:px-5 pt-2.5 pb-3 sm:py-3.5 flex flex-col justify-center rounded-t-3xl sm:rounded-t-2xl transition-colors duration-200 select-none`}>
-          {/* Mobile Sheet Handle Indicator */}
-          <div className="w-full flex items-center justify-center pb-2 sm:hidden cursor-pointer" onClick={onClose}>
-            <div className="w-10 h-1 bg-white/35 rounded-full" />
-          </div>
-
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-2.5 overflow-hidden">
-              <span className="px-2 py-0.5 rounded text-[11px] font-black tracking-wider bg-black/25 uppercase font-mono">
-                {action} ORDER
-              </span>
-              <span className="font-bold text-sm truncate font-mono tracking-wide">
-                {stock.symbol}
-              </span>
-              <span className="text-xs text-white/85 truncate font-normal hidden sm:inline">
-                ({stock.name || stock.companyName || stock.symbol})
-              </span>
-            </div>
-
-            <button 
+        } shrink-0 text-white px-3.5 sm:px-5 py-3.5 flex items-center justify-between sm:rounded-t-2xl transition-colors duration-200 select-none`}>
+          <div className="flex items-center space-x-2.5 overflow-hidden">
+            {/* Mobile Back Button */}
+            <button
               type="button"
               onClick={onClose}
-              className="p-1 rounded-full text-white/80 hover:text-white hover:bg-black/20 transition-colors cursor-pointer"
+              className="sm:hidden inline-flex items-center gap-1 pr-2 py-1 rounded-lg text-white hover:bg-black/15 transition-colors cursor-pointer shrink-0"
+              aria-label="Back"
             >
-              <X className="w-4 h-4" />
+              <ArrowLeft className="w-5 h-5" />
+              <span className="text-xs font-semibold">Back</span>
             </button>
+
+            <span className="px-2 py-0.5 rounded text-xs font-black tracking-wider bg-black/25 uppercase font-mono">
+              {action} ORDER
+            </span>
+            <span className="font-bold text-sm truncate font-mono tracking-wide">
+              {stock.symbol}
+            </span>
+            <span className="text-xs text-white/85 truncate font-normal hidden sm:inline">
+              ({stock.name || stock.companyName || stock.symbol})
+            </span>
           </div>
+
+          <button 
+            type="button"
+            onClick={onClose}
+            className="hidden sm:inline-flex p-1 rounded-full text-white/80 hover:text-white hover:bg-black/20 transition-colors cursor-pointer"
+            aria-label="Close"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
 
         {/* Modal Body */}
-        <div className="flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-5 space-y-3 sm:space-y-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pb-5">
+        <div className="flex-1 min-h-0 overflow-y-auto flex flex-col p-3.5 sm:p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pb-5">
+          <div className="w-full max-w-[440px] mx-auto my-auto space-y-3 sm:space-y-4">
 
           {/* ============================================================== */}
           {/* VIEW A: ACTIVE ORDER TRACKING & CONFIRMATION STAGE */}
@@ -965,6 +988,7 @@ export default function OrderExecutionModal({
             </>
           )}
 
+          </div>
         </div>
       </div>
     </div>

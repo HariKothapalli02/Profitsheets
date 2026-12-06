@@ -269,71 +269,32 @@ export default function Navbar() {
 
             {/* Desktop Auth Controls */}
             {user ? (
-              <div className="relative hidden md:block">
-                <button
-                  onClick={() => setProfileOpen(!profileOpen)}
-                  className="flex items-center space-x-2 px-3.5 py-2 rounded-xl border border-black/[0.08] hover:bg-neutral-50 text-sm font-medium text-neutral-800 cursor-pointer transition-colors"
+              <div className="hidden md:flex items-center gap-2">
+                <Link
+                  to="/profile"
+                  className="flex items-center space-x-2 px-3.5 py-2 rounded-xl border border-black/[0.08] hover:bg-neutral-50 text-sm font-medium text-neutral-900 transition-colors"
                 >
-                  <User className="w-4 h-4 text-neutral-500" />
+                  <User className="w-4 h-4 text-neutral-600" />
                   <span className="max-w-[120px] truncate">{user.name}</span>
-                  <ChevronDown className="w-3.5 h-3.5 text-neutral-400" />
-                </button>
+                </Link>
 
-                {profileOpen && (
-                  <div className="absolute right-0 top-full mt-2 w-60 bg-white rounded-xl border border-black/[0.08] shadow-lg py-2 z-50 text-left">
-                    <div className="px-4 pb-2.5 border-b border-neutral-100">
-                      <p className="text-sm font-semibold text-neutral-900">{user.name}</p>
-                      <p className="text-xs text-neutral-500 truncate">{user.email}</p>
-                    </div>
-
-                    <div className="px-4 py-2.5 border-b border-neutral-100 flex items-center justify-between text-sm">
-                      <span className="text-neutral-500">Virtual fund:</span>
-                      <strong className="font-mono text-emerald-600 font-semibold">
-                        ₹{Number(user.walletBalance || 500000).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
-                      </strong>
-                    </div>
-
-                    <Link
-                      to="/profile"
-                      onClick={() => setProfileOpen(false)}
-                      className="block px-4 py-2.5 text-sm font-medium text-neutral-700 hover:bg-neutral-50 border-b border-neutral-100"
-                    >
-                      My Profile & Balance
-                    </Link>
-
-                    <Link
-                      to="/watchlist"
-                      onClick={() => setProfileOpen(false)}
-                      className="block px-4 py-2.5 text-sm font-medium text-neutral-700 hover:bg-neutral-50 border-b border-neutral-100"
-                    >
-                      My Watchlist ({watchlistCount})
-                    </Link>
-
-                    <Link
-                      to="/orders"
-                      onClick={() => setProfileOpen(false)}
-                      className="block px-4 py-2.5 text-sm font-medium text-neutral-700 hover:bg-neutral-50 border-b border-neutral-100"
-                    >
-                      Trade Orders & History
-                    </Link>
-
-                    <Link
-                      to="/admin"
-                      onClick={() => setProfileOpen(false)}
-                      className="block px-4 py-2.5 text-sm font-medium text-[#009973] hover:bg-emerald-50/60"
-                    >
-                      Admin Panel (Home Cards)
-                    </Link>
-
-                    <button
-                      onClick={() => { logout(); setProfileOpen(false); navigate('/login'); }}
-                      className="w-full text-left px-4 py-2.5 text-sm font-medium text-rose-600 hover:bg-rose-50 flex items-center space-x-2 cursor-pointer"
-                    >
-                      <LogOut className="w-4 h-4" />
-                      <span>Log out</span>
-                    </button>
-                  </div>
+                {user.isAdmin && (
+                  <Link
+                    to="/admin"
+                    className="px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-sm font-medium text-[#009973] transition-colors"
+                  >
+                    Admin
+                  </Link>
                 )}
+
+                <button
+                  type="button"
+                  onClick={() => { logout(); navigate('/login'); }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-rose-200 bg-rose-50/70 hover:bg-rose-100 text-sm font-medium text-rose-600 cursor-pointer transition-colors"
+                >
+                  <LogOut className="w-4 h-4" />
+                  <span>Logout</span>
+                </button>
               </div>
             ) : (
               <div className="hidden md:flex items-center space-x-2.5">
@@ -354,9 +315,61 @@ export default function Navbar() {
               </div>
             )}
 
+            {/* Mobile Top Profile Icon (2 options: Profile, Logout) */}
+            {user && (
+              <div className="relative md:hidden">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProfileOpen(!profileOpen);
+                    setMobileMenuOpen(false);
+                  }}
+                  aria-label="Profile menu"
+                  className="p-2 rounded-xl border border-black/[0.08] text-neutral-800 hover:bg-neutral-100 transition-colors cursor-pointer"
+                >
+                  <User className="w-5 h-5" />
+                </button>
+
+                {profileOpen && (
+                  <div className="absolute right-0 top-full mt-2 w-44 bg-white rounded-xl border border-black/[0.08] shadow-lg py-1.5 z-50 text-left">
+                    <Link
+                      to="/profile"
+                      onClick={() => setProfileOpen(false)}
+                      className="flex items-center gap-2 px-3.5 py-2.5 text-sm font-medium text-neutral-900 hover:bg-neutral-50 border-b border-neutral-100"
+                    >
+                      <User className="w-4 h-4 text-neutral-600" />
+                      <span>Profile</span>
+                    </Link>
+
+                    {user.isAdmin && (
+                      <Link
+                        to="/admin"
+                        onClick={() => setProfileOpen(false)}
+                        className="block px-3.5 py-2.5 text-sm font-medium text-[#009973] hover:bg-emerald-50/60 border-b border-neutral-100"
+                      >
+                        Admin Panel
+                      </Link>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => { logout(); setProfileOpen(false); navigate('/login'); }}
+                      className="w-full text-left px-3.5 py-2.5 text-sm font-medium text-rose-600 hover:bg-rose-50 flex items-center gap-2 cursor-pointer"
+                    >
+                      <LogOut className="w-4 h-4" />
+                      <span>Logout</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Mobile Hamburger Toggle Button */}
             <button
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              onClick={() => {
+                setMobileMenuOpen(!mobileMenuOpen);
+                setProfileOpen(false);
+              }}
               aria-label="Toggle navigation menu"
               className="md:hidden p-2 rounded-xl text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 transition-colors"
             >
@@ -489,6 +502,16 @@ export default function Navbar() {
                     </span>
                   </div>
                 </div>
+
+                {user.isAdmin && (
+                  <Link
+                    to="/admin"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="block py-2.5 px-3 rounded-xl bg-emerald-50 border border-emerald-200 text-[#009973] text-center text-sm font-semibold"
+                  >
+                    Admin Panel (Home Cards)
+                  </Link>
+                )}
 
                 <div className="grid grid-cols-2 gap-2.5">
                   <Link

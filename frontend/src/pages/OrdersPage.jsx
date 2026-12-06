@@ -251,7 +251,7 @@ export default function OrdersPage({ onGoToMarkets }) {
       )}
 
       {/* Header Banner */}
-      <div className="reveal-init bg-white rounded-2xl p-6 sm:p-8 border border-black/[0.08] flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="reveal-init bg-white sm:rounded-2xl px-3.5 py-4 sm:p-8 border-b sm:border border-black/[0.08] flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-lg bg-[#fafafa] border border-black/[0.06] text-neutral-700 text-xs font-medium mb-2.5">
             <Database className="w-4 h-4 text-[#009973]" />

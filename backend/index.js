@@ -247,7 +247,7 @@ const INDICES_CONFIG = [
 app.get('/api/stocks/indices', async (req, res) => {
   try {
     const now = Date.now();
-    if (indicesCache.data && (now - indicesCache.timestamp < 15000)) {
+    if (indicesCache.data && (now - indicesCache.timestamp < 60000)) {
       return res.json(indicesCache.data);
     }
 
@@ -1206,6 +1206,11 @@ app.listen(PORT, () => {
   console.log(`[ProfitSheets Production Server] Running on port ${PORT}`);
   console.log(`[ProfitSheets Engine] Genuine Real-Time Yahoo Finance Stock Quotes Loaded`);
   console.log(`[ProfitSheets Engine] MongoDB Layer Initialized`);
+  // Non-blocking warm-up for instant initial page loads
+  Promise.allSettled([
+    ...INDICES_CONFIG.map((idx) => fetchLiveQuote(idx.yahoo)),
+    ...POPULAR_SYMBOLS.slice(0, 6).map((p) => fetchLiveQuote(p.yahoo))
+  ]).catch(() => {});
 });
 
 export default app;

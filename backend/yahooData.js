@@ -67,12 +67,25 @@ export const KNOWN_PRICES = {
   'AVANTEL': { price: 168.40, name: 'Avantel Limited', exchange: 'NSE/BSE', sector: 'Defence & Telecom', marketCap: 41000000000, high52: 195.0, low52: 95.0 },
   'SANDUMA': { price: 482.10, name: 'The Sandur Manganese & Iron Ores Ltd', exchange: 'BSE', sector: 'Mining & Metals', marketCap: 130000000000, high52: 580.0, low52: 320.0 },
   'SBCL': { price: 82.50, name: 'Shivalik Bimetal Controls Ltd', exchange: 'BSE', sector: 'Industrial Components', marketCap: 47500000000, high52: 110.0, low52: 65.0 },
-  'MOTILALOFS': { price: 812.30, name: 'Motilal Oswal Financial Services Ltd', exchange: 'NSE', sector: 'Financial Services', marketCap: 242000000000, high52: 1050.0, low52: 520.0 }
+  'MOTILALOFS': { price: 812.30, name: 'Motilal Oswal Financial Services Ltd', exchange: 'NSE', sector: 'Financial Services', marketCap: 242000000000, high52: 1050.0, low52: 520.0 },
+  'RELIANCE': { price: 1341.60, name: 'Reliance Industries Limited', exchange: 'NSE', sector: 'Energy & Retail', marketCap: 18150000000000, high52: 1608.0, low52: 1150.0 },
+  'TCS': { price: 2546.00, name: 'Tata Consultancy Services Ltd', exchange: 'NSE', sector: 'IT & Software', marketCap: 9200000000000, high52: 4592.0, low52: 2480.0 },
+  'HDFCBANK': { price: 862.10, name: 'HDFC Bank Limited', exchange: 'NSE', sector: 'Banking', marketCap: 13100000000000, high52: 1880.0, low52: 830.0 },
+  'INFY': { price: 1171.30, name: 'Infosys Limited', exchange: 'NSE', sector: 'IT & Software', marketCap: 4860000000000, high52: 2006.0, low52: 1120.0 },
+  'TATASTEEL': { price: 161.90, name: 'Tata Steel Limited', exchange: 'NSE', sector: 'Metals & Mining', marketCap: 2020000000000, high52: 184.0, low52: 120.0 },
+  'ICICIBANK': { price: 1285.40, name: 'ICICI Bank Limited', exchange: 'NSE', sector: 'Banking', marketCap: 9050000000000, high52: 1362.0, low52: 980.0 },
+  'SBIN': { price: 785.20, name: 'State Bank of India', exchange: 'NSE', sector: 'Public Banking', marketCap: 7000000000000, high52: 912.0, low52: 680.0 },
+  'ITC': { price: 432.50, name: 'ITC Limited', exchange: 'NSE', sector: 'FMCG', marketCap: 5400000000000, high52: 528.0, low52: 398.0 },
+  '^NSEI': { price: 25698.90, name: 'NIFTY 50', exchange: 'NSE', sector: 'Index' },
+  '^BSESN': { price: 83796.94, name: 'S&P BSE SENSEX', exchange: 'BSE', sector: 'Index' },
+  '^NSEBANK': { price: 64118.75, name: 'NIFTY BANK', exchange: 'NSE', sector: 'Index' },
+  '^CNXIT': { price: 32923.90, name: 'NIFTY IT', exchange: 'NSE', sector: 'Index' }
 };
 
 export function resolveYahooSymbol(symbol) {
   if (!symbol) return 'RELIANCE.NS';
   const s = symbol.trim().toUpperCase();
+  if (s.startsWith('^')) return s;
   if (SYMBOL_ALIASES[s]) return SYMBOL_ALIASES[s];
   const clean = s.replace('.NS', '').replace('.BO', '');
   if (SYMBOL_ALIASES[clean]) return SYMBOL_ALIASES[clean];
@@ -213,17 +226,19 @@ export async function fetchLiveQuote(symbol) {
 async function _fetchLiveQuoteInternal(symbol, cleanSym) {
 
   const primaryYahoo = resolveYahooSymbol(symbol);
-  const candidates = [
-    primaryYahoo,
-    `${cleanSym}.NS`,
-    `${cleanSym}.BO`,
-    cleanSym
-  ].filter((v, i, a) => a.indexOf(v) === i);
+  const candidates = cleanSym.startsWith('^')
+    ? [cleanSym]
+    : [
+        primaryYahoo,
+        `${cleanSym}.NS`,
+        `${cleanSym}.BO`,
+        cleanSym
+      ].filter((v, i, a) => a.indexOf(v) === i);
 
   for (const cand of candidates) {
     try {
       const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(cand)}?interval=1d&range=5d`;
-      const res = await axios.get(url, { headers: HEADERS, timeout: 5000 });
+      const res = await axios.get(url, { headers: HEADERS, timeout: 2500 });
       const result = res.data?.chart?.result?.[0];
 
       if (result && result.meta && (result.meta.regularMarketPrice || result.meta.chartPreviousClose)) {

@@ -235,10 +235,10 @@ export default function WatchlistPage() {
   }
 
   return (
-    <div className="space-y-6 w-full max-w-[1720px] mx-auto pb-6 sm:pb-8 font-sans">
+    <div className="space-y-0 sm:space-y-6 w-full max-w-[1720px] mx-auto pb-6 sm:pb-8 font-sans">
       
       {/* 1. Header */}
-      <div className="reveal-init bg-white rounded-2xl border border-black/[0.08] p-5 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="reveal-init bg-white sm:rounded-2xl border-b sm:border border-black/[0.08] px-3.5 py-4 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center space-x-2 text-xs font-medium text-neutral-500 mb-1.5">
             <Bookmark className="w-4 h-4 text-[#009973] fill-[#009973]" />

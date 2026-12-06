@@ -36,7 +36,7 @@ import {
 } from '../utils/watchlist';
 import OrderExecutionModal from '../components/OrderExecutionModal';
 import AuthRequiredModal from '../components/AuthRequiredModal';
-import ScreenerChart from '../components/ScreenerChart';
+import MarketChart from '../components/ui/market-chart';
 import { getLastScreenSymbol, setLastScreenSymbol } from '../utils/recentSearches';
 import { CompanyPageSkeleton } from '../components/LoadingAnimations';
 
@@ -48,6 +48,8 @@ export default function CompanyPage() {
 
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [chartCandles, setChartCandles] = useState([]);
+  const [chartStatus, setChartStatus] = useState('loading');
   const [isWatchlisted, setIsWatchlisted] = useState(false);
   const [news, setNews] = useState([]);
   const [loadingNews, setLoadingNews] = useState(true);
@@ -98,9 +100,37 @@ export default function CompanyPage() {
     return () => window.removeEventListener('watchlist_updated', handleWatchlistUpdated);
   }, [currentSymbol, user, token]);
 
+  const fetchCompanyCandles = async () => {
+    setChartStatus('loading');
+    try {
+      const res = await axios.get(`/api/stocks/candles?symbol=${encodeURIComponent(currentSymbol)}&timeframe=1Y`, { timeout: 12000 });
+      const raw = res.data?.candles || [];
+      if (raw.length > 0) {
+        const normalized = raw.map((c) => ({
+          t: c.t || (c.time ? c.time * 1000 : Date.now()),
+          open: Number(c.open || c.close || 0),
+          high: Number(c.high || c.close || 0),
+          low: Number(c.low || c.close || 0),
+          close: Number(c.close || 0),
+          volume: Number(c.volume || 0)
+        }));
+        setChartCandles(normalized);
+        setChartStatus('ready');
+      } else {
+        setChartCandles([]);
+        setChartStatus('empty');
+      }
+    } catch (err) {
+      console.warn('Candle fetch failed:', err.message);
+      setChartCandles([]);
+      setChartStatus('error');
+    }
+  };
+
   useEffect(() => {
     fetchCompanyData();
     fetchCompanyNews();
+    fetchCompanyCandles();
     if (currentSymbol) addRecentSearch(currentSymbol);
   }, [currentSymbol]);
 
@@ -117,16 +147,34 @@ export default function CompanyPage() {
         if (!isMounted || !q || q.currentPrice === undefined) return;
         setData((prev) => {
           if (!prev) return prev;
+          const nextPrice = q.currentPrice ?? prev.currentPrice;
+          const nextChange = q.change ?? prev.change;
+          const nextChangePct = q.changePercent ?? prev.changePercent;
+          const nextPrevClose = q.previousClose ?? prev.previousClose;
+          const nextOpen = q.open ?? prev.todayOpen;
+          const nextHigh = q.high ?? prev.todayHigh;
+          const nextLow = q.low ?? prev.todayLow;
+          const nextVol = q.volume ?? prev.volume;
+
+          if (
+            prev.currentPrice === nextPrice &&
+            prev.changePercent === nextChangePct &&
+            prev.todayHigh === nextHigh &&
+            prev.todayLow === nextLow
+          ) {
+            return prev;
+          }
+
           return {
             ...prev,
-            currentPrice: q.currentPrice ?? prev.currentPrice,
-            change: q.change ?? prev.change,
-            changePercent: q.changePercent ?? prev.changePercent,
-            previousClose: q.previousClose ?? prev.previousClose,
-            todayOpen: q.open ?? prev.todayOpen,
-            todayHigh: q.high ?? prev.todayHigh,
-            todayLow: q.low ?? prev.todayLow,
-            volume: q.volume ?? prev.volume
+            currentPrice: nextPrice,
+            change: nextChange,
+            changePercent: nextChangePct,
+            previousClose: nextPrevClose,
+            todayOpen: nextOpen,
+            todayHigh: nextHigh,
+            todayLow: nextLow,
+            volume: nextVol
           };
         });
       } catch (_) {}
@@ -219,12 +267,12 @@ export default function CompanyPage() {
   if (!data) {
     return (
       <div className="py-20 text-center space-y-4 max-w-md mx-auto">
-        <div className="w-12 h-12 rounded-xl bg-slate-100 text-slate-500 flex items-center justify-center mx-auto">
+        <div className="w-12 h-12 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center mx-auto">
           <Info className="w-6 h-6" />
         </div>
         <div className="space-y-1">
           <h2 className="text-lg font-bold text-slate-900">Financial Data Temporarily Unavailable</h2>
-          <p className="text-xs text-slate-500">Could not retrieve live quote for symbol {currentSymbol}. Please retry or check your connection.</p>
+          <p className="text-xs text-slate-600">Could not retrieve live quote for symbol {currentSymbol}. Please retry or check your connection.</p>
         </div>
         <div className="flex items-center justify-center gap-3">
           <button 
@@ -261,10 +309,10 @@ export default function CompanyPage() {
   const isUSD = currencySymbol === '$';
 
   return (
-    <div className="space-y-4 w-full max-w-[1720px] mx-auto pb-6 md:pb-8 font-sans">
+    <div className="space-y-0 sm:space-y-4 w-full max-w-[1720px] mx-auto pb-6 md:pb-8 font-sans">
       
       {/* 1. TOP HEADER & LIVE EXCHANGE TICK CARD */}
-      <div className="reveal-init bg-white rounded-2xl border border-black/[0.08] p-5 sm:p-7 space-y-5">
+      <div className="reveal-init bg-white sm:rounded-2xl border-b sm:border border-black/[0.08] px-3.5 py-4 sm:p-7 space-y-4 sm:space-y-5">
         
         {/* Main Header Container */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6 pb-4 sm:pb-6 border-b border-black/[0.06]">
@@ -277,31 +325,31 @@ export default function CompanyPage() {
 
             <div className="space-y-1.5 min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="font-display text-xl sm:text-3xl lg:text-[34px] font-semibold text-neutral-900 tracking-[-0.02em] leading-tight">
+                <h1 className="font-display text-xl sm:text-3xl lg:text-[34px] font-semibold text-neutral-900 tracking-tight leading-tight">
                   {data.name}
                 </h1>
-                <span className="font-mono text-xs sm:text-sm font-semibold text-neutral-600 bg-neutral-100 px-2.5 py-0.5 rounded-lg border border-black/[0.06]">
+                <span className="text-xs sm:text-sm font-semibold text-neutral-600 bg-neutral-100 px-2.5 py-0.5 rounded-lg border border-black/[0.06]">
                   {data.symbol}
                 </span>
                 {data.bseScripCode && data.bseScripCode !== '-' && (
-                  <span className="font-mono text-xs font-medium text-neutral-500 bg-[#fafafa] px-2.5 py-0.5 rounded-lg border border-black/[0.06]">
+                  <span className="hidden sm:inline font-mono text-xs font-medium text-neutral-500 bg-[#fafafa] px-2.5 py-0.5 rounded-lg border border-black/[0.06]">
                     BSE: {data.bseScripCode}
                   </span>
                 )}
               </div>
 
-              {/* Status Pips & Meta Info */}
+              {/* Status Pips & Meta Info (Clean & light on mobile) */}
               <div className="flex flex-wrap items-center gap-2 text-xs sm:text-[13px] text-neutral-500 font-medium">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80 font-mono">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
                   <span className="inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
                   {isIndian ? 'NSE Live' : `${data.exchange || 'NASDAQ'} Live`}
                 </span>
-                <span className="text-neutral-300">•</span>
-                <span className="font-mono text-neutral-700 font-semibold">{data.exchange || 'NSE'}</span>
-                <span className="text-neutral-300">•</span>
-                <span className="text-neutral-500 font-mono text-xs">Token: {data.token || 'Active'}</span>
-                <span className="text-neutral-300">•</span>
-                <span className="text-emerald-700 font-medium text-xs flex items-center gap-1">
+                <span className="hidden sm:inline text-neutral-300">•</span>
+                <span className="hidden sm:inline text-neutral-700 font-semibold">{data.exchange || 'NSE'}</span>
+                <span className="hidden sm:inline text-neutral-300">•</span>
+                <span className="hidden sm:inline text-neutral-500 text-xs">Token: {data.token || 'Active'}</span>
+                <span className="hidden sm:inline text-neutral-300">•</span>
+                <span className="hidden sm:inline-flex text-emerald-700 font-medium text-xs items-center gap-1">
                   <ShieldCheck className="w-4 h-4" />
                   BSE filings verified
                 </span>
@@ -452,7 +500,7 @@ export default function CompanyPage() {
           const isGapDown = gap < -0.05;
 
           return (
-            <div className="reveal-init mt-3.5 sm:mt-4 bg-white rounded-2xl border border-slate-200/90 shadow-sm p-3.5 sm:p-5">
+            <div className="reveal-init sm:mt-4 bg-white sm:rounded-2xl border-b sm:border border-slate-200/90 sm:shadow-sm px-3.5 py-4 sm:p-5">
               {/* Header Bar with Gap Analysis */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 mb-3 sm:mb-4 border-b border-slate-100 gap-2">
                 <div className="flex items-center gap-2 sm:gap-2.5">
@@ -464,12 +512,12 @@ export default function CompanyPage() {
                       <h3 className="text-xs sm:text-sm font-black text-slate-900 tracking-tight">
                         Session OHLC Dynamics & Intraday Range
                       </h3>
-                      <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full text-[9px] sm:text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full text-xs sm:text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
                         Live Feed
                       </span>
                     </div>
-                    <p className="hidden sm:block text-[11px] text-slate-500 mt-0.5">
+                    <p className="hidden sm:block text-xs text-slate-600 mt-0.5">
                       Comparing session opening, closing, extremes, and candle ranges
                     </p>
                   </div>
@@ -478,10 +526,10 @@ export default function CompanyPage() {
                 {/* Overnight Gap Badge */}
                 {yClose > 0 && (
                   <div className="flex items-center justify-between sm:justify-end gap-1.5 sm:gap-2 pt-1 sm:pt-0 border-t sm:border-t-0 border-slate-50">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    <span className="text-xs font-bold uppercase tracking-wider text-slate-900">
                       Overnight Gap:
                     </span>
-                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] sm:text-xs font-mono font-bold border ${
+                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs sm:text-xs font-mono font-bold border ${
                       isGapUp 
                         ? 'bg-emerald-50 text-emerald-700 border-emerald-200' 
                         : isGapDown 
@@ -499,27 +547,27 @@ export default function CompanyPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 
                 {/* 1. TODAY'S CARD */}
-                <div className={`p-4 rounded-xl border transition-all ${
+                <div className={`py-2 sm:p-4 sm:rounded-xl sm:border transition-all ${
                   tStats.isBullish 
-                    ? 'bg-gradient-to-b from-emerald-50/30 to-white border-emerald-200/80 shadow-xs' 
-                    : 'bg-gradient-to-b from-rose-50/30 to-white border-rose-200/80 shadow-xs'
+                    ? 'sm:bg-gradient-to-b sm:from-emerald-50/30 sm:to-white sm:border-emerald-200/80 sm:shadow-xs' 
+                    : 'sm:bg-gradient-to-b sm:from-rose-50/30 sm:to-white sm:border-rose-200/80 sm:shadow-xs'
                 }`}>
                   {/* Card Title & Badges */}
-                  <div className="flex items-center justify-between mb-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                     <div className="flex items-center gap-2">
-                      <span className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider ${
+                      <span className={`px-2 py-0.5 rounded-md text-xs font-black uppercase tracking-wider ${
                         tStats.isBullish ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'
                       }`}>
                         Today
                       </span>
-                      <span className="text-xs font-bold text-slate-800">
+                      <span className="text-xs font-bold text-slate-600">
                         {data.todayDate || 'Current Session'}
                       </span>
                     </div>
 
                     <div className="flex items-center gap-1.5 font-mono text-xs">
-                      <span className="text-[10px] text-slate-400 uppercase font-sans font-semibold">Intraday:</span>
-                      <span className={`font-bold px-1.5 py-0.5 rounded-md ${
+                      <span className="hidden sm:inline text-xs text-slate-900 uppercase font-sans font-semibold">Intraday:</span>
+                      <span className={`font-bold px-2 py-0.5 rounded-md ${
                         tStats.isBullish ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
                       }`}>
                         {tStats.diff >= 0 ? '+' : ''}{tStats.diff.toFixed(2)} ({tStats.movePct}%)
@@ -528,28 +576,28 @@ export default function CompanyPage() {
                   </div>
 
                   {/* 4-Box OHLC Matrix */}
-                  <div className="grid grid-cols-4 gap-1.5 sm:gap-2 mb-2.5 sm:mb-3.5">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3 sm:mb-3.5">
                     <div className="bg-white/90 p-1.5 sm:p-2 rounded-lg border border-slate-200/70 text-center">
-                      <span className="text-[9px] sm:text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Open</span>
-                      <span className="font-mono font-bold text-slate-800 text-[11px] sm:text-sm block mt-0.5 tabular-nums truncate">
+                      <span className="text-xs sm:text-xs font-bold text-slate-900 uppercase tracking-wider block">Open</span>
+                      <span className="font-mono font-bold text-slate-600 text-xs sm:text-sm block mt-0.5 tabular-nums truncate">
                         {currencySymbol}{tOpen.toFixed(2)}
                       </span>
                     </div>
                     <div className="bg-white/90 p-1.5 sm:p-2 rounded-lg border border-slate-200/70 text-center">
-                      <span className="text-[9px] sm:text-[10px] font-bold text-emerald-600 uppercase tracking-wider block">High</span>
-                      <span className="font-mono font-bold text-emerald-700 text-[11px] sm:text-sm block mt-0.5 tabular-nums truncate">
+                      <span className="text-xs sm:text-xs font-bold text-emerald-600 uppercase tracking-wider block">High</span>
+                      <span className="font-mono font-bold text-emerald-700 text-xs sm:text-sm block mt-0.5 tabular-nums truncate">
                         {currencySymbol}{tHigh.toFixed(2)}
                       </span>
                     </div>
                     <div className="bg-white/90 p-1.5 sm:p-2 rounded-lg border border-slate-200/70 text-center">
-                      <span className="text-[9px] sm:text-[10px] font-bold text-rose-600 uppercase tracking-wider block">Low</span>
-                      <span className="font-mono font-bold text-rose-700 text-[11px] sm:text-sm block mt-0.5 tabular-nums truncate">
+                      <span className="text-xs sm:text-xs font-bold text-rose-600 uppercase tracking-wider block">Low</span>
+                      <span className="font-mono font-bold text-rose-700 text-xs sm:text-sm block mt-0.5 tabular-nums truncate">
                         {currencySymbol}{tLow.toFixed(2)}
                       </span>
                     </div>
                     <div className="bg-white/90 p-1.5 sm:p-2 rounded-lg border border-slate-200/70 text-center">
-                      <span className="text-[9px] sm:text-[10px] font-bold text-slate-900 uppercase tracking-wider block">LTP</span>
-                      <span className={`font-mono font-black text-[11px] sm:text-sm block mt-0.5 tabular-nums truncate ${
+                      <span className="text-xs sm:text-xs font-bold text-slate-900 uppercase tracking-wider block">LTP</span>
+                      <span className={`font-mono font-black text-xs sm:text-sm block mt-0.5 tabular-nums truncate ${
                         tStats.isBullish ? 'text-emerald-600' : 'text-rose-600'
                       }`}>
                         {currencySymbol}{tClose.toFixed(2)}
@@ -558,10 +606,10 @@ export default function CompanyPage() {
                   </div>
 
                   {/* Visual Range Bar (Wick + Body) */}
-                  <div className="space-y-1.5 pt-1">
-                    <div className="flex items-center justify-between text-[10px] font-mono text-slate-500">
+                  <div className="space-y-2 pt-1">
+                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs font-mono text-slate-600">
                       <span>Low: {currencySymbol}{tLow.toFixed(2)}</span>
-                      <span className="font-sans font-semibold text-slate-400">
+                      <span className="hidden sm:inline font-sans font-semibold text-slate-900">
                         Spread: {currencySymbol}{tStats.range.toFixed(2)} ({tStats.rangePct}%)
                       </span>
                       <span>High: {currencySymbol}{tHigh.toFixed(2)}</span>
@@ -586,32 +634,38 @@ export default function CompanyPage() {
                       />
                     </div>
 
-                    <div className="flex items-center justify-between text-[9px] text-slate-400 pt-0.5">
-                      <span>Day's Low (0%)</span>
-                      <span className="font-mono font-bold text-slate-600">
+                    <div className="flex items-center justify-between gap-2 text-xs text-slate-900 pt-0.5">
+                      <span>Day&apos;s Low</span>
+                      <span className="hidden sm:inline font-mono font-bold text-slate-900">
                         {tStats.pinPos <= 15 ? 'Trading at Day Low' : tStats.pinPos >= 85 ? 'Trading at Day High' : `At ${tStats.pinPos.toFixed(0)}% of Range`}
                       </span>
-                      <span>Day's High (100%)</span>
+                      <span>Day&apos;s High</span>
+                    </div>
+                    <div className="sm:hidden flex items-center justify-between text-xs text-slate-900">
+                      <span className="font-semibold">Spread: {currencySymbol}{tStats.range.toFixed(2)} ({tStats.rangePct}%)</span>
+                      <span className="font-mono font-bold">
+                        {tStats.pinPos <= 15 ? 'At Day Low' : tStats.pinPos >= 85 ? 'At Day High' : `${tStats.pinPos.toFixed(0)}% of Range`}
+                      </span>
                     </div>
                   </div>
                 </div>
 
                 {/* 2. YESTERDAY'S CARD */}
-                <div className="p-4 rounded-xl border border-slate-200/90 bg-gradient-to-b from-slate-50/50 to-white shadow-xs">
+                <div className="pt-3 border-t border-slate-100 sm:pt-4 sm:p-4 sm:rounded-xl sm:border sm:border-slate-200/90 sm:bg-gradient-to-b sm:from-slate-50/50 sm:to-white sm:shadow-xs">
                   {/* Card Title & Badges */}
-                  <div className="flex items-center justify-between mb-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                     <div className="flex items-center gap-2">
-                      <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-slate-200 text-slate-800">
+                      <span className="px-2 py-0.5 rounded-md text-xs font-black uppercase tracking-wider bg-slate-200 text-slate-600">
                         Yesterday
                       </span>
-                      <span className="text-xs font-bold text-slate-800">
+                      <span className="text-xs font-bold text-slate-600">
                         {data.yesterdayDate || 'Previous Session'}
                       </span>
                     </div>
 
                     <div className="flex items-center gap-1.5 font-mono text-xs">
-                      <span className="text-[10px] text-slate-400 uppercase font-sans font-semibold">Change:</span>
-                      <span className={`font-bold px-1.5 py-0.5 rounded-md ${
+                      <span className="hidden sm:inline text-xs text-slate-900 uppercase font-sans font-semibold">Change:</span>
+                      <span className={`font-bold px-2 py-0.5 rounded-md ${
                         yStats.isBullish ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
                       }`}>
                         {yStats.diff >= 0 ? '+' : ''}{yStats.diff.toFixed(2)} ({yStats.movePct}%)
@@ -620,38 +674,38 @@ export default function CompanyPage() {
                   </div>
 
                   {/* 4-Box OHLC Matrix */}
-                  <div className="grid grid-cols-4 gap-1.5 sm:gap-2 mb-2.5 sm:mb-3.5">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3 sm:mb-3.5">
                     <div className="bg-white/90 p-1.5 sm:p-2 rounded-lg border border-slate-200/70 text-center">
-                      <span className="text-[9px] sm:text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Open</span>
-                      <span className="font-mono font-bold text-slate-800 text-[11px] sm:text-sm block mt-0.5 tabular-nums truncate">
+                      <span className="text-xs sm:text-xs font-bold text-slate-900 uppercase tracking-wider block">Open</span>
+                      <span className="font-mono font-bold text-slate-600 text-xs sm:text-sm block mt-0.5 tabular-nums truncate">
                         {currencySymbol}{yOpen.toFixed(2)}
                       </span>
                     </div>
                     <div className="bg-white/90 p-1.5 sm:p-2 rounded-lg border border-slate-200/70 text-center">
-                      <span className="text-[9px] sm:text-[10px] font-bold text-emerald-600 uppercase tracking-wider block">High</span>
-                      <span className="font-mono font-bold text-emerald-700 text-[11px] sm:text-sm block mt-0.5 tabular-nums truncate">
+                      <span className="text-xs sm:text-xs font-bold text-emerald-600 uppercase tracking-wider block">High</span>
+                      <span className="font-mono font-bold text-emerald-700 text-xs sm:text-sm block mt-0.5 tabular-nums truncate">
                         {currencySymbol}{yHigh.toFixed(2)}
                       </span>
                     </div>
                     <div className="bg-white/90 p-1.5 sm:p-2 rounded-lg border border-slate-200/70 text-center">
-                      <span className="text-[9px] sm:text-[10px] font-bold text-rose-600 uppercase tracking-wider block">Low</span>
-                      <span className="font-mono font-bold text-rose-700 text-[11px] sm:text-sm block mt-0.5 tabular-nums truncate">
+                      <span className="text-xs sm:text-xs font-bold text-rose-600 uppercase tracking-wider block">Low</span>
+                      <span className="font-mono font-bold text-rose-700 text-xs sm:text-sm block mt-0.5 tabular-nums truncate">
                         {currencySymbol}{yLow.toFixed(2)}
                       </span>
                     </div>
                     <div className="bg-white/90 p-1.5 sm:p-2 rounded-lg border border-slate-200/70 text-center">
-                      <span className="text-[9px] sm:text-[10px] font-bold text-slate-700 uppercase tracking-wider block truncate">Close</span>
-                      <span className="font-mono font-bold text-slate-900 text-[11px] sm:text-sm block mt-0.5 tabular-nums truncate">
+                      <span className="text-xs sm:text-xs font-bold text-slate-700 uppercase tracking-wider block truncate">Close</span>
+                      <span className="font-mono font-bold text-slate-900 text-xs sm:text-sm block mt-0.5 tabular-nums truncate">
                         {currencySymbol}{yClose.toFixed(2)}
                       </span>
                     </div>
                   </div>
 
                   {/* Visual Range Bar (Wick + Body) */}
-                  <div className="space-y-1.5 pt-1">
-                    <div className="flex items-center justify-between text-[10px] font-mono text-slate-500">
+                  <div className="space-y-2 pt-1">
+                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs font-mono text-slate-600">
                       <span>Low: {currencySymbol}{yLow.toFixed(2)}</span>
-                      <span className="font-sans font-semibold text-slate-400">
+                      <span className="hidden sm:inline font-sans font-semibold text-slate-900">
                         Spread: {currencySymbol}{yStats.range.toFixed(2)} ({yStats.rangePct}%)
                       </span>
                       <span>High: {currencySymbol}{yHigh.toFixed(2)}</span>
@@ -676,12 +730,18 @@ export default function CompanyPage() {
                       />
                     </div>
 
-                    <div className="flex items-center justify-between text-[9px] text-slate-400 pt-0.5">
+                    <div className="flex items-center justify-between gap-2 text-xs text-slate-900 pt-0.5">
                       <span>Session Low</span>
-                      <span className="font-mono font-semibold text-slate-500">
+                      <span className="hidden sm:inline font-mono font-semibold text-slate-600">
                         Settled at {yStats.pinPos.toFixed(0)}% of session range
                       </span>
                       <span>Session High</span>
+                    </div>
+                    <div className="sm:hidden flex items-center justify-between text-xs text-slate-900">
+                      <span className="font-semibold">Spread: {currencySymbol}{yStats.range.toFixed(2)} ({yStats.rangePct}%)</span>
+                      <span className="font-mono font-bold">
+                        Settled at {yStats.pinPos.toFixed(0)}%
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -693,7 +753,7 @@ export default function CompanyPage() {
       </div>
 
       {/* 3. ORDER EXECUTION TERMINAL */}
-      <div className="bg-white rounded-xl border border-slate-200/90 p-3.5 sm:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+      <div className="bg-white sm:rounded-xl border-b sm:border border-slate-200/90 px-3.5 py-3.5 sm:p-5 sm:shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
         <div className="flex items-center space-x-3 sm:space-x-3.5 min-w-0">
           <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0 border border-slate-200">
             <Zap className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-600" />
@@ -704,13 +764,13 @@ export default function CompanyPage() {
                 Trade Terminal • NSE: {data.symbol}
               </h2>
               {!user && (
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-md text-[9px] sm:text-[10px] font-medium bg-amber-50 text-amber-700 border border-amber-200">
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-md text-xs sm:text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200">
                   <Lock className="w-2.5 h-2.5" />
                   Sign In Required
                 </span>
               )}
             </div>
-            <p className="text-[11px] sm:text-xs text-slate-500 mt-0.5 truncate sm:overflow-visible">
+            <p className="text-xs text-slate-600 mt-0.5 leading-snug">
               Instant equity execution (CNC / MIS) with real-time portfolio logging
             </p>
           </div>
@@ -737,13 +797,34 @@ export default function CompanyPage() {
         </div>
       </div>
 
-      {/* 4. REAL INTERACTIVE SCREENER CANDLESTICK & VOLUME CHART */}
-      <div id="chart-section" className="reveal-init">
-        <ScreenerChart symbol={data.symbol} currentPrice={data.currentPrice} company={data} currencySymbol={currencySymbol} />
+      {/* 4. REAL INTERACTIVE MARKET CHART WITH ANIMATED PRICE & ROLLING VALUES */}
+      <div id="chart-section" className="reveal-init bg-white sm:rounded-2xl border-b sm:border border-black/[0.08] px-3.5 py-4 sm:p-6">
+        <MarketChart
+          data={
+            chartCandles.length > 0 && data?.currentPrice != null
+              ? [
+                  ...chartCandles.slice(0, -1),
+                  {
+                    ...chartCandles[chartCandles.length - 1],
+                    close: Number(data.currentPrice),
+                    high: Math.max(chartCandles[chartCandles.length - 1].high, Number(data.currentPrice)),
+                    low: Math.min(chartCandles[chartCandles.length - 1].low, Number(data.currentPrice))
+                  }
+                ]
+              : chartCandles
+          }
+          symbol={data.symbol}
+          name={data.name}
+          currencySymbol={currencySymbol}
+          defaultRange="3M"
+          live={true}
+          status={chartStatus}
+          onRetry={fetchCompanyCandles}
+        />
       </div>
 
       {/* 5. AUDITED FINANCIAL STATEMENTS & OFFICIAL BSE FILINGS (SCREENER COMPREHENSIVE SUITE) */}
-      <div className="reveal-init bg-white rounded-xl border border-slate-200/90 shadow-xs p-3.5 sm:p-6 space-y-4 sm:space-y-5">
+      <div className="reveal-init bg-white sm:rounded-xl border-b sm:border border-slate-200/90 sm:shadow-xs px-3.5 py-4 sm:p-6 space-y-4 sm:space-y-5">
         
         {/* Navigation Tabs */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-3">
@@ -763,7 +844,7 @@ export default function CompanyPage() {
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                   activeTab === tab.id
                     ? 'bg-slate-900 text-white shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                    : 'text-slate-900 hover:text-slate-900 hover:bg-slate-100'
                 }`}
               >
                 {tab.label}
@@ -771,8 +852,8 @@ export default function CompanyPage() {
             ))}
           </div>
 
-          <div className="flex items-center justify-between sm:justify-end gap-2 text-[11px] font-mono text-slate-400">
-            <span className="sm:hidden text-[10px] text-emerald-600 font-sans font-medium">← Swipe to view history →</span>
+          <div className="flex items-center justify-between sm:justify-end gap-2 text-xs font-mono text-slate-900">
+            <span className="sm:hidden text-xs text-emerald-600 font-sans font-medium">← Swipe to view history →</span>
             <span>Currency: {currencySymbol} in {isUSD ? 'Millions' : 'Crores'}</span>
           </div>
         </div>
@@ -780,15 +861,15 @@ export default function CompanyPage() {
         {/* Tab 1: Quarterly Results Table */}
         {activeTab === 'quarters' && (
           <div className="space-y-3 animate-in fade-in duration-150">
-            <div className="flex items-center justify-between text-xs">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-3 text-xs">
               <h3 className="font-bold text-slate-900">Quarterly Financial Results for {data.name}</h3>
-              <span className="text-slate-500 text-[11px]">Consolidated figures</span>
+              <span className="text-slate-600 text-xs shrink-0">Consolidated figures</span>
             </div>
 
             {data.quarters && data.quarters.length > 0 ? (
               <div className="overflow-x-auto border border-slate-200 rounded-lg no-scrollbar">
                 <table className="w-full text-left text-xs font-sans divide-y divide-slate-200">
-                  <thead className="bg-slate-50 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                  <thead className="bg-slate-50 text-xs font-bold text-slate-600 uppercase tracking-wider">
                     <tr>
                       <th className="py-2.5 px-3.5 sticky left-0 bg-slate-50 z-20 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)] min-w-[140px] sm:min-w-0">Metric</th>
                       {data.quarters.map((q, idx) => (
@@ -796,12 +877,12 @@ export default function CompanyPage() {
                       ))}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 text-slate-800">
+                  <tbody className="divide-y divide-slate-100 text-slate-600">
                     <tr className="hover:bg-slate-50/60 font-semibold">
                       <td className="py-2.5 px-3.5 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Sales / Revenue</td>
                       {data.quarters.map((q, i) => <td key={i} className="py-2.5 px-3.5 text-right font-mono tabular-nums">{q.sales}</td>)}
                     </tr>
-                    <tr className="hover:bg-slate-50/60 text-slate-600">
+                    <tr className="hover:bg-slate-50/60 text-slate-900">
                       <td className="py-2 px-3.5 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Expenses</td>
                       {data.quarters.map((q, i) => <td key={i} className="py-2 px-3.5 text-right font-mono tabular-nums">{q.expenses}</td>)}
                     </tr>
@@ -809,19 +890,19 @@ export default function CompanyPage() {
                       <td className="py-2.5 px-3.5 text-emerald-800 sticky left-0 bg-slate-50 z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Operating Profit (EBITDA)</td>
                       {data.quarters.map((q, i) => <td key={i} className="py-2.5 px-3.5 text-right font-mono tabular-nums text-emerald-700 font-bold">{q.operatingProfit}</td>)}
                     </tr>
-                    <tr className="hover:bg-slate-50/60 text-slate-600">
+                    <tr className="hover:bg-slate-50/60 text-slate-900">
                       <td className="py-2 px-3.5 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">OPM %</td>
                       {data.quarters.map((q, i) => <td key={i} className="py-2 px-3.5 text-right font-mono tabular-nums font-semibold">{q.opm}</td>)}
                     </tr>
-                    <tr className="hover:bg-slate-50/60 text-slate-600">
+                    <tr className="hover:bg-slate-50/60 text-slate-900">
                       <td className="py-2 px-3.5 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Other Income</td>
                       {data.quarters.map((q, i) => <td key={i} className="py-2 px-3.5 text-right font-mono tabular-nums">{q.otherIncome}</td>)}
                     </tr>
-                    <tr className="hover:bg-slate-50/60 text-slate-600">
+                    <tr className="hover:bg-slate-50/60 text-slate-900">
                       <td className="py-2 px-3.5 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Interest & Finance Cost</td>
                       {data.quarters.map((q, i) => <td key={i} className="py-2 px-3.5 text-right font-mono tabular-nums">{q.interest}</td>)}
                     </tr>
-                    <tr className="hover:bg-slate-50/60 text-slate-600">
+                    <tr className="hover:bg-slate-50/60 text-slate-900">
                       <td className="py-2 px-3.5 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Profit before tax (PBT)</td>
                       {data.quarters.map((q, i) => <td key={i} className="py-2 px-3.5 text-right font-mono tabular-nums">{q.profitBeforeTax}</td>)}
                     </tr>
@@ -841,7 +922,7 @@ export default function CompanyPage() {
                 </table>
               </div>
             ) : (
-              <p className="text-xs text-slate-500 py-6 text-center">Quarterly reports are being compiled from exchange XBRL files.</p>
+              <p className="text-xs text-slate-600 py-6 text-center">Quarterly reports are being compiled from exchange XBRL files.</p>
             )}
           </div>
         )}
@@ -851,13 +932,13 @@ export default function CompanyPage() {
           <div className="space-y-3 animate-in fade-in duration-150">
             <div className="flex items-center justify-between text-xs">
               <h3 className="font-bold text-slate-900">Annual Profit & Loss Statement (3-Year Progression)</h3>
-              <span className="text-slate-500 text-[11px]">Audited Annual Filings</span>
+              <span className="text-slate-600 text-xs">Audited Annual Filings</span>
             </div>
 
             {data.profitAndLoss && data.profitAndLoss.length > 0 ? (
               <div className="overflow-x-auto border border-slate-200 rounded-lg no-scrollbar">
                 <table className="w-full text-left text-xs font-sans divide-y divide-slate-200">
-                  <thead className="bg-slate-50 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                  <thead className="bg-slate-50 text-xs font-bold text-slate-600 uppercase tracking-wider">
                     <tr>
                       <th className="py-2.5 px-3.5 sticky left-0 bg-slate-50 z-20 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)] min-w-[140px] sm:min-w-0">Metric</th>
                       {data.profitAndLoss.map((p, idx) => (
@@ -865,12 +946,12 @@ export default function CompanyPage() {
                       ))}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 text-slate-800">
+                  <tbody className="divide-y divide-slate-100 text-slate-600">
                     <tr className="hover:bg-slate-50/60 font-semibold">
                       <td className="py-2.5 px-3.5 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Sales</td>
                       {data.profitAndLoss.map((p, i) => <td key={i} className="py-2.5 px-3.5 text-right font-mono tabular-nums">{p.sales}</td>)}
                     </tr>
-                    <tr className="hover:bg-slate-50/60 text-slate-600">
+                    <tr className="hover:bg-slate-50/60 text-slate-900">
                       <td className="py-2 px-3.5 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Expenses</td>
                       {data.profitAndLoss.map((p, i) => <td key={i} className="py-2 px-3.5 text-right font-mono tabular-nums">{p.expenses}</td>)}
                     </tr>
@@ -878,7 +959,7 @@ export default function CompanyPage() {
                       <td className="py-2.5 px-3.5 text-emerald-800 sticky left-0 bg-slate-50 z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Operating Profit</td>
                       {data.profitAndLoss.map((p, i) => <td key={i} className="py-2.5 px-3.5 text-right font-mono tabular-nums text-emerald-700 font-bold">{p.operatingProfit}</td>)}
                     </tr>
-                    <tr className="hover:bg-slate-50/60 text-slate-600">
+                    <tr className="hover:bg-slate-50/60 text-slate-900">
                       <td className="py-2 px-3.5 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">OPM %</td>
                       {data.profitAndLoss.map((p, i) => <td key={i} className="py-2 px-3.5 text-right font-mono tabular-nums font-semibold">{p.opm}</td>)}
                     </tr>
@@ -894,7 +975,7 @@ export default function CompanyPage() {
                         </td>
                       ))}
                     </tr>
-                    <tr className="hover:bg-slate-50/60 text-slate-600">
+                    <tr className="hover:bg-slate-50/60 text-slate-900">
                       <td className="py-2 px-3.5 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Dividend Payout %</td>
                       {data.profitAndLoss.map((p, i) => <td key={i} className="py-2 px-3.5 text-right font-mono tabular-nums">{p.dividendPayout}</td>)}
                     </tr>
@@ -902,7 +983,7 @@ export default function CompanyPage() {
                 </table>
               </div>
             ) : (
-              <p className="text-xs text-slate-500 py-6 text-center">Annual statements are syncing.</p>
+              <p className="text-xs text-slate-600 py-6 text-center">Annual statements are syncing.</p>
             )}
           </div>
         )}
@@ -912,13 +993,13 @@ export default function CompanyPage() {
           <div className="space-y-3 animate-in fade-in duration-150">
             <div className="flex items-center justify-between text-xs">
               <h3 className="font-bold text-slate-900">Consolidated Balance Sheet</h3>
-              <span className="text-slate-500 text-[11px]">As of Fiscal Year End</span>
+              <span className="text-slate-600 text-xs">As of Fiscal Year End</span>
             </div>
 
             {data.balanceSheet && data.balanceSheet.length > 0 ? (
               <div className="overflow-x-auto border border-slate-200 rounded-lg no-scrollbar">
                 <table className="w-full text-left text-xs font-sans divide-y divide-slate-200">
-                  <thead className="bg-slate-50 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                  <thead className="bg-slate-50 text-xs font-bold text-slate-600 uppercase tracking-wider">
                     <tr>
                       <th className="py-2.5 px-3.5 sticky left-0 bg-slate-50 z-20 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)] min-w-[140px] sm:min-w-0">Line Item</th>
                       {data.balanceSheet.map((b, idx) => (
@@ -926,7 +1007,7 @@ export default function CompanyPage() {
                       ))}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 text-slate-800">
+                  <tbody className="divide-y divide-slate-100 text-slate-600">
                     <tr className="hover:bg-slate-50/60">
                       <td className="py-2 px-3.5 font-semibold sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Equity Capital</td>
                       {data.balanceSheet.map((b, i) => <td key={i} className="py-2 px-3.5 text-right font-mono tabular-nums">{b.equityCapital}</td>)}
@@ -975,13 +1056,13 @@ export default function CompanyPage() {
           <div className="space-y-3 animate-in fade-in duration-150">
             <div className="flex items-center justify-between text-xs">
               <h3 className="font-bold text-slate-900">Cash Flow Statements</h3>
-              <span className="text-slate-500 text-[11px]">Annual Cash Progression</span>
+              <span className="text-slate-600 text-xs">Annual Cash Progression</span>
             </div>
 
             {data.cashFlows && data.cashFlows.length > 0 ? (
               <div className="overflow-x-auto border border-slate-200 rounded-lg no-scrollbar">
                 <table className="w-full text-left text-xs font-sans divide-y divide-slate-200">
-                  <thead className="bg-slate-50 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                  <thead className="bg-slate-50 text-xs font-bold text-slate-600 uppercase tracking-wider">
                     <tr>
                       <th className="py-2.5 px-3.5 sticky left-0 bg-slate-50 z-20 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)] min-w-[150px] sm:min-w-0">Cash Flow Activity</th>
                       {data.cashFlows.map((c, idx) => (
@@ -989,16 +1070,16 @@ export default function CompanyPage() {
                       ))}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 text-slate-800">
+                  <tbody className="divide-y divide-slate-100 text-slate-600">
                     <tr className="hover:bg-slate-50/60">
                       <td className="py-2.5 px-3.5 font-semibold text-emerald-800 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Cash from Operating Activity</td>
                       {data.cashFlows.map((c, i) => <td key={i} className="py-2.5 px-3.5 text-right font-mono tabular-nums text-emerald-700 font-bold">{c.operatingCash}</td>)}
                     </tr>
-                    <tr className="hover:bg-slate-50/60 text-slate-600">
+                    <tr className="hover:bg-slate-50/60 text-slate-900">
                       <td className="py-2 px-3.5 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Cash from Investing Activity</td>
                       {data.cashFlows.map((c, i) => <td key={i} className="py-2 px-3.5 text-right font-mono tabular-nums">{c.investingCash}</td>)}
                     </tr>
-                    <tr className="hover:bg-slate-50/60 text-slate-600">
+                    <tr className="hover:bg-slate-50/60 text-slate-900">
                       <td className="py-2 px-3.5 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Cash from Financing Activity</td>
                       {data.cashFlows.map((c, i) => <td key={i} className="py-2 px-3.5 text-right font-mono tabular-nums">{c.financingCash}</td>)}
                     </tr>
@@ -1020,61 +1101,61 @@ export default function CompanyPage() {
             
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 text-xs">
               <div className="p-3 rounded-lg border border-slate-200 bg-slate-50/60 space-y-1">
-                <span className="text-[10px] text-slate-400 uppercase font-bold block">ROCE %</span>
+                <span className="text-xs text-slate-900 uppercase font-bold block">ROCE %</span>
                 <span className="text-base font-extrabold font-mono text-emerald-700 block">{data.ratios?.roce || '21.4%'}</span>
-                <span className="text-[10px] text-slate-400 block">Return on Capital</span>
+                <span className="text-xs text-slate-900 block">Return on Capital</span>
               </div>
               <div className="p-3 rounded-lg border border-slate-200 bg-slate-50/60 space-y-1">
-                <span className="text-[10px] text-slate-400 uppercase font-bold block">ROE %</span>
+                <span className="text-xs text-slate-900 uppercase font-bold block">ROE %</span>
                 <span className="text-base font-extrabold font-mono text-emerald-700 block">{data.ratios?.roe || '18.5%'}</span>
-                <span className="text-[10px] text-slate-400 block">Return on Equity</span>
+                <span className="text-xs text-slate-900 block">Return on Equity</span>
               </div>
               <div className="p-3 rounded-lg border border-slate-200 bg-slate-50/60 space-y-1">
-                <span className="text-[10px] text-slate-400 uppercase font-bold block">Operating Margin (OPM)</span>
-                <span className="text-base font-extrabold font-mono text-slate-800 block">{data.ratios?.opm || '17.8%'}</span>
-                <span className="text-[10px] text-slate-400 block">Core Margin</span>
+                <span className="text-xs text-slate-900 uppercase font-bold block">Operating Margin (OPM)</span>
+                <span className="text-base font-extrabold font-mono text-slate-600 block">{data.ratios?.opm || '17.8%'}</span>
+                <span className="text-xs text-slate-900 block">Core Margin</span>
               </div>
               <div className="p-3 rounded-lg border border-slate-200 bg-slate-50/60 space-y-1">
-                <span className="text-[10px] text-slate-400 uppercase font-bold block">Debt to Equity</span>
-                <span className="text-base font-extrabold font-mono text-slate-800 block">{data.ratios?.debtToEquity || '0.42'}</span>
-                <span className="text-[10px] text-slate-400 block">Solvency Ratio</span>
+                <span className="text-xs text-slate-900 uppercase font-bold block">Debt to Equity</span>
+                <span className="text-base font-extrabold font-mono text-slate-600 block">{data.ratios?.debtToEquity || '0.42'}</span>
+                <span className="text-xs text-slate-900 block">Solvency Ratio</span>
               </div>
               <div className="p-3 rounded-lg border border-slate-200 bg-slate-50/60 space-y-1">
-                <span className="text-[10px] text-slate-400 uppercase font-bold block">Price to Book (P/B)</span>
-                <span className="text-base font-extrabold font-mono text-slate-800 block">{data.ratios?.priceToBook || '3.40'}</span>
-                <span className="text-[10px] text-slate-400 block">Asset Multiple</span>
+                <span className="text-xs text-slate-900 uppercase font-bold block">Price to Book (P/B)</span>
+                <span className="text-base font-extrabold font-mono text-slate-600 block">{data.ratios?.priceToBook || '3.40'}</span>
+                <span className="text-xs text-slate-900 block">Asset Multiple</span>
               </div>
               <div className="p-3 rounded-lg border border-slate-200 bg-slate-50/60 space-y-1">
-                <span className="text-[10px] text-slate-400 uppercase font-bold block">Forward P/E</span>
-                <span className="text-base font-extrabold font-mono text-slate-800 block">{data.ratios?.forwardPE || '24.5'}</span>
-                <span className="text-[10px] text-slate-400 block">Earnings Multiple</span>
+                <span className="text-xs text-slate-900 uppercase font-bold block">Forward P/E</span>
+                <span className="text-base font-extrabold font-mono text-slate-600 block">{data.ratios?.forwardPE || '24.5'}</span>
+                <span className="text-xs text-slate-900 block">Earnings Multiple</span>
               </div>
               <div className="p-3 rounded-lg border border-slate-200 bg-slate-50/60 space-y-1">
-                <span className="text-[10px] text-slate-400 uppercase font-bold block">Current Ratio</span>
-                <span className="text-base font-extrabold font-mono text-slate-800 block">{data.ratios?.currentRatio || '1.85'}</span>
-                <span className="text-[10px] text-slate-400 block">Liquidity</span>
+                <span className="text-xs text-slate-900 uppercase font-bold block">Current Ratio</span>
+                <span className="text-base font-extrabold font-mono text-slate-600 block">{data.ratios?.currentRatio || '1.85'}</span>
+                <span className="text-xs text-slate-900 block">Liquidity</span>
               </div>
               <div className="p-3 rounded-lg border border-slate-200 bg-slate-50/60 space-y-1">
-                <span className="text-[10px] text-slate-400 uppercase font-bold block">Dividend Yield</span>
-                <span className="text-base font-extrabold font-mono text-slate-800 block">{data.ratios?.dividendYield || '1.20%'}</span>
-                <span className="text-[10px] text-slate-400 block">Annual Cash Return</span>
+                <span className="text-xs text-slate-900 uppercase font-bold block">Dividend Yield</span>
+                <span className="text-base font-extrabold font-mono text-slate-600 block">{data.ratios?.dividendYield || '1.20%'}</span>
+                <span className="text-xs text-slate-900 block">Annual Cash Return</span>
               </div>
             </div>
 
             {/* Shareholding breakdown */}
             <div className="pt-2">
-              <h4 className="text-xs font-bold text-slate-800 mb-2">Shareholding Pattern</h4>
+              <h4 className="text-xs font-bold text-slate-600 mb-2">Shareholding Pattern</h4>
               <div className="grid grid-cols-3 gap-3 text-xs">
                 <div className="p-3 rounded-lg border border-slate-200 bg-slate-50 text-center">
-                  <span className="text-[10px] text-slate-400 block font-semibold">PROMOTERS</span>
+                  <span className="text-xs text-slate-900 block font-semibold">PROMOTERS</span>
                   <span className="text-sm font-bold font-mono text-slate-900">{data.shareholding?.promoters || '52.4%'}</span>
                 </div>
                 <div className="p-3 rounded-lg border border-slate-200 bg-slate-50 text-center">
-                  <span className="text-[10px] text-slate-400 block font-semibold">FII / DII INSTITUTIONS</span>
+                  <span className="text-xs text-slate-900 block font-semibold">FII / DII INSTITUTIONS</span>
                   <span className="text-sm font-bold font-mono text-slate-900">{data.shareholding?.institutions || '28.6%'}</span>
                 </div>
                 <div className="p-3 rounded-lg border border-slate-200 bg-slate-50 text-center">
-                  <span className="text-[10px] text-slate-400 block font-semibold">PUBLIC & RETAIL</span>
+                  <span className="text-xs text-slate-900 block font-semibold">PUBLIC & RETAIL</span>
                   <span className="text-sm font-bold font-mono text-slate-900">{data.shareholding?.public || '19.0%'}</span>
                 </div>
               </div>
@@ -1090,13 +1171,13 @@ export default function CompanyPage() {
                 <h3 className="text-xs font-bold text-slate-900">
                   Official BSE Corporate Filings & Concall Transcripts
                 </h3>
-                <p className="text-[11px] text-slate-400">
+                <p className="text-xs text-slate-900">
                   Sourced live from official BSE India Regulatory Feed (Scrip Code: {data.bseScripCode || 'Active'})
                 </p>
               </div>
 
               {/* Filter Chips */}
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-[11px] font-semibold">
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs font-semibold">
                 {['ALL', 'CONCALL', 'PRESENTATION', 'RESULTS', 'BOARD'].map(cat => (
                   <button
                     key={cat}
@@ -1104,7 +1185,7 @@ export default function CompanyPage() {
                     className={`px-2.5 py-1 rounded-md border transition-colors cursor-pointer ${
                       bseCategoryFilter === cat
                         ? 'bg-emerald-600 text-white border-emerald-600'
-                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                        : 'bg-slate-50 text-slate-900 border-slate-200 hover:bg-slate-100'
                     }`}
                   >
                     {cat}
@@ -1114,7 +1195,7 @@ export default function CompanyPage() {
             </div>
 
             {filteredBseAnnouncements.length === 0 ? (
-              <div className="py-10 text-center text-xs text-slate-400 space-y-2">
+              <div className="py-10 text-center text-xs text-slate-900 space-y-2">
                 <FileText className="w-8 h-8 mx-auto text-slate-300" />
                 <p>No announcements found matching filter for {data.symbol}.</p>
                 <a
@@ -1133,15 +1214,15 @@ export default function CompanyPage() {
                   <div key={idx} className="p-3.5 hover:bg-slate-50 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                     <div className="space-y-1 min-w-0 flex-1">
                       <div className="flex items-center gap-2">
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider font-mono ${
+                        <span className={`px-2 py-0.5 rounded text-xs font-bold uppercase tracking-wider font-mono ${
                           item.type === 'Investor Presentation' ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' :
                           item.type === 'Concall Transcript' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
                           item.type === 'Financial Results' ? 'bg-amber-50 text-amber-700 border border-amber-200' :
-                          'bg-slate-100 text-slate-600'
+                          'bg-slate-100 text-slate-900'
                         }`}>
                           {item.type}
                         </span>
-                        <span className="text-[10px] text-slate-400 font-mono flex items-center gap-1">
+                        <span className="text-xs text-slate-900 font-mono flex items-center gap-1">
                           <Clock className="w-3 h-3" />
                           {item.date}
                         </span>
@@ -1150,7 +1231,7 @@ export default function CompanyPage() {
                         {item.headline}
                       </p>
                       {item.summary && (
-                        <p className="text-[11px] text-slate-500 line-clamp-2">
+                        <p className="text-xs text-slate-600 line-clamp-2">
                           {item.summary}
                         </p>
                       )}
@@ -1162,7 +1243,7 @@ export default function CompanyPage() {
                           href={item.pdfUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] transition-colors shadow-2xs"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors shadow-2xs"
                         >
                           <Download className="w-3 h-3" />
                           <span>Download PDF</span>
@@ -1172,10 +1253,10 @@ export default function CompanyPage() {
                           href={item.bseUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold text-[11px]"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold text-xs"
                         >
                           <span>View BSE Notice</span>
-                          <ExternalLink className="w-3 h-3 text-slate-400" />
+                          <ExternalLink className="w-3 h-3 text-slate-900" />
                         </a>
                       )}
                     </div>
@@ -1191,32 +1272,32 @@ export default function CompanyPage() {
           <div className="space-y-4 animate-in fade-in duration-150">
             <div className="flex items-center justify-between">
               <h3 className="text-xs font-bold text-slate-900">Exchange Delivery & Accumulation Logs (BSE Bhavcopy)</h3>
-              <span className="text-[11px] text-slate-400 font-mono">Real-Time Daily Settlement</span>
+              <span className="text-xs text-slate-900 font-mono">Real-Time Daily Settlement</span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1">
-                <span className="text-[10px] text-slate-400 font-bold uppercase block">Cash Delivery %</span>
+                <span className="text-xs text-slate-900 font-bold uppercase block">Cash Delivery %</span>
                 <span className="text-2xl font-black font-mono text-emerald-700 block">
                   {data.deliveryAnalytics?.deliveryPercent || '48.5%'}
                 </span>
-                <span className="text-[10px] text-slate-500 block">High conviction delivery trade</span>
+                <span className="text-xs text-slate-600 block">High conviction delivery trade</span>
               </div>
 
               <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1">
-                <span className="text-[10px] text-slate-400 font-bold uppercase block">Delivered Shares</span>
+                <span className="text-xs text-slate-900 font-bold uppercase block">Delivered Shares</span>
                 <span className="text-2xl font-black font-mono text-slate-900 block">
                   {Number(data.deliveryAnalytics?.deliveryQuantity || 2346033).toLocaleString('en-IN')}
                 </span>
-                <span className="text-[10px] text-slate-500 block">Out of {Number(data.volume || 4837183).toLocaleString('en-IN')} traded</span>
+                <span className="text-xs text-slate-600 block">Out of {Number(data.volume || 4837183).toLocaleString('en-IN')} traded</span>
               </div>
 
               <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1">
-                <span className="text-[10px] text-slate-400 font-bold uppercase block">Institutional Signal</span>
+                <span className="text-xs text-slate-900 font-bold uppercase block">Institutional Signal</span>
                 <span className="text-base font-extrabold font-mono text-emerald-700 block mt-1">
                   Accumulation Zone
                 </span>
-                <span className="text-[10px] text-slate-500 block">Consistent delivery buying above 45%</span>
+                <span className="text-xs text-slate-600 block">Consistent delivery buying above 45%</span>
               </div>
             </div>
           </div>
@@ -1235,12 +1316,12 @@ export default function CompanyPage() {
               <h2 className="text-sm font-bold text-slate-900 tracking-tight">
                 Corporate Disclosures & News for {data.symbol}
               </h2>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-slate-900">
                 Live regulatory updates & exchange press stream
               </p>
             </div>
           </div>
-          <span className="text-[10px] font-mono font-semibold text-slate-400 uppercase">
+          <span className="text-xs font-mono font-semibold text-slate-900 uppercase">
             {news.length} Articles
           </span>
         </div>
@@ -1259,7 +1340,7 @@ export default function CompanyPage() {
             ))}
           </div>
         ) : news.length === 0 ? (
-          <div className="py-8 text-center text-xs text-slate-400 font-medium">
+          <div className="py-8 text-center text-xs text-slate-900 font-medium">
             No recent news stories found for {data.symbol}. Check BSE filings directly.
           </div>
         ) : (
@@ -1277,22 +1358,22 @@ export default function CompanyPage() {
                   className="group p-4 rounded-xl border border-slate-200 hover:border-slate-400 bg-slate-50/50 hover:bg-white transition-all flex flex-col justify-between space-y-3"
                 >
                   <div className="space-y-1.5">
-                    <div className="flex items-center justify-between text-[10px] text-slate-400 font-semibold">
+                    <div className="flex items-center justify-between text-xs text-slate-900 font-semibold">
                       <span className="text-emerald-700 font-bold">{item.source}</span>
                       <span className="flex items-center gap-1 font-mono">
                         <Clock className="w-3 h-3" />
                         {item.dateStr}
                       </span>
                     </div>
-                    <h3 className="text-xs font-bold text-slate-800 group-hover:text-emerald-700 transition-colors leading-snug line-clamp-2">
+                    <h3 className="text-xs font-bold text-slate-600 group-hover:text-emerald-700 transition-colors leading-snug line-clamp-2">
                       {item.title}
                     </h3>
-                    <p className="text-[11px] text-slate-500 line-clamp-3 leading-relaxed">
+                    <p className="text-xs text-slate-600 line-clamp-3 leading-relaxed">
                       {item.summary}
                     </p>
                   </div>
 
-                  <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] font-semibold text-emerald-700 group-hover:underline">
+                  <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-emerald-700 group-hover:underline">
                     <span>Read full story</span>
                     <ExternalLink className="w-3 h-3" />
                   </div>
@@ -1309,12 +1390,12 @@ export default function CompanyPage() {
           <h2 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
             Exchange Data & Feed Verification
           </h2>
-          <span className="text-[11px] font-mono font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+          <span className="text-xs font-mono font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
             Official BSE India Corporate API
           </span>
         </div>
 
-        <p className="text-xs text-slate-600 leading-relaxed">
+        <p className="text-xs text-slate-900 leading-relaxed">
           {data.about}
         </p>
 
@@ -1326,7 +1407,7 @@ export default function CompanyPage() {
             className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 transition-colors"
           >
             <span>View Regulatory Filings on BSE India</span>
-            <ExternalLink className="w-3.5 h-3.5 text-slate-400" />
+            <ExternalLink className="w-3.5 h-3.5 text-slate-900" />
           </a>
         </div>
       </div>
@@ -1371,7 +1452,7 @@ export default function CompanyPage() {
               {isPositive ? '+' : ''}{data.changePercent || '0.00'}%
             </span>
           </div>
-          <span className="text-[10px] text-slate-500 font-mono block truncate">{data.symbol} • {data.exchange || 'NSE'}</span>
+          <span className="text-xs text-slate-600 font-mono block truncate">{data.symbol} • {data.exchange || 'NSE'}</span>
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <button
