@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
@@ -21,6 +21,62 @@ import HoldingsPage from './pages/HoldingsPage';
 import AdminPage from './pages/AdminPage';
 
 export default function App() {
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      const key = (e.key || '').toUpperCase();
+      const ctrlOrMeta = e.ctrlKey || e.metaKey;
+
+      // Block DevTools shortcuts (F12, Ctrl/Cmd+Shift+I/J/C, Cmd+Opt+I/J/C, Ctrl/Cmd+U)
+      if (
+        e.key === 'F12' ||
+        (ctrlOrMeta && e.shiftKey && ['I', 'J', 'C', 'K'].includes(key)) ||
+        (e.metaKey && e.altKey && ['I', 'J', 'C'].includes(key)) ||
+        (ctrlOrMeta && key === 'U')
+      ) {
+        e.preventDefault();
+        e.stopPropagation();
+        return false;
+      }
+
+      // Block browser zoom keyboard shortcuts (Ctrl/Cmd + +/-/=/0)
+      if (ctrlOrMeta && ['+', '-', '=', '_', '0'].includes(e.key)) {
+        e.preventDefault();
+        e.stopPropagation();
+        return false;
+      }
+    };
+
+    const handleWheel = (e) => {
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+      }
+    };
+
+    const handleGesture = (e) => {
+      e.preventDefault();
+    };
+
+    const handleContextMenu = (e) => {
+      e.preventDefault();
+    };
+
+    window.addEventListener('keydown', handleKeyDown, { capture: true });
+    window.addEventListener('wheel', handleWheel, { passive: false, capture: true });
+    document.addEventListener('gesturestart', handleGesture, { passive: false });
+    document.addEventListener('gesturechange', handleGesture, { passive: false });
+    document.addEventListener('gestureend', handleGesture, { passive: false });
+    document.addEventListener('contextmenu', handleContextMenu);
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown, { capture: true });
+      window.removeEventListener('wheel', handleWheel, { capture: true });
+      document.removeEventListener('gesturestart', handleGesture);
+      document.removeEventListener('gesturechange', handleGesture);
+      document.removeEventListener('gestureend', handleGesture);
+      document.removeEventListener('contextmenu', handleContextMenu);
+    };
+  }, []);
+
   return (
     <div className="min-h-screen flex flex-col bg-[#fafafa] text-[#171717] font-sans antialiased">
       {/* Global Scroll-to-Top Enforcer on all route changes */}

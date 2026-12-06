@@ -53,18 +53,18 @@ export default function HoldingsSection({ orders = [], ordersLoading = false }) 
   );
 
   return (
-    <section className="bg-white rounded-3xl border border-slate-100 p-5 sm:p-6 shadow-[0_2px_16px_rgba(0,0,0,0.03)] space-y-5">
+    <section className="bg-white rounded-2xl border border-black/[0.08] p-5 sm:p-7 space-y-5">
       {/* Header & Controls */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-4 border-b border-slate-100">
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-2xl bg-[#00b386]/10 text-[#00b386] flex items-center justify-center">
-            <Briefcase className="w-4 h-4" />
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-black/[0.06]">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-[#009973]/10 text-[#009973] flex items-center justify-center shrink-0">
+            <Briefcase className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
+            <h3 className="font-display text-lg sm:text-xl font-semibold text-neutral-900 tracking-tight">
               Holdings ({holdings.length})
             </h3>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-xs sm:text-sm text-neutral-500 mt-0.5">
               Zerodha Kite-style portfolio with live LTP, Buy Value, Current Value &amp; P&amp;L
             </p>
           </div>
@@ -166,23 +166,25 @@ export default function HoldingsSection({ orders = [], ordersLoading = false }) 
           ))}
         </div>
       ) : filteredHoldings.length === 0 ? (
-        <div className="py-10 text-center space-y-2.5 bg-[#f6f7f9]/50 rounded-2xl">
-          <p className="text-xs font-bold text-slate-800">
+        <div className="py-14 px-6 text-center space-y-4 bg-[#fafafa] border border-black/[0.06] rounded-2xl">
+          <p className="font-display text-xl sm:text-2xl font-semibold text-neutral-900">
             {holdings.length === 0 ? 'No Active Holdings Yet' : 'No Matching Holdings'}
           </p>
-          <p className="text-[11px] text-slate-500 max-w-sm mx-auto">
+          <p className="text-sm sm:text-base text-neutral-500 max-w-md mx-auto leading-relaxed">
             {holdings.length === 0
               ? 'Place a Demo (Virtual Cash) BUY order on any stock to see your Kite-style portfolio, live LTP, and P&L here.'
               : 'Try clearing your symbol filter.'}
           </p>
           {holdings.length === 0 && (
-            <Link
-              to="/company/RELIANCE"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#00b386] hover:bg-[#009973] text-white text-xs font-bold transition-colors"
-            >
-              <span>Start Paper Trading</span>
-              <ArrowUpRight className="w-3.5 h-3.5" />
-            </Link>
+            <div className="pt-1">
+              <Link
+                to="/company/RELIANCE"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#009973] hover:bg-[#007f5f] text-white text-sm sm:text-base font-semibold transition-colors"
+              >
+                <span>Start Paper Trading</span>
+                <ArrowUpRight className="w-4 h-4" />
+              </Link>
+            </div>
           )}
         </div>
       ) : (
