@@ -16,7 +16,7 @@ import {
 
 export default function AboutPage() {
   return (
-    <div className="w-full max-w-[1720px] mx-auto py-4 sm:py-8 space-y-8 sm:space-y-12 font-sans text-slate-800">
+    <div className="w-full max-w-[1720px] mx-auto px-4 sm:px-0 py-4 sm:py-8 space-y-8 sm:space-y-12 font-sans text-slate-800">
       
       {/* 1. HERO SECTION */}
       <section className="reveal-init text-center space-y-4 max-w-4xl mx-auto py-4 sm:py-6">

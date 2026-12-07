@@ -7,8 +7,8 @@ export default function Footer() {
   const currentYear = new Date().getFullYear();
 
   return (
-    <footer className="bg-white border-t border-black/[0.08] mt-auto font-sans text-neutral-800">
-      <div className="w-full max-w-[1720px] mx-auto px-3.5 sm:px-6 lg:px-8 xl:px-10 pt-2.5 pb-20 md:py-3 flex items-center justify-between gap-3 text-xs">
+    <footer className="hidden md:block bg-white border-t border-black/[0.08] mt-auto font-sans text-neutral-800">
+      <div className="w-full max-w-[1720px] mx-auto px-6 lg:px-8 xl:px-10 py-3 flex items-center justify-between gap-3 text-xs">
         <div className="flex items-center gap-2 min-w-0">
           <Link to="/" className="font-semibold text-neutral-900 hover:text-[#009973] transition-colors truncate">
             © {currentYear} ProfitSheets

@@ -196,7 +196,7 @@ export default function AdminPage() {
   }
 
   return (
-    <div className="w-full max-w-[1720px] mx-auto space-y-6 pb-8 font-sans">
+    <div className="w-full max-w-[1720px] mx-auto px-4 sm:px-0 pt-4 sm:pt-0 space-y-6 pb-8 font-sans">
       {/* Header */}
       <div className="bg-white rounded-3xl border border-slate-100 p-5 sm:p-6 shadow-[0_2px_16px_rgba(0,0,0,0.03)] flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-center gap-3">

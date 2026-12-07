@@ -159,7 +159,8 @@ export default function OrdersPage({ onGoToMarkets }) {
 
   if (!user) {
     return (
-      <div className="bg-white rounded-[2.5rem] border border-slate-100 p-12 text-center max-w-lg mx-auto shadow-sm space-y-4">
+      <div className="px-4 sm:px-0 py-8">
+        <div className="bg-white rounded-2xl border border-slate-100 p-8 sm:p-12 text-center max-w-lg mx-auto shadow-sm space-y-4">
         <div className="w-16 h-16 rounded-3xl bg-violet-50 text-violet-600 flex items-center justify-center mx-auto border border-violet-100">
           <Layers className="w-8 h-8" />
         </div>
@@ -174,12 +175,13 @@ export default function OrdersPage({ onGoToMarkets }) {
           >
             Sign In
           </Link>
-          <Link
-            to="/signup"
-            className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-md transition-all"
-          >
-            Create Free Account
-          </Link>
+            <Link
+              to="/signup"
+              className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-md transition-all"
+            >
+              Create Free Account
+            </Link>
+          </div>
         </div>
       </div>
     );
@@ -222,7 +224,7 @@ export default function OrdersPage({ onGoToMarkets }) {
     .reduce((acc, curr) => acc + (curr.total || 0), 0);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6 px-4 sm:px-0 pb-6 sm:pb-8">
       {/* Zerodha Kite Callback Status Notification Banner */}
       {kiteStatusNotice && (
         <div className={`p-4 rounded-2xl border flex items-start justify-between shadow-xs animate-in fade-in duration-200 ${
@@ -251,7 +253,7 @@ export default function OrdersPage({ onGoToMarkets }) {
       )}
 
       {/* Header Banner */}
-      <div className="reveal-init bg-white sm:rounded-2xl px-3.5 py-4 sm:p-8 border-b sm:border border-black/[0.08] flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="reveal-init bg-white sm:rounded-2xl -mx-4 sm:mx-0 px-4 py-4 sm:p-8 border-b sm:border border-black/[0.08] flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-lg bg-[#fafafa] border border-black/[0.06] text-neutral-700 text-xs font-medium mb-2.5">
             <Database className="w-4 h-4 text-[#009973]" />
@@ -316,43 +318,43 @@ export default function OrdersPage({ onGoToMarkets }) {
       {/* Execution Mode (Real vs Virtual) & Status Filter Controls */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-black/[0.08] pb-3.5">
         {/* Real vs Virtual Segmented Control */}
-        <div className="flex items-center gap-1 bg-neutral-100 p-1 rounded-xl shrink-0 self-start">
+        <div className="w-full sm:w-auto grid grid-cols-3 sm:flex items-center gap-1 bg-neutral-100 p-1 rounded-xl shrink-0 sm:self-start">
           <button
             onClick={() => setModeFilter('ALL')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors cursor-pointer ${
+            className={`px-2 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors cursor-pointer text-center whitespace-nowrap ${
               modeFilter === 'ALL'
                 ? 'bg-white text-neutral-900 font-semibold'
                 : 'text-neutral-600 hover:text-neutral-900'
             }`}
           >
-            All Orders ({orders.length})
+            All ({orders.length})
           </button>
           <button
             onClick={() => setModeFilter('REAL')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors flex items-center gap-1.5 cursor-pointer ${
+            className={`px-2 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors flex items-center justify-center gap-1 sm:gap-1.5 cursor-pointer whitespace-nowrap ${
               modeFilter === 'REAL'
                 ? 'bg-neutral-900 text-white font-semibold'
                 : 'text-neutral-600 hover:text-neutral-900'
             }`}
           >
-            <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
             <span>Real ({realOrdersCount})</span>
           </button>
           <button
             onClick={() => setModeFilter('VIRTUAL')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors flex items-center gap-1.5 cursor-pointer ${
+            className={`px-2 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors flex items-center justify-center gap-1 sm:gap-1.5 cursor-pointer whitespace-nowrap ${
               modeFilter === 'VIRTUAL'
                 ? 'bg-[#009973] text-white font-semibold'
                 : 'text-neutral-600 hover:text-neutral-900'
             }`}
           >
-            <Zap className="w-3.5 h-3.5 fill-current" />
+            <Zap className="w-3.5 h-3.5 fill-current shrink-0" />
             <span>Virtual ({virtualOrdersCount})</span>
           </button>
         </div>
 
         {/* Status Filter Tabs */}
-        <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar whitespace-nowrap">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           <button
             onClick={() => setFilterTab('ALL')}
             className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${

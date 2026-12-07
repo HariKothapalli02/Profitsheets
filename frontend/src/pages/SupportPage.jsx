@@ -58,7 +58,7 @@ export default function SupportPage() {
   ];
 
   return (
-    <div className="w-full max-w-[1720px] mx-auto py-4 sm:py-8 space-y-8 sm:space-y-10 font-sans text-slate-800">
+    <div className="w-full max-w-[1720px] mx-auto px-4 sm:px-0 py-4 sm:py-8 space-y-8 sm:space-y-10 font-sans text-slate-800">
       
       {/* 1. HEADER */}
       <section className="reveal-init text-center space-y-3 max-w-3xl mx-auto py-2 sm:py-4">

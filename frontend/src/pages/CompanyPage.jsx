@@ -315,7 +315,7 @@ export default function CompanyPage() {
     <div className="space-y-0 sm:space-y-4 w-full max-w-[1720px] mx-auto pb-6 md:pb-8 font-sans">
       
       {/* 1. TOP HEADER & LIVE EXCHANGE TICK CARD */}
-      <div className="reveal-init bg-white sm:rounded-2xl border-b sm:border border-black/[0.08] px-3.5 py-4 sm:p-7 space-y-4 sm:space-y-5">
+      <div className="reveal-init bg-white sm:rounded-2xl border-b sm:border border-black/[0.08] px-4 py-4 sm:p-7 space-y-4 sm:space-y-5">
         
         {/* Main Header Container */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6 pb-4 sm:pb-6 border-b border-black/[0.06]">
@@ -503,7 +503,7 @@ export default function CompanyPage() {
           const isGapDown = gap < -0.05;
 
           return (
-            <div className="reveal-init sm:mt-4 bg-white sm:rounded-2xl border-b sm:border border-slate-200/90 sm:shadow-sm px-3.5 py-4 sm:p-5">
+            <div className="reveal-init sm:mt-4 bg-white sm:rounded-2xl border-b sm:border border-slate-200/90 sm:shadow-sm px-4 py-4 sm:p-5">
               {/* Header Bar with Gap Analysis */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 mb-3 sm:mb-4 border-b border-slate-100 gap-2">
                 <div className="flex items-center gap-2 sm:gap-2.5">
@@ -801,7 +801,7 @@ export default function CompanyPage() {
       </div>
 
       {/* 4. REAL INTERACTIVE MARKET CHART WITH ANIMATED PRICE & ROLLING VALUES */}
-      <div id="chart-section" className="reveal-init bg-white sm:rounded-2xl border-b sm:border border-black/[0.08] px-3.5 py-4 sm:p-6">
+      <div id="chart-section" className="reveal-init bg-white sm:rounded-2xl border-b sm:border border-black/[0.08] px-4 py-4 sm:p-6">
         <MarketChart
           data={
             chartCandles.length > 0 && data?.currentPrice != null
@@ -827,7 +827,7 @@ export default function CompanyPage() {
       </div>
 
       {/* 5. AUDITED FINANCIAL STATEMENTS & OFFICIAL BSE FILINGS (SCREENER COMPREHENSIVE SUITE) */}
-      <div className="reveal-init bg-white sm:rounded-xl border-b sm:border border-slate-200/90 sm:shadow-xs px-3.5 py-4 sm:p-6 space-y-4 sm:space-y-5">
+      <div className="reveal-init bg-white sm:rounded-xl border-b sm:border border-slate-200/90 sm:shadow-xs px-4 py-4 sm:p-6 space-y-4 sm:space-y-5">
         
         {/* Navigation Tabs */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-3">
@@ -1309,7 +1309,7 @@ export default function CompanyPage() {
       </div>
 
       {/* 6. COMPANY SPECIFIC REAL-TIME NEWS STREAM */}
-      <div className="bg-white rounded-xl border border-slate-200/90 p-5 sm:p-6 shadow-xs space-y-4">
+      <div className="bg-white sm:rounded-xl border-b sm:border border-slate-200/90 px-4 py-4 sm:p-6 sm:shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
           <div className="flex items-center space-x-2.5">
             <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center border border-slate-200">
@@ -1388,7 +1388,7 @@ export default function CompanyPage() {
       </div>
 
       {/* 7. REGULATORY & EXCHANGE VERIFICATION */}
-      <div className="bg-white rounded-xl border border-slate-200/90 p-5 sm:p-6 shadow-xs space-y-3">
+      <div className="bg-white sm:rounded-xl border-b sm:border border-slate-200/90 px-4 py-4 sm:p-6 sm:shadow-xs space-y-3">
         <div className="flex items-center justify-between border-b border-slate-100 pb-2">
           <h2 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
             Exchange Data & Feed Verification
@@ -1490,9 +1490,10 @@ export default function CompanyPage() {
           type="button"
           onClick={() => setShowQuickTrade(true)}
           aria-label="Show quick trade bar"
-          className="md:hidden fixed bottom-[calc(80px+env(safe-area-inset-bottom))] right-3 z-30 p-2 rounded-full bg-white border border-slate-200 shadow-md text-slate-700 hover:bg-slate-50 cursor-pointer"
+          className="md:hidden fixed bottom-[calc(76px+env(safe-area-inset-bottom))] right-4 z-30 px-3 py-1.5 rounded-full bg-slate-900 text-white shadow-md flex items-center gap-1 text-xs font-semibold hover:bg-slate-800 cursor-pointer"
         >
-          <ChevronUp className="w-4 h-4" />
+          <span>Trade</span>
+          <ChevronUp className="w-3.5 h-3.5" />
         </button>
       )}
     </div>

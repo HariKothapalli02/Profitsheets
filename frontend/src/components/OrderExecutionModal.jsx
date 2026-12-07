@@ -18,11 +18,13 @@ import {
   RefreshCw,
   Moon,
   Sun,
-  ArrowLeft
+  ArrowLeft,
+  Briefcase
 } from 'lucide-react';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import { useKite } from '../context/KiteContext';
+import { computeHoldingsFromOrders } from '../utils/holdings';
 
 // Helper: Detect live Indian market session (09:15 AM - 03:30 PM IST, Monday - Friday)
 export const getIndianMarketSession = () => {
@@ -74,8 +76,9 @@ export default function OrderExecutionModal({
   const currentPrice = Number(stock?.currentPrice || stock?.price || 100);
   const [customPrice, setCustomPrice] = useState(currentPrice);
 
-  // 'ZERODHA' | 'DEMO' - Defaults to Zerodha Kite as requested
-  const [executionMode, setExecutionMode] = useState('ZERODHA');
+  // 'ZERODHA' | 'DEMO' - Defaults to Demo (Virtual Cash)
+  const [executionMode, setExecutionMode] = useState('DEMO');
+  const [confirmingDemo, setConfirmingDemo] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState(null);
@@ -87,6 +90,7 @@ export default function OrderExecutionModal({
   const [manualFillPrice, setManualFillPrice] = useState(currentPrice);
   const [manualFillQty, setManualFillQty] = useState(1);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+  const [availableShares, setAvailableShares] = useState(null);
   const demoCloseTimerRef = useRef(null);
 
   const isIndian = Boolean(
@@ -109,7 +113,8 @@ export default function OrderExecutionModal({
         (!['USD'].includes(stock.currency) && !['NMS', 'NYQ', 'NGM', 'NASDAQ', 'NYSE'].includes(stock.exchange?.toUpperCase()) && !['AAPL', 'NVDA', 'MSFT', 'TSLA', 'GOOGL', 'AMZN', 'META'].includes(stock.symbol?.toUpperCase()))
       );
       setAction(initialAction || 'BUY');
-      setExecutionMode(stockIsIndian ? 'ZERODHA' : 'DEMO');
+      setExecutionMode('DEMO');
+      setConfirmingDemo(false);
       setProduct('CNC');
       setExchange(stockIsIndian ? (stock.exchange === 'BSE' ? 'BSE' : 'NSE') : (stock.exchange || 'NASDAQ'));
       setOrderType('MARKET');
@@ -128,6 +133,31 @@ export default function OrderExecutionModal({
       }
     };
   }, [initialAction, isOpen, stock?.symbol]);
+
+  // Fetch user's available Paper Trading shares for this stock
+  useEffect(() => {
+    let active = true;
+    if (!isOpen || !user || !stock?.symbol) {
+      setAvailableShares(null);
+      return;
+    }
+    axios
+      .get('/api/user/orders')
+      .then((res) => {
+        if (!active) return;
+        const paperHoldings = computeHoldingsFromOrders(res.data?.orders || [], { paperOnly: true });
+        const match = paperHoldings.find(
+          (h) => h.symbol.toUpperCase() === String(stock.symbol).toUpperCase()
+        );
+        setAvailableShares(match ? Number(match.shares || 0) : 0);
+      })
+      .catch(() => {
+        if (active) setAvailableShares(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isOpen, user?.id, stock?.symbol]);
 
   // Lock body & document scroll when modal is active so dark overlay covers full viewport edge-to-edge
   useEffect(() => {
@@ -287,19 +317,25 @@ export default function OrderExecutionModal({
       return;
     }
 
-    setSubmitting(true);
     setFeedback(null);
 
     if (executionMode === 'DEMO') {
-      // 1. Virtual Cash Demo Trade (Instant Execution)
+      // 1. Virtual Cash Demo Trade (Confirm before instant execution)
       if (isBuy && Number(estimatedOrderValue) > walletBalance) {
         setFeedback({
           type: 'error',
           msg: `Insufficient virtual cash balance (₹${walletBalance.toLocaleString('en-IN')}). Please reduce quantity or reset balance in Profile.`
         });
-        setSubmitting(false);
         return;
       }
+
+      if (!confirmingDemo) {
+        setConfirmingDemo(true);
+        return;
+      }
+
+      setSubmitting(true);
+      setConfirmingDemo(false);
 
       try {
         await axios.post('/api/user/orders', {
@@ -354,6 +390,7 @@ export default function OrderExecutionModal({
     }
 
     // 2. Zerodha Kite Demat Broker Flow with Exact Lifecycle Tracking (tag must be max 8 chars for Zerodha)
+    setSubmitting(true);
     const orderTag = ('P' + Date.now().toString(36).slice(-4) + Math.random().toString(36).substring(2, 5)).toUpperCase().slice(0, 8);
 
     try {
@@ -904,15 +941,39 @@ export default function OrderExecutionModal({
                   </span>
                 </div>
                 {executionMode === 'DEMO' && (
-                  <div className="flex items-center justify-between text-[11px] pt-1 border-t border-slate-200/60">
-                    <span className="text-slate-500 flex items-center gap-1">
-                      <Wallet className="w-3 h-3 text-emerald-600" />
-                      <span>Available Virtual Cash</span>
-                    </span>
-                    <span className="font-bold text-emerald-700 font-mono">
-                      ₹{walletBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                    </span>
-                  </div>
+                  <>
+                    {action === 'SELL' && (
+                      <div className="flex items-center justify-between text-xs pt-1.5 border-t border-slate-200/60">
+                        <span className="text-slate-600 flex items-center gap-1.5 font-medium">
+                          <Briefcase className="w-3.5 h-3.5 text-slate-700" />
+                          <span>Available {stock.symbol}</span>
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className={`font-bold font-mono ${availableShares > 0 ? 'text-slate-900' : 'text-rose-600'}`}>
+                            {availableShares === null ? 'Loading...' : `${availableShares} ${availableShares === 1 ? 'share' : 'shares'}`}
+                          </span>
+                          {availableShares > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => setQuantity(availableShares)}
+                              className="px-2 py-0.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-800 text-[10px] font-bold uppercase cursor-pointer transition-colors"
+                            >
+                              Sell All
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                    <div className="flex items-center justify-between text-[11px] pt-1.5 border-t border-slate-200/60">
+                      <span className="text-slate-500 flex items-center gap-1">
+                        <Wallet className="w-3 h-3 text-emerald-600" />
+                        <span>Available Virtual Cash</span>
+                      </span>
+                      <span className="font-bold text-emerald-700 font-mono">
+                        ₹{walletBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                  </>
                 )}
               </div>
 
@@ -952,6 +1013,45 @@ export default function OrderExecutionModal({
                     <Lock className="w-3.5 h-3.5" />
                     <span>Sign In to Place {action} Order</span>
                   </a>
+                </div>
+              ) : confirmingDemo && executionMode === 'DEMO' ? (
+                <div className="p-3.5 rounded-xl border border-amber-200 bg-amber-50/90 space-y-3">
+                  <div className="text-xs text-slate-900 space-y-1">
+                    <p className="font-bold uppercase tracking-wider text-amber-900">
+                      Confirm Demo {action} Order
+                    </p>
+                    <p className="text-slate-700 leading-snug">
+                      {action === 'BUY' ? 'Buy' : 'Sell'}{' '}
+                      <strong className="font-mono text-slate-900">{quantity}</strong>{' '}
+                      {Number(quantity) === 1 ? 'share' : 'shares'} of{' '}
+                      <strong className="font-mono text-slate-900">{stock.symbol}</strong> ({orderType} • {product}) for{' '}
+                      <strong className="font-mono text-slate-900">
+                        {currencySymbol}{Number(estimatedOrderValue).toLocaleString(isUSD ? 'en-US' : 'en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </strong>?
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => setConfirmingDemo(false)}
+                      className="py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold text-xs cursor-pointer transition-colors"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={handleExecute}
+                      className={`py-2.5 rounded-xl text-white font-bold text-xs shadow-sm cursor-pointer transition-all ${
+                        isBuy
+                          ? 'bg-[#00965e] hover:bg-[#007f50]'
+                          : 'bg-[#df1d44] hover:bg-[#c21437]'
+                      }`}
+                    >
+                      {submitting ? 'Executing...' : `Confirm ${action}`}
+                    </button>
+                  </div>
                 </div>
               ) : (
                 <button

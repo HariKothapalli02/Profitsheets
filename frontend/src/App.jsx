@@ -129,35 +129,6 @@ export default function App() {
           </div>
         </div>
       )}
-      {showIntro && (
-        <HeroText
-          text="PROFITSHEETS"
-          onComplete={() => {
-            try { window.sessionStorage.setItem('ps_intro_v2', '1'); } catch (_) {}
-            setShowIntro(false);
-          }}
-        />
-      )}
-      {orderReceipt && (
-        <div
-          className="fixed inset-0 z-[100] bg-[#081e30]/85 flex items-center justify-center p-4 overflow-y-auto"
-          onClick={() => setOrderReceipt(null)}
-        >
-          <div onClick={(e) => e.stopPropagation()} className="w-full max-w-[460px] flex justify-center">
-            <ReceiptCheckout
-              items={orderReceipt.items}
-              storeName="PROFITSHEETS"
-              orderNumber={orderReceipt.orderNumber}
-              currency={orderReceipt.currency}
-              locale={orderReceipt.locale}
-              stampLabel={orderReceipt.stampLabel}
-              successMessage={orderReceipt.successMessage}
-              initialPaid={true}
-              onClose={() => setOrderReceipt(null)}
-            />
-          </div>
-        </div>
-      )}
       {/* Global Scroll-to-Top Enforcer on all route changes */}
       <ScrollToTop />
 
@@ -168,7 +139,7 @@ export default function App() {
       {!isAuthRoute && <Navbar />}
 
       {/* Main Viewport */}
-      <main className={isAuthRoute ? 'flex-1 w-full' : 'flex-1 w-full max-w-[1720px] mx-auto px-0 sm:px-6 lg:px-8 xl:px-10 py-0 sm:py-6'}>
+      <main className={isAuthRoute ? 'flex-1 w-full' : 'flex-1 w-full max-w-[1720px] mx-auto px-0 sm:px-6 lg:px-8 xl:px-10 pt-0 pb-20 sm:py-6'}>
         <Suspense fallback={<div className="py-16 text-center text-sm text-neutral-400">Loading...</div>}>
           <Routes>
           {/* 1. Root Homepage */}

@@ -378,30 +378,57 @@ export default function HomePage() {
   };
 
   return (
-    <div className="space-y-5 sm:space-y-10 pb-8 sm:pb-10 px-3.5 sm:px-0 font-sans text-neutral-900">
+    <div className="space-y-5 sm:space-y-10 pb-8 sm:pb-10 px-4 sm:px-0 font-sans text-neutral-900">
 
-      {/* 1. TOP COMPACT MARKET TICKER STRIP (Indices Only) */}
-      <section className="reveal-init bg-white sm:rounded-xl border-b sm:border border-black/[0.08] -mx-3.5 sm:mx-0 px-3.5 sm:px-4 py-2.5 flex items-center gap-3 overflow-x-auto no-scrollbar">
-        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#009973]/10 text-[#009973] text-xs font-semibold shrink-0">
+      {/* 1. TOP COMPACT MARKET TICKER STRIP (Auto-Scrolling Marquee on Mobile, 4-Col on Desktop) */}
+      <section className="reveal-init bg-white sm:rounded-xl border-b sm:border border-black/[0.08] -mx-4 sm:mx-0 px-3 sm:px-3.5 py-1.5 flex items-center gap-2.5 overflow-hidden">
+        <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#009973]/10 text-[#009973] text-[11px] font-semibold shrink-0">
           <span className="inline-flex rounded-full h-1.5 w-1.5 bg-[#009973]"></span>
           <span>Live</span>
         </div>
 
-        <div className="flex items-center divide-x divide-black/[0.08] overflow-x-auto no-scrollbar flex-1 min-w-0 sm:grid sm:grid-cols-4">
+        {/* Mobile Auto-Scrolling Ticker */}
+        <div className="sm:hidden flex-1 min-w-0 overflow-hidden">
+          {indicesLoading && indices.length === 0 ? (
+            <div className="h-4 w-44 rounded bg-neutral-100 animate-pulse" />
+          ) : (
+            <div className="ps-ticker-track items-center">
+              {[...indices, ...indices].map((idx, i) => {
+                const isPositive = (idx.changePercent || 0) >= 0;
+                return (
+                  <div key={i} className="flex items-center gap-1.5 shrink-0 px-3 border-r border-black/[0.08]">
+                    <span className="text-[11px] font-semibold text-neutral-800 whitespace-nowrap">
+                      {idx.symbol}
+                    </span>
+                    <span className="font-mono text-[11px] font-semibold text-neutral-900 tabular-nums">
+                      {Number(idx.price || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </span>
+                    <span className={`font-mono text-[11px] font-semibold tabular-nums ${isPositive ? 'text-[#009973]' : 'text-[#dc2626]'}`}>
+                      {isPositive ? '+' : ''}{Number(idx.changePercent || 0).toFixed(2)}%
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Desktop 4-Col Indices Strip */}
+        <div className="hidden sm:grid sm:grid-cols-4 divide-x divide-black/[0.08] flex-1 min-w-0">
           {indicesLoading && indices.length === 0 ? (
             [1, 2, 3, 4].map((n) => (
-              <div key={n} className="h-5 w-36 sm:w-auto mx-3 rounded bg-neutral-100 animate-pulse shrink-0" />
+              <div key={n} className="h-4 w-auto mx-3 rounded bg-neutral-100 animate-pulse shrink-0" />
             ))
           ) : (
             indices.map((idx, i) => {
               const isPositive = (idx.changePercent || 0) >= 0;
               return (
-                <div key={i} className="flex items-center justify-between gap-2.5 shrink-0 px-4 first:pl-2 last:pr-2">
-                  <span className="text-xs sm:text-[13px] font-semibold text-neutral-800 whitespace-nowrap">
+                <div key={i} className="flex items-center justify-between gap-2 shrink-0 px-3.5 first:pl-1.5 last:pr-1.5">
+                  <span className="text-xs font-semibold text-neutral-800 whitespace-nowrap">
                     {idx.symbol}
                   </span>
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className="font-mono text-xs sm:text-[13px] font-semibold text-neutral-900 tabular-nums">
+                    <span className="font-mono text-xs font-semibold text-neutral-900 tabular-nums">
                       {Number(idx.price || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </span>
                     <span className={`font-mono text-xs font-semibold tabular-nums ${isPositive ? 'text-[#009973]' : 'text-[#dc2626]'}`}>
@@ -1303,8 +1330,8 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 6. PLATFORM WORKFLOW (Centered Editorial Two-Column Split, Concise on Mobile) */}
-      <section className="reveal-init border-t border-black/[0.08] pt-6 sm:pt-10 pb-2">
+      {/* 6. PLATFORM WORKFLOW (Desktop Only) */}
+      <section className="hidden sm:block reveal-init border-t border-black/[0.08] pt-6 sm:pt-10 pb-2">
         <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 lg:gap-12 items-center">
           <div className="lg:col-span-5 space-y-2 sm:space-y-3">
             <span className="text-xs font-semibold text-[#009973]">

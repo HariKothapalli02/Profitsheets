@@ -49,7 +49,25 @@
   }
 }
 
-/* Financial Table Sticky Column & Mobile Smooth Scroll */
+@keyframes ps-ticker-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.ps-ticker-track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: ps-ticker-marquee 20s linear infinite;
+}
+
+.ps-ticker-track:hover {
+  animation-play-state: paused;
+}
 .table-sticky-col {
   position: sticky;
   left: 0;

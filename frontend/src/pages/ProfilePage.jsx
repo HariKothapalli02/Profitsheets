@@ -132,10 +132,10 @@ export default function ProfilePage() {
   ];
 
   return (
-    <div className="w-full max-w-[1720px] mx-auto space-y-0 sm:space-y-8 pb-6 sm:pb-8 font-sans">
+    <div className="w-full max-w-[1720px] mx-auto space-y-4 sm:space-y-8 px-4 sm:px-0 pb-6 sm:pb-8 font-sans">
       
       {/* 1. Header Profile & Identity Hub */}
-      <div className="bg-white sm:rounded-2xl border-b sm:border border-black/[0.08] px-3.5 py-4 sm:p-8 relative overflow-hidden">
+      <div className="bg-white sm:rounded-2xl border-b sm:border border-black/[0.08] -mx-4 sm:mx-0 px-4 py-4 sm:p-8 relative overflow-hidden">
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           {/* User Avatar & Identity info */}
           <div className="flex items-start sm:items-center space-x-4 sm:space-x-5">
@@ -207,15 +207,16 @@ export default function ProfilePage() {
           </div>
 
           {/* Quick Header Navigation Actions */}
-          <div className="flex flex-wrap items-center gap-2.5 pt-2 lg:pt-0 border-t lg:border-t-0 border-black/[0.06]">
+          <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-2 sm:gap-2.5 pt-3 lg:pt-0 border-t lg:border-t-0 border-black/[0.06] w-full lg:w-auto">
             <Link
               to="/orders"
-              className="px-4 py-2.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white font-semibold text-sm transition-colors flex items-center space-x-2"
+              className="px-2.5 sm:px-4 py-2.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white font-semibold text-xs sm:text-sm transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap"
             >
-              <History className="w-4 h-4" />
-              <span>Orders Journal</span>
+              <History className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+              <span className="sm:hidden">Orders</span>
+              <span className="hidden sm:inline">Orders Journal</span>
               {orders.length > 0 && (
-                <span className="px-2 py-0.5 rounded-md bg-neutral-700 text-xs font-mono">
+                <span className="px-1.5 sm:px-2 py-0.5 rounded-md bg-neutral-700 text-[11px] sm:text-xs font-mono">
                   {orders.length}
                 </span>
               )}
@@ -223,17 +224,17 @@ export default function ProfilePage() {
 
             <Link
               to="/"
-              className="px-4 py-2.5 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-700 font-semibold text-sm transition-colors flex items-center space-x-1.5"
+              className="px-2.5 sm:px-4 py-2.5 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-700 font-semibold text-xs sm:text-sm transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap"
             >
-              <Compass className="w-4 h-4" />
+              <Compass className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
               <span>Screener</span>
             </Link>
 
             <button
               onClick={() => { logout(); navigate('/login'); }}
-              className="px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-semibold text-sm transition-colors flex items-center space-x-1.5 cursor-pointer"
+              className="px-2.5 sm:px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-semibold text-xs sm:text-sm transition-colors flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
-              <LogOut className="w-4 h-4" />
+              <LogOut className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
               <span>Sign out</span>
             </button>
           </div>

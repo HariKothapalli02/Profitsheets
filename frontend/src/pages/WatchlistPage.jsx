@@ -84,44 +84,7 @@ export default function WatchlistPage() {
     };
 
     window.addEventListener('watchlist_updated', handleUpdate);
-    if (authLoading) {
-    return (
-      <div className="w-full max-w-[1720px] mx-auto py-20 flex flex-col items-center justify-center space-y-3">
-        <BrandedSpinner size="md" />
-        <span className="text-sm font-mono text-neutral-500">Loading watchlist...</span>
-      </div>
-    );
-  }
-
-  if (!user) {
-    return (
-      <div className="bg-white rounded-2xl border border-black/[0.08] p-10 sm:p-12 text-center max-w-lg mx-auto space-y-4 my-8">
-        <div className="w-14 h-14 rounded-2xl bg-[#009973]/10 text-[#009973] flex items-center justify-center mx-auto">
-          <Bookmark className="w-7 h-7" />
-        </div>
-        <h3 className="font-display text-2xl font-semibold text-neutral-900">Sign In to View Watchlist</h3>
-        <p className="text-sm text-neutral-500 leading-relaxed">
-          Save and track your favorite stocks with real-time prices, session changes, and portfolio overlays.
-        </p>
-        <div className="flex items-center justify-center gap-3 pt-2">
-          <Link
-            to="/login?redirect=%2Fwatchlist"
-            className="px-6 py-2.5 bg-neutral-900 hover:bg-neutral-800 text-white text-sm font-semibold rounded-xl transition-colors"
-          >
-            Sign In
-          </Link>
-          <Link
-            to="/signup"
-            className="px-6 py-2.5 bg-[#009973] hover:bg-[#007f5f] text-white text-sm font-semibold rounded-xl transition-colors"
-          >
-            Create Account
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
-  return () => window.removeEventListener('watchlist_updated', handleUpdate);
+    return () => window.removeEventListener('watchlist_updated', handleUpdate);
   }, [user, token]);
 
   // Quick search to add to watchlist
@@ -155,27 +118,29 @@ export default function WatchlistPage() {
 
   if (!user) {
     return (
-      <div className="bg-white rounded-2xl border border-black/[0.08] p-10 sm:p-12 text-center max-w-lg mx-auto space-y-4 my-8">
-        <div className="w-14 h-14 rounded-2xl bg-[#009973]/10 text-[#009973] flex items-center justify-center mx-auto">
-          <Bookmark className="w-7 h-7" />
-        </div>
-        <h3 className="font-display text-2xl font-semibold text-neutral-900">Sign In to View Watchlist</h3>
-        <p className="text-sm text-neutral-500 leading-relaxed">
-          Save and track your favorite stocks with real-time prices, session changes, and portfolio overlays.
-        </p>
-        <div className="flex items-center justify-center gap-3 pt-2">
-          <Link
-            to="/login?redirect=%2Fwatchlist"
-            className="px-6 py-2.5 bg-neutral-900 hover:bg-neutral-800 text-white text-sm font-semibold rounded-xl transition-colors"
-          >
-            Sign In
-          </Link>
-          <Link
-            to="/signup"
-            className="px-6 py-2.5 bg-[#009973] hover:bg-[#007f5f] text-white text-sm font-semibold rounded-xl transition-colors"
-          >
-            Create Account
-          </Link>
+      <div className="px-4 sm:px-0 py-8">
+        <div className="bg-white rounded-2xl border border-black/[0.08] p-8 sm:p-12 text-center max-w-lg mx-auto space-y-4">
+          <div className="w-14 h-14 rounded-2xl bg-[#009973]/10 text-[#009973] flex items-center justify-center mx-auto">
+            <Bookmark className="w-7 h-7" />
+          </div>
+          <h3 className="font-display text-2xl font-semibold text-neutral-900">Sign In to View Watchlist</h3>
+          <p className="text-sm text-neutral-500 leading-relaxed">
+            Save and track your favorite stocks with real-time prices, session changes, and portfolio overlays.
+          </p>
+          <div className="flex items-center justify-center gap-3 pt-2">
+            <Link
+              to="/login?redirect=%2Fwatchlist"
+              className="px-6 py-2.5 bg-neutral-900 hover:bg-neutral-800 text-white text-sm font-semibold rounded-xl transition-colors"
+            >
+              Sign In
+            </Link>
+            <Link
+              to="/signup"
+              className="px-6 py-2.5 bg-[#009973] hover:bg-[#007f5f] text-white text-sm font-semibold rounded-xl transition-colors"
+            >
+              Create Account
+            </Link>
+          </div>
         </div>
       </div>
     );
@@ -208,37 +173,39 @@ export default function WatchlistPage() {
 
   if (!user) {
     return (
-      <div className="bg-white rounded-2xl border border-black/[0.08] p-10 sm:p-12 text-center max-w-lg mx-auto space-y-4 my-8">
-        <div className="w-14 h-14 rounded-2xl bg-[#009973]/10 text-[#009973] flex items-center justify-center mx-auto">
-          <Bookmark className="w-7 h-7" />
-        </div>
-        <h3 className="font-display text-2xl font-semibold text-neutral-900">Sign In to View Watchlist</h3>
-        <p className="text-sm text-neutral-500 leading-relaxed">
-          Save and track your favorite stocks with real-time prices, session changes, and portfolio overlays.
-        </p>
-        <div className="flex items-center justify-center gap-3 pt-2">
-          <Link
-            to="/login?redirect=%2Fwatchlist"
-            className="px-6 py-2.5 bg-neutral-900 hover:bg-neutral-800 text-white text-sm font-semibold rounded-xl transition-colors"
-          >
-            Sign In
-          </Link>
-          <Link
-            to="/signup"
-            className="px-6 py-2.5 bg-[#009973] hover:bg-[#007f5f] text-white text-sm font-semibold rounded-xl transition-colors"
-          >
-            Create Account
-          </Link>
+      <div className="px-4 sm:px-0 py-8">
+        <div className="bg-white rounded-2xl border border-black/[0.08] p-8 sm:p-12 text-center max-w-lg mx-auto space-y-4">
+          <div className="w-14 h-14 rounded-2xl bg-[#009973]/10 text-[#009973] flex items-center justify-center mx-auto">
+            <Bookmark className="w-7 h-7" />
+          </div>
+          <h3 className="font-display text-2xl font-semibold text-neutral-900">Sign In to View Watchlist</h3>
+          <p className="text-sm text-neutral-500 leading-relaxed">
+            Save and track your favorite stocks with real-time prices, session changes, and portfolio overlays.
+          </p>
+          <div className="flex items-center justify-center gap-3 pt-2">
+            <Link
+              to="/login?redirect=%2Fwatchlist"
+              className="px-6 py-2.5 bg-neutral-900 hover:bg-neutral-800 text-white text-sm font-semibold rounded-xl transition-colors"
+            >
+              Sign In
+            </Link>
+            <Link
+              to="/signup"
+              className="px-6 py-2.5 bg-[#009973] hover:bg-[#007f5f] text-white text-sm font-semibold rounded-xl transition-colors"
+            >
+              Create Account
+            </Link>
+          </div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-0 sm:space-y-6 w-full max-w-[1720px] mx-auto pb-6 sm:pb-8 font-sans">
+    <div className="space-y-4 sm:space-y-6 w-full max-w-[1720px] mx-auto px-4 sm:px-0 pb-6 sm:pb-8 font-sans">
       
       {/* 1. Header */}
-      <div className="reveal-init bg-white sm:rounded-2xl border-b sm:border border-black/[0.08] px-3.5 py-4 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="reveal-init bg-white sm:rounded-2xl border-b sm:border border-black/[0.08] -mx-4 sm:mx-0 px-4 py-4 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center space-x-2 text-xs font-medium text-neutral-500 mb-1.5">
             <Bookmark className="w-4 h-4 text-[#009973] fill-[#009973]" />
@@ -270,44 +237,7 @@ export default function WatchlistPage() {
             <div className="absolute top-full right-0 left-0 mt-1.5 bg-white rounded-xl border border-black/[0.08] shadow-lg overflow-hidden z-30 divide-y divide-neutral-100 max-h-64 overflow-y-auto">
               {searchResults.map((item, idx) => {
                 const inList = symbols.includes(item.symbol);
-                if (authLoading) {
-    return (
-      <div className="w-full max-w-[1720px] mx-auto py-20 flex flex-col items-center justify-center space-y-3">
-        <BrandedSpinner size="md" />
-        <span className="text-sm font-mono text-neutral-500">Loading watchlist...</span>
-      </div>
-    );
-  }
-
-  if (!user) {
-    return (
-      <div className="bg-white rounded-2xl border border-black/[0.08] p-10 sm:p-12 text-center max-w-lg mx-auto space-y-4 my-8">
-        <div className="w-14 h-14 rounded-2xl bg-[#009973]/10 text-[#009973] flex items-center justify-center mx-auto">
-          <Bookmark className="w-7 h-7" />
-        </div>
-        <h3 className="font-display text-2xl font-semibold text-neutral-900">Sign In to View Watchlist</h3>
-        <p className="text-sm text-neutral-500 leading-relaxed">
-          Save and track your favorite stocks with real-time prices, session changes, and portfolio overlays.
-        </p>
-        <div className="flex items-center justify-center gap-3 pt-2">
-          <Link
-            to="/login?redirect=%2Fwatchlist"
-            className="px-6 py-2.5 bg-neutral-900 hover:bg-neutral-800 text-white text-sm font-semibold rounded-xl transition-colors"
-          >
-            Sign In
-          </Link>
-          <Link
-            to="/signup"
-            className="px-6 py-2.5 bg-[#009973] hover:bg-[#007f5f] text-white text-sm font-semibold rounded-xl transition-colors"
-          >
-            Create Account
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
-  return (
+                return (
                   <div
                     key={idx}
                     className="p-3 hover:bg-neutral-50 flex items-center justify-between text-sm transition-colors"
@@ -397,27 +327,29 @@ export default function WatchlistPage() {
 
   if (!user) {
     return (
-      <div className="bg-white rounded-2xl border border-black/[0.08] p-10 sm:p-12 text-center max-w-lg mx-auto space-y-4 my-8">
-        <div className="w-14 h-14 rounded-2xl bg-[#009973]/10 text-[#009973] flex items-center justify-center mx-auto">
-          <Bookmark className="w-7 h-7" />
-        </div>
-        <h3 className="font-display text-2xl font-semibold text-neutral-900">Sign In to View Watchlist</h3>
-        <p className="text-sm text-neutral-500 leading-relaxed">
-          Save and track your favorite stocks with real-time prices, session changes, and portfolio overlays.
-        </p>
-        <div className="flex items-center justify-center gap-3 pt-2">
-          <Link
-            to="/login?redirect=%2Fwatchlist"
-            className="px-6 py-2.5 bg-neutral-900 hover:bg-neutral-800 text-white text-sm font-semibold rounded-xl transition-colors"
-          >
-            Sign In
-          </Link>
-          <Link
-            to="/signup"
-            className="px-6 py-2.5 bg-[#009973] hover:bg-[#007f5f] text-white text-sm font-semibold rounded-xl transition-colors"
-          >
-            Create Account
-          </Link>
+      <div className="px-4 sm:px-0 py-8">
+        <div className="bg-white rounded-2xl border border-black/[0.08] p-8 sm:p-12 text-center max-w-lg mx-auto space-y-4">
+          <div className="w-14 h-14 rounded-2xl bg-[#009973]/10 text-[#009973] flex items-center justify-center mx-auto">
+            <Bookmark className="w-7 h-7" />
+          </div>
+          <h3 className="font-display text-2xl font-semibold text-neutral-900">Sign In to View Watchlist</h3>
+          <p className="text-sm text-neutral-500 leading-relaxed">
+            Save and track your favorite stocks with real-time prices, session changes, and portfolio overlays.
+          </p>
+          <div className="flex items-center justify-center gap-3 pt-2">
+            <Link
+              to="/login?redirect=%2Fwatchlist"
+              className="px-6 py-2.5 bg-neutral-900 hover:bg-neutral-800 text-white text-sm font-semibold rounded-xl transition-colors"
+            >
+              Sign In
+            </Link>
+            <Link
+              to="/signup"
+              className="px-6 py-2.5 bg-[#009973] hover:bg-[#007f5f] text-white text-sm font-semibold rounded-xl transition-colors"
+            >
+              Create Account
+            </Link>
+          </div>
         </div>
       </div>
     );
@@ -493,27 +425,29 @@ export default function WatchlistPage() {
 
   if (!user) {
     return (
-      <div className="bg-white rounded-2xl border border-black/[0.08] p-10 sm:p-12 text-center max-w-lg mx-auto space-y-4 my-8">
-        <div className="w-14 h-14 rounded-2xl bg-[#009973]/10 text-[#009973] flex items-center justify-center mx-auto">
-          <Bookmark className="w-7 h-7" />
-        </div>
-        <h3 className="font-display text-2xl font-semibold text-neutral-900">Sign In to View Watchlist</h3>
-        <p className="text-sm text-neutral-500 leading-relaxed">
-          Save and track your favorite stocks with real-time prices, session changes, and portfolio overlays.
-        </p>
-        <div className="flex items-center justify-center gap-3 pt-2">
-          <Link
-            to="/login?redirect=%2Fwatchlist"
-            className="px-6 py-2.5 bg-neutral-900 hover:bg-neutral-800 text-white text-sm font-semibold rounded-xl transition-colors"
-          >
-            Sign In
-          </Link>
-          <Link
-            to="/signup"
-            className="px-6 py-2.5 bg-[#009973] hover:bg-[#007f5f] text-white text-sm font-semibold rounded-xl transition-colors"
-          >
-            Create Account
-          </Link>
+      <div className="px-4 sm:px-0 py-8">
+        <div className="bg-white rounded-2xl border border-black/[0.08] p-8 sm:p-12 text-center max-w-lg mx-auto space-y-4">
+          <div className="w-14 h-14 rounded-2xl bg-[#009973]/10 text-[#009973] flex items-center justify-center mx-auto">
+            <Bookmark className="w-7 h-7" />
+          </div>
+          <h3 className="font-display text-2xl font-semibold text-neutral-900">Sign In to View Watchlist</h3>
+          <p className="text-sm text-neutral-500 leading-relaxed">
+            Save and track your favorite stocks with real-time prices, session changes, and portfolio overlays.
+          </p>
+          <div className="flex items-center justify-center gap-3 pt-2">
+            <Link
+              to="/login?redirect=%2Fwatchlist"
+              className="px-6 py-2.5 bg-neutral-900 hover:bg-neutral-800 text-white text-sm font-semibold rounded-xl transition-colors"
+            >
+              Sign In
+            </Link>
+            <Link
+              to="/signup"
+              className="px-6 py-2.5 bg-[#009973] hover:bg-[#007f5f] text-white text-sm font-semibold rounded-xl transition-colors"
+            >
+              Create Account
+            </Link>
+          </div>
         </div>
       </div>
     );

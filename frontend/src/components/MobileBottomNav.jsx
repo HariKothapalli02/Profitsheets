@@ -1,138 +1,126 @@
-import React, { useState, useEffect } from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { 
-  Home, 
-  Compass, 
-  Bookmark, 
-  History, 
-  User
-} from 'lucide-react';
+import React, { useMemo, startTransition } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { getStoredWatchlist } from '../utils/watchlist';
-import { getLastScreenSymbol } from '../utils/recentSearches';
+import MeniscusTabBar from './ui/meniscus-liquid-tab-bar';
 
 export default function MobileBottomNav() {
   const location = useLocation();
+  const navigate = useNavigate();
   const { user } = useAuth();
-  const [watchlistCount, setWatchlistCount] = useState(0);
-  const [lastScreenSymbol, setLastScreenSymbol] = useState(getLastScreenSymbol);
 
-  // Keep watchlist count & last viewed screen synchronized
-  useEffect(() => {
-    const updateCount = () => {
-      const list = getStoredWatchlist();
-      setWatchlistCount(list.length);
-    };
-    const updateLastScreen = () => setLastScreenSymbol(getLastScreenSymbol());
-
-    updateCount();
-    window.addEventListener('watchlist_updated', updateCount);
-    window.addEventListener('last_screen_updated', updateLastScreen);
-    return () => {
-      window.removeEventListener('watchlist_updated', updateCount);
-      window.removeEventListener('last_screen_updated', updateLastScreen);
-    };
-  }, []);
-
-  const navItems = user
+  const items = useMemo(
+    () =>
+      user
     ? [
         {
           label: 'Home',
           to: '/',
-          icon: Home,
-          isActive: location.pathname === '/' || location.pathname === '/markets'
+          accent: '#00d084',
+          icon: (
+            <>
+              <path d="M3.5 10.6 12 3.9l8.5 6.7" />
+              <path d="M5.7 9.2v9.1a1.6 1.6 0 0 0 1.6 1.6h9.4a1.6 1.6 0 0 0 1.6-1.6V9.2" />
+              <path d="M9.9 19.9v-4.8a1.2 1.2 0 0 1 1.2-1.2h1.8a1.2 1.2 0 0 1 1.2 1.2v4.8" />
+            </>
+          )
         },
         {
           label: 'Holdings',
           to: '/holdings',
-          icon: Compass,
-          isActive: location.pathname === '/holdings'
+          accent: '#2dd4bf',
+          icon: (
+            <>
+              <path d="M3 3v18h18" />
+              <path d="m7 14 4-4 3 3 5-6" />
+            </>
+          )
         },
         {
           label: 'Watchlist',
           to: '/watchlist',
-          icon: Bookmark,
-          badge: watchlistCount > 0 ? watchlistCount : null,
-          isActive: location.pathname === '/watchlist'
+          accent: '#38bdf8',
+          icon: (
+            <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z" />
+          )
         },
         {
           label: 'Orders',
           to: '/orders',
-          icon: History,
-          isActive: location.pathname === '/orders' || location.pathname === '/history'
+          accent: '#a78bfa',
+          icon: (
+            <>
+              <rect x="3" y="5" width="18" height="14" rx="2" />
+              <path d="M3 10h18" />
+            </>
+          )
         },
         {
           label: 'Profile',
           to: '/profile',
-          icon: User,
-          isActive: location.pathname === '/profile'
+          accent: '#fbbf24',
+          icon: (
+            <>
+              <circle cx="12" cy="8.5" r="3.7" />
+              <path d="M4.9 20.1a7.35 7.35 0 0 1 14.2 0" />
+            </>
+          )
         }
       ]
     : [
         {
           label: 'Home',
           to: '/',
-          icon: Home,
-          isActive: location.pathname === '/' || location.pathname === '/markets'
+          accent: '#00d084',
+          icon: (
+            <>
+              <path d="M3.5 10.6 12 3.9l8.5 6.7" />
+              <path d="M5.7 9.2v9.1a1.6 1.6 0 0 0 1.6 1.6h9.4a1.6 1.6 0 0 0 1.6-1.6V9.2" />
+              <path d="M9.9 19.9v-4.8a1.2 1.2 0 0 1 1.2-1.2h1.8a1.2 1.2 0 0 1 1.2 1.2v4.8" />
+            </>
+          )
         },
         {
           label: 'Sign In',
           to: '/login',
-          icon: User,
-          isActive: location.pathname === '/login' || location.pathname === '/signup'
+          accent: '#38bdf8',
+          icon: (
+            <>
+              <circle cx="12" cy="8.5" r="3.7" />
+              <path d="M4.9 20.1a7.35 7.35 0 0 1 14.2 0" />
+            </>
+          )
         }
-      ];
+      ],
+    [Boolean(user)]
+  );
+
+  const getIndexForPath = () => {
+    if (location.pathname === '/' || location.pathname === '/markets') return 0;
+    const matchIdx = items.findIndex(
+      (item) => item.to !== '/' && location.pathname.startsWith(item.to)
+    );
+    return matchIdx >= 0 ? matchIdx : 0;
+  };
 
   return (
-    <nav 
-      aria-label="Mobile Navigation Bar"
-      className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-black/[0.08] shadow-[0_-4px_20px_rgba(0,0,0,0.04)] px-2 pt-2 pb-[max(0.6rem,env(safe-area-inset-bottom))] select-none"
-    >
-      <div className={`grid ${user ? 'grid-cols-5' : 'grid-cols-2'} items-center justify-around max-w-md mx-auto`}>
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          const active = item.isActive;
-
-          return (
-            <Link
-              key={item.label}
-              to={item.to}
-              className={`relative flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-colors group ${
-                active 
-                  ? 'text-[#009973]' 
-                  : 'text-neutral-500 hover:text-neutral-800'
-              }`}
-            >
-              <div className="relative flex items-center justify-center">
-                <Icon 
-                  className={`w-[22px] h-[22px] ${
-                    active ? 'stroke-[2.2]' : 'stroke-[1.75]'
-                  }`} 
-                />
-                {item.badge && (
-                  <span className="absolute -top-1.5 -right-2.5 px-1.5 min-w-[17px] h-[17px] rounded-md bg-[#009973] text-white text-[10px] font-mono font-semibold flex items-center justify-center leading-none">
-                    {item.badge}
-                  </span>
-                )}
-              </div>
-
-              <span 
-                className={`text-xs mt-1 transition-colors ${
-                  active ? 'text-[#009973] font-semibold' : 'text-neutral-500 font-medium'
-                }`}
-              >
-                {item.label}
-              </span>
-
-              {/* Subtle active indicator bar */}
-              {active && (
-                <span className="w-4 h-0.5 rounded-full bg-[#009973] mt-0.5" />
-              )}
-            </Link>
-          );
-        })}
+    <div className="md:hidden fixed bottom-2.5 inset-x-0 z-40 px-3 flex justify-center pointer-events-none">
+      <div className="w-full max-w-[460px] pointer-events-auto">
+        <MeniscusTabBar
+          items={items}
+          value={getIndexForPath()}
+          onChange={(idx) => {
+            const target = items[idx]?.to;
+            if (target && target !== location.pathname) {
+              startTransition(() => {
+                navigate(target);
+              });
+            }
+          }}
+          theme="light"
+          height={68}
+          ariaLabel="Mobile Navigation Bar"
+        />
       </div>
-    </nav>
+    </div>
   );
 }
-

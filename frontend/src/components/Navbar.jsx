@@ -315,15 +315,12 @@ export default function Navbar() {
               </div>
             )}
 
-            {/* Mobile Top Profile Icon (2 options: Profile, Logout) */}
-            {user && (
+            {/* Mobile Top Right Auth Action (No Hamburger Menu) */}
+            {user ? (
               <div className="relative md:hidden">
                 <button
                   type="button"
-                  onClick={() => {
-                    setProfileOpen(!profileOpen);
-                    setMobileMenuOpen(false);
-                  }}
+                  onClick={() => setProfileOpen(!profileOpen)}
                   aria-label="Profile menu"
                   className="p-2 rounded-xl border border-black/[0.08] text-neutral-800 hover:bg-neutral-100 transition-colors cursor-pointer"
                 >
@@ -362,19 +359,14 @@ export default function Navbar() {
                   </div>
                 )}
               </div>
+            ) : (
+              <Link
+                to="/login"
+                className="md:hidden px-3.5 py-1.5 rounded-xl text-xs font-semibold text-white bg-[#009973] hover:bg-[#007f5f] transition-colors"
+              >
+                Login
+              </Link>
             )}
-
-            {/* Mobile Hamburger Toggle Button */}
-            <button
-              onClick={() => {
-                setMobileMenuOpen(!mobileMenuOpen);
-                setProfileOpen(false);
-              }}
-              aria-label="Toggle navigation menu"
-              className="md:hidden p-2 rounded-xl text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 transition-colors"
-            >
-              {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-            </button>
           </div>
 
         </div>

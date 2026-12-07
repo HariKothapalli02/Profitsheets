@@ -53,7 +53,7 @@ export default function HoldingsSection({ orders = [], ordersLoading = false }) 
   );
 
   return (
-    <section className="bg-white sm:rounded-2xl border-b sm:border border-black/[0.08] px-3.5 py-4 sm:p-7 space-y-5">
+    <section className="bg-white sm:rounded-2xl border-b sm:border border-black/[0.08] px-4 py-4 sm:p-7 space-y-5">
       {/* Kite Holdings Header & Controls */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 pb-4 border-b border-black/[0.08]">
         <div className="flex items-center gap-3">
@@ -188,7 +188,81 @@ export default function HoldingsSection({ orders = [], ordersLoading = false }) 
           )}
         </div>
       ) : (
-        <div className="overflow-x-auto border border-black/[0.08] rounded-xl bg-white">
+        <>
+          {/* Mobile Kite Holdings Table (3 clear, labeled columns, zero horizontal scroll) */}
+          <div className="md:hidden -mx-4 border-y border-black/[0.08] bg-white">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-black/[0.08] text-xs font-semibold text-neutral-700 bg-[#fafafa]">
+                  <th className="py-2.5 pl-4 pr-2">Instrument ({filteredHoldings.length})</th>
+                  <th className="py-2.5 px-2 text-right">Invested / Cur. val</th>
+                  <th className="py-2.5 pl-2 pr-4 text-right">P&amp;L</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-black/[0.06] text-xs font-mono">
+                {filteredHoldings.map((h) => {
+                  const isGain = h.pnl >= 0;
+                  const currSym = h.currencySymbol || '₹';
+
+                  return (
+                    <tr key={h.symbol} className="hover:bg-[#fafafa] transition-colors">
+                      <td className="py-3 pl-4 pr-2 font-sans align-top">
+                        <Link to={`/company/${h.symbol}`} className="font-semibold text-sm text-neutral-900 hover:text-[#009973] block leading-tight">
+                          {h.symbol}
+                        </Link>
+                        <span className="text-xs font-mono text-neutral-600 block mt-1">
+                          {h.shares} Qty · Avg {currSym}{h.avgPrice.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </span>
+                        <span className="text-xs font-mono text-neutral-600 block mt-0.5">
+                          LTP {currSym}{h.ltp.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </span>
+                      </td>
+                      <td className="py-3 px-2 text-right tabular-nums align-top">
+                        <span className="text-xs text-neutral-600 block">
+                          Inv {currSym}{h.buyValue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </span>
+                        <span className="font-semibold text-neutral-900 block mt-1">
+                          Cur {currSym}{h.currentValue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </span>
+                      </td>
+                      <td className={`py-3 pl-2 pr-4 text-right font-semibold tabular-nums align-top ${isGain ? 'text-[#009973]' : 'text-[#dc2626]'}`}>
+                        <span className="text-sm block">
+                          {isGain ? '+' : '-'}{currSym}{Math.abs(h.pnl).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </span>
+                        <span className="text-xs block mt-1">
+                          {isGain ? '+' : ''}{h.netChgPct.toFixed(2)}%
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+              <tfoot>
+                <tr className="border-t border-black/[0.1] bg-[#fafafa] text-xs font-mono font-semibold">
+                  <td className="py-3 pl-4 pr-2 font-sans text-neutral-900 align-top">Total</td>
+                  <td className="py-3 px-2 text-right text-neutral-900 tabular-nums align-top">
+                    <span className="text-xs text-neutral-600 font-normal block">
+                      Inv ₹{totalInvested.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </span>
+                    <span className="block mt-0.5">
+                      Cur ₹{totalCurrent.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </span>
+                  </td>
+                  <td className={`py-3 pl-2 pr-4 text-right tabular-nums align-top ${isTotalGain ? 'text-[#009973]' : 'text-[#dc2626]'}`}>
+                    <span className="block">
+                      {isTotalGain ? '+' : '-'}₹{Math.abs(totalPnl).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </span>
+                    <span className="text-xs block mt-0.5">
+                      {isTotalGain ? '+' : ''}{totalPnlPct.toFixed(2)}%
+                    </span>
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+
+          {/* Desktop Kite Holdings Table */}
+          <div className="hidden md:block overflow-x-auto border border-black/[0.08] rounded-xl bg-white">
           <table className="w-full min-w-[760px] text-left border-collapse">
             <thead>
               <tr className="border-b border-black/[0.08] text-xs font-semibold text-neutral-900 bg-[#fafafa]">
@@ -285,7 +359,8 @@ export default function HoldingsSection({ orders = [], ordersLoading = false }) 
               </tr>
             </tfoot>
           </table>
-        </div>
+          </div>
+        </>
       )}
     </section>
   );
