@@ -627,11 +627,11 @@ app.get('/api/news/market', async (req, res) => {
 
 // Company-Specific Real Financial News (Google News Live Indian Exchange Feed)
 app.get('/api/stocks/news', async (req, res) => {
-  const { symbol } = req.query;
+  const { symbol, name } = req.query;
   if (!symbol) return res.status(400).json({ error: 'Symbol is required' });
 
   try {
-    const articles = await fetchCompanySpecificNews(symbol);
+    const articles = await fetchCompanySpecificNews(symbol, name);
     res.json(articles);
   } catch (err) {
     console.error('Company news error:', err.message);

@@ -29,6 +29,11 @@ export default function ScrollToTop() {
     if (document.documentElement) {
       document.documentElement.scrollTop = 0;
     }
+
+    const appMain = document.getElementById('app-main-scroll');
+    if (appMain) {
+      appMain.scrollTop = 0;
+    }
     if (document.body) {
       document.body.scrollTop = 0;
     }

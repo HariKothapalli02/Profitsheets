@@ -61,10 +61,10 @@ export default function HoldingsSection({ orders = [], ordersLoading = false }) 
             <Briefcase className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
           <div>
-            <h3 className="font-display text-lg sm:text-xl font-semibold text-neutral-900 tracking-tight">
+            <h3 className="font-display text-lg sm:text-2xl font-bold text-neutral-900 tracking-tight">
               Holdings ({holdings.length})
             </h3>
-            <p className="text-xs sm:text-sm text-neutral-800 mt-0.5">
+            <p className="font-sans text-xs sm:text-sm font-medium text-neutral-600 mt-0.5">
               Live Kite-style equity portfolio valuation &amp; P&amp;L
             </p>
           </div>

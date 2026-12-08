@@ -18,11 +18,22 @@ export default function ScrollManager() {
   useEffect(() => {
     let ticking = false;
 
+    const appMain = document.getElementById('app-main-scroll');
+
     const handleScroll = () => {
       if (!ticking) {
         window.requestAnimationFrame(() => {
-          const totalHeight = document.documentElement.scrollHeight - window.innerHeight;
-          const currentScroll = window.scrollY || window.pageYOffset;
+          const useAppMain =
+            appMain &&
+            appMain.scrollHeight > appMain.clientHeight + 2 &&
+            window.innerWidth < 768;
+
+          const totalHeight = useAppMain
+            ? appMain.scrollHeight - appMain.clientHeight
+            : document.documentElement.scrollHeight - window.innerHeight;
+          const currentScroll = useAppMain
+            ? appMain.scrollTop
+            : window.scrollY || window.pageYOffset;
 
           if (totalHeight > 0) {
             const progress = Math.min(100, Math.max(0, (currentScroll / totalHeight) * 100));
@@ -31,7 +42,7 @@ export default function ScrollManager() {
             setScrollProgress(0);
           }
 
-          setShowScrollTop(currentScroll > 420);
+          setShowScrollTop(currentScroll > 360);
           ticking = false;
         });
         ticking = true;
@@ -39,9 +50,13 @@ export default function ScrollManager() {
     };
 
     window.addEventListener('scroll', handleScroll, { passive: true });
+    if (appMain) appMain.addEventListener('scroll', handleScroll, { passive: true });
     handleScroll();
 
-    return () => window.removeEventListener('scroll', handleScroll);
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      if (appMain) appMain.removeEventListener('scroll', handleScroll);
+    };
   }, [location.pathname]);
 
   // 2. IntersectionObserver + MutationObserver to Reveal Elements Smoothly on Scroll & Async Loads
@@ -120,13 +135,18 @@ export default function ScrollManager() {
   }, [location.pathname]);
 
   const scrollToTop = () => {
+    const appMain = document.getElementById('app-main-scroll');
     try {
+      if (appMain && appMain.scrollTop > 0) {
+        appMain.scrollTo({ top: 0, behavior: 'smooth' });
+      }
       window.scrollTo({
         top: 0,
         left: 0,
         behavior: 'smooth'
       });
     } catch (e) {
+      if (appMain) appMain.scrollTop = 0;
       window.scrollTo(0, 0);
     }
   };
@@ -146,7 +166,7 @@ export default function ScrollManager() {
           type="button"
           onClick={scrollToTop}
           aria-label="Scroll to top of page"
-          className="fixed bottom-36 md:bottom-6 right-4 sm:right-6 z-40 bg-white/95 hover:bg-white text-slate-800 hover:text-emerald-700 text-xs font-semibold px-3 py-2 rounded-full shadow-md border border-slate-200/90 flex items-center gap-1.5 transition-all duration-200 active:scale-95 cursor-pointer backdrop-blur-sm animate-in fade-in slide-in-from-bottom-2"
+          className="fixed bottom-44 md:bottom-6 right-4 sm:right-6 z-40 bg-white/95 hover:bg-white text-slate-800 hover:text-emerald-700 text-xs font-semibold px-3 py-2 rounded-full shadow-md border border-slate-200/90 flex items-center gap-1.5 transition-all duration-200 active:scale-95 cursor-pointer backdrop-blur-sm animate-in fade-in slide-in-from-bottom-2"
         >
           <ChevronUp className="w-4 h-4 text-emerald-600" />
           <span className="hidden sm:inline">Top</span>

@@ -99,7 +99,7 @@ export default function App() {
   }, []);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#fafafa] text-[#171717] font-sans antialiased">
+    <div className="h-[100dvh] md:h-auto md:min-h-screen overflow-hidden md:overflow-visible flex flex-col bg-[#fafafa] text-[#171717] font-sans antialiased">
       {showIntro && (
         <HeroText
           text="PROFITSHEETS"
@@ -139,8 +139,16 @@ export default function App() {
       {!isAuthRoute && <Navbar />}
 
       {/* Main Viewport */}
-      <main className={isAuthRoute ? 'flex-1 w-full' : 'flex-1 w-full max-w-[1720px] mx-auto px-0 sm:px-6 lg:px-8 xl:px-10 pt-0 pb-20 sm:py-6'}>
+      <main
+        id="app-main-scroll"
+        className={
+          isAuthRoute
+            ? 'flex-1 w-full'
+            : 'flex-1 min-h-0 overflow-y-auto md:overflow-visible overscroll-y-contain w-full max-w-[1720px] mx-auto px-0 sm:px-6 lg:px-8 xl:px-10 pt-0 pb-24 sm:py-6'
+        }
+      >
         <Suspense fallback={<div className="py-16 text-center text-sm text-neutral-400">Loading...</div>}>
+          <div key={location.pathname} className="ps-page-enter">
           <Routes>
           {/* 1. Root Homepage */}
           <Route path="/" element={<HomePage />} />
@@ -170,6 +178,7 @@ export default function App() {
           {/* Fallback to homepage */}
           <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          </div>
         </Suspense>
       </main>
 

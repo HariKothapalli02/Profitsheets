@@ -1,52 +1,43 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import axios from 'axios';
-import { 
-  ArrowUpRight, 
-  ArrowDownRight, 
-  Bookmark, 
-  Check, 
-  Zap, 
-  ExternalLink, 
+import {
+  ArrowUpRight,
+  ArrowDownRight,
+  Bookmark,
+  Check,
+  Zap,
+  ExternalLink,
   Info,
   Clock,
   Newspaper,
   Lock,
   ShieldCheck,
   CheckCircle2,
-  TrendingUp,
   FileText,
   Download,
-  BarChart3,
-  PieChart,
-  Building,
   Filter,
-  Layers,
-  ChevronRight,
   ChevronDown,
   ChevronUp,
   Activity
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { useKite } from '../context/KiteContext';
-import { addRecentSearch } from '../utils/recentSearches';
-import { 
-  fetchWatchlist, 
-  addWatchlistSymbol, 
-  removeWatchlistSymbol, 
-  isSymbolInWatchlist 
+import { addRecentSearch, setLastScreenSymbol } from '../utils/recentSearches';
+import {
+  fetchWatchlist,
+  addWatchlistSymbol,
+  removeWatchlistSymbol,
+  isSymbolInWatchlist
 } from '../utils/watchlist';
 import OrderExecutionModal from '../components/OrderExecutionModal';
 import AuthRequiredModal from '../components/AuthRequiredModal';
 import MarketChart from '../components/ui/market-chart';
-import { getLastScreenSymbol, setLastScreenSymbol } from '../utils/recentSearches';
 import { CompanyPageSkeleton } from '../components/LoadingAnimations';
 
 export default function CompanyPage() {
   const { symbol } = useParams();
   const currentSymbol = (symbol || 'LALITHAA').trim().toUpperCase();
   const { user, token, fetchCurrentUser } = useAuth();
-  const { kiteApiKey } = useKite();
 
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -180,7 +171,7 @@ export default function CompanyPage() {
             volume: nextVol
           };
         });
-      } catch (_) {}
+      } catch (_) { }
     };
 
     const intervalId = setInterval(pollLiveQuote, 10000);
@@ -218,13 +209,17 @@ export default function CompanyPage() {
     }
   };
 
-  const fetchCompanyNews = async () => {
+  const fetchCompanyNews = async (companyName = '') => {
     setLoadingNews(true);
     try {
-      const res = await axios.get(`/api/stocks/news?symbol=${encodeURIComponent(currentSymbol)}`);
-      setNews(res.data || []);
+      const qs = companyName
+        ? `symbol=${encodeURIComponent(currentSymbol)}&name=${encodeURIComponent(companyName)}`
+        : `symbol=${encodeURIComponent(currentSymbol)}`;
+      const res = await axios.get(`/api/stocks/news?${qs}`);
+      setNews(Array.isArray(res.data) ? res.data : []);
     } catch (err) {
       console.warn('Failed to load company news:', err);
+      setNews([]);
     } finally {
       setLoadingNews(false);
     }
@@ -278,14 +273,14 @@ export default function CompanyPage() {
           <p className="text-xs text-slate-600">Could not retrieve live quote for symbol {currentSymbol}. Please retry or check your connection.</p>
         </div>
         <div className="flex items-center justify-center gap-3">
-          <button 
+          <button
             onClick={() => fetchCompanyData(0)}
             className="inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-600 text-white rounded-lg text-xs font-semibold hover:bg-emerald-700 transition-colors shadow-sm cursor-pointer"
           >
             Retry Loading
           </button>
-          <Link 
-            to="/" 
+          <Link
+            to="/"
             className="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-100 text-slate-700 rounded-lg text-xs font-semibold hover:bg-slate-200 transition-colors"
           >
             Back to Homepage
@@ -313,13 +308,13 @@ export default function CompanyPage() {
 
   return (
     <div className="space-y-0 sm:space-y-4 w-full max-w-[1720px] mx-auto pb-6 md:pb-8 font-sans">
-      
+
       {/* 1. TOP HEADER & LIVE EXCHANGE TICK CARD */}
       <div className="reveal-init bg-white sm:rounded-2xl border-b sm:border border-black/[0.08] px-4 py-4 sm:p-7 space-y-4 sm:space-y-5">
-        
+
         {/* Main Header Container */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6 pb-4 sm:pb-6 border-b border-black/[0.06]">
-          
+
           {/* Left Column: Identity & Badges */}
           <div className="flex items-start space-x-3.5 sm:space-x-4 min-w-0">
             <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-[#fafafa] border border-black/[0.08] text-neutral-900 flex items-center justify-center font-semibold text-base sm:text-lg shrink-0 select-none">
@@ -362,7 +357,7 @@ export default function CompanyPage() {
 
           {/* Right Column: Price Display & Quick Trade Actions */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between md:justify-end gap-3.5 sm:gap-5 shrink-0 pt-3 md:pt-0 border-t md:border-t-0 border-black/[0.06]">
-            
+
             {/* Live Price Block & Follow Button */}
             <div className="flex items-center justify-between sm:justify-end gap-3.5 w-full sm:w-auto">
               <div className="text-left sm:text-right">
@@ -370,11 +365,10 @@ export default function CompanyPage() {
                   <span className="text-2xl sm:text-3xl lg:text-4xl font-semibold text-neutral-900 tracking-tight tabular-nums">
                     {currencySymbol}{Number(data.currentPrice).toLocaleString(isUSD ? 'en-US' : 'en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </span>
-                  <span className={`inline-flex items-center gap-0.5 text-xs sm:text-sm font-semibold px-2.5 py-0.5 rounded-lg tabular-nums ${
-                    isPositive 
-                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/80' 
+                  <span className={`inline-flex items-center gap-0.5 text-xs sm:text-sm font-semibold px-2.5 py-0.5 rounded-lg tabular-nums ${isPositive
+                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/80'
                       : 'bg-rose-50 text-rose-700 border border-rose-200/80'
-                  }`}>
+                    }`}>
                     {isPositive ? <ArrowUpRight className="w-4 h-4" /> : <ArrowDownRight className="w-4 h-4" />}
                     {isPositive ? '+' : ''}{data.changePercent || '0.00'}%
                   </span>
@@ -388,11 +382,10 @@ export default function CompanyPage() {
               <button
                 onClick={handleToggleWatchlist}
                 aria-label={isWatchlisted ? `Unfollow ${data.symbol}` : `Follow ${data.symbol}`}
-                className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer select-none shrink-0 ${
-                  isWatchlisted
+                className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer select-none shrink-0 ${isWatchlisted
                     ? 'bg-neutral-900 hover:bg-neutral-800 text-white border border-neutral-900'
                     : 'bg-white hover:bg-neutral-50 text-neutral-700 hover:text-neutral-900 border border-black/[0.15]'
-                }`}
+                  }`}
               >
                 {isWatchlisted ? (
                   <>
@@ -532,13 +525,12 @@ export default function CompanyPage() {
                     <span className="text-xs font-bold uppercase tracking-wider text-slate-900">
                       Overnight Gap:
                     </span>
-                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs sm:text-xs font-mono font-bold border ${
-                      isGapUp 
-                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200' 
-                        : isGapDown 
-                        ? 'bg-rose-50 text-rose-700 border-rose-200' 
-                        : 'bg-slate-50 text-slate-700 border-slate-200'
-                    }`}>
+                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs sm:text-xs font-mono font-bold border ${isGapUp
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : isGapDown
+                          ? 'bg-rose-50 text-rose-700 border-rose-200'
+                          : 'bg-slate-50 text-slate-700 border-slate-200'
+                      }`}>
                       {isGapUp ? <ArrowUpRight className="w-3 h-3" /> : isGapDown ? <ArrowDownRight className="w-3 h-3" /> : null}
                       {isGapUp ? `+${currencySymbol}${gap.toFixed(2)} (+${gapPct}%) Gap Up` : isGapDown ? `-${currencySymbol}${Math.abs(gap).toFixed(2)} (${gapPct}%) Gap Down` : 'Flat Open (0.00%)'}
                     </span>
@@ -548,19 +540,17 @@ export default function CompanyPage() {
 
               {/* Dual Session Comparison Grid */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                
+
                 {/* 1. TODAY'S CARD */}
-                <div className={`py-2 sm:p-4 sm:rounded-xl sm:border transition-all ${
-                  tStats.isBullish 
-                    ? 'sm:bg-gradient-to-b sm:from-emerald-50/30 sm:to-white sm:border-emerald-200/80 sm:shadow-xs' 
+                <div className={`py-2 sm:p-4 sm:rounded-xl sm:border transition-all ${tStats.isBullish
+                    ? 'sm:bg-gradient-to-b sm:from-emerald-50/30 sm:to-white sm:border-emerald-200/80 sm:shadow-xs'
                     : 'sm:bg-gradient-to-b sm:from-rose-50/30 sm:to-white sm:border-rose-200/80 sm:shadow-xs'
-                }`}>
+                  }`}>
                   {/* Card Title & Badges */}
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                     <div className="flex items-center gap-2">
-                      <span className={`px-2 py-0.5 rounded-md text-xs font-black uppercase tracking-wider ${
-                        tStats.isBullish ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'
-                      }`}>
+                      <span className={`px-2 py-0.5 rounded-md text-xs font-black uppercase tracking-wider ${tStats.isBullish ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'
+                        }`}>
                         Today
                       </span>
                       <span className="text-xs font-bold text-slate-600">
@@ -570,9 +560,8 @@ export default function CompanyPage() {
 
                     <div className="flex items-center gap-1.5 font-mono text-xs">
                       <span className="hidden sm:inline text-xs text-slate-900 uppercase font-sans font-semibold">Intraday:</span>
-                      <span className={`font-bold px-2 py-0.5 rounded-md ${
-                        tStats.isBullish ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
-                      }`}>
+                      <span className={`font-bold px-2 py-0.5 rounded-md ${tStats.isBullish ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
+                        }`}>
                         {tStats.diff >= 0 ? '+' : ''}{tStats.diff.toFixed(2)} ({tStats.movePct}%)
                       </span>
                     </div>
@@ -600,9 +589,8 @@ export default function CompanyPage() {
                     </div>
                     <div className="bg-white/90 p-1.5 sm:p-2 rounded-lg border border-slate-200/70 text-center">
                       <span className="text-xs sm:text-xs font-bold text-slate-900 uppercase tracking-wider block">LTP</span>
-                      <span className={`font-mono font-black text-xs sm:text-sm block mt-0.5 tabular-nums truncate ${
-                        tStats.isBullish ? 'text-emerald-600' : 'text-rose-600'
-                      }`}>
+                      <span className={`font-mono font-black text-xs sm:text-sm block mt-0.5 tabular-nums truncate ${tStats.isBullish ? 'text-emerald-600' : 'text-rose-600'
+                        }`}>
                         {currencySymbol}{tClose.toFixed(2)}
                       </span>
                     </div>
@@ -620,17 +608,16 @@ export default function CompanyPage() {
 
                     <div className="relative h-2.5 bg-slate-200/80 rounded-full overflow-visible">
                       {/* Body Bar */}
-                      <div 
-                        className={`absolute top-0 bottom-0 rounded-full transition-all duration-300 ${
-                          tStats.isBullish ? 'bg-emerald-500 shadow-xs' : 'bg-rose-500 shadow-xs'
-                        }`}
+                      <div
+                        className={`absolute top-0 bottom-0 rounded-full transition-all duration-300 ${tStats.isBullish ? 'bg-emerald-500 shadow-xs' : 'bg-rose-500 shadow-xs'
+                          }`}
                         style={{
                           left: `${tStats.bodyLeft}%`,
                           width: `${tStats.bodyWidth}%`
                         }}
                       />
                       {/* Pin Marker for Current Price / Close */}
-                      <div 
+                      <div
                         className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-4 h-4 rounded-full bg-slate-900 border-2 border-white shadow-md z-10"
                         style={{ left: `${tStats.pinPos}%` }}
                         title={`LTP: ${currencySymbol}${tClose.toFixed(2)}`}
@@ -668,9 +655,8 @@ export default function CompanyPage() {
 
                     <div className="flex items-center gap-1.5 font-mono text-xs">
                       <span className="hidden sm:inline text-xs text-slate-900 uppercase font-sans font-semibold">Change:</span>
-                      <span className={`font-bold px-2 py-0.5 rounded-md ${
-                        yStats.isBullish ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
-                      }`}>
+                      <span className={`font-bold px-2 py-0.5 rounded-md ${yStats.isBullish ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
+                        }`}>
                         {yStats.diff >= 0 ? '+' : ''}{yStats.diff.toFixed(2)} ({yStats.movePct}%)
                       </span>
                     </div>
@@ -716,17 +702,16 @@ export default function CompanyPage() {
 
                     <div className="relative h-2.5 bg-slate-200/80 rounded-full overflow-visible">
                       {/* Body Bar */}
-                      <div 
-                        className={`absolute top-0 bottom-0 rounded-full transition-all duration-300 ${
-                          yStats.isBullish ? 'bg-emerald-500 shadow-xs' : 'bg-rose-500 shadow-xs'
-                        }`}
+                      <div
+                        className={`absolute top-0 bottom-0 rounded-full transition-all duration-300 ${yStats.isBullish ? 'bg-emerald-500 shadow-xs' : 'bg-rose-500 shadow-xs'
+                          }`}
                         style={{
                           left: `${yStats.bodyLeft}%`,
                           width: `${yStats.bodyWidth}%`
                         }}
                       />
                       {/* Pin Marker for Settlement Close */}
-                      <div 
+                      <div
                         className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-4 h-4 rounded-full bg-slate-700 border-2 border-white shadow-md z-10"
                         style={{ left: `${yStats.pinPos}%` }}
                         title={`Settled Close: ${currencySymbol}${yClose.toFixed(2)}`}
@@ -806,14 +791,14 @@ export default function CompanyPage() {
           data={
             chartCandles.length > 0 && data?.currentPrice != null
               ? [
-                  ...chartCandles.slice(0, -1),
-                  {
-                    ...chartCandles[chartCandles.length - 1],
-                    close: Number(data.currentPrice),
-                    high: Math.max(chartCandles[chartCandles.length - 1].high, Number(data.currentPrice)),
-                    low: Math.min(chartCandles[chartCandles.length - 1].low, Number(data.currentPrice))
-                  }
-                ]
+                ...chartCandles.slice(0, -1),
+                {
+                  ...chartCandles[chartCandles.length - 1],
+                  close: Number(data.currentPrice),
+                  high: Math.max(chartCandles[chartCandles.length - 1].high, Number(data.currentPrice)),
+                  low: Math.min(chartCandles[chartCandles.length - 1].low, Number(data.currentPrice))
+                }
+              ]
               : chartCandles
           }
           symbol={data.symbol}
@@ -828,7 +813,7 @@ export default function CompanyPage() {
 
       {/* 5. AUDITED FINANCIAL STATEMENTS & OFFICIAL BSE FILINGS (SCREENER COMPREHENSIVE SUITE) */}
       <div className="reveal-init bg-white sm:rounded-xl border-b sm:border border-slate-200/90 sm:shadow-xs px-4 py-4 sm:p-6 space-y-4 sm:space-y-5">
-        
+
         {/* Navigation Tabs */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-3">
           <div className="flex items-center space-x-1 overflow-x-auto no-scrollbar pb-1 max-w-full whitespace-nowrap">
@@ -844,11 +829,10 @@ export default function CompanyPage() {
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
-                  activeTab === tab.id
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${activeTab === tab.id
                     ? 'bg-slate-900 text-white shadow-2xs'
                     : 'text-slate-900 hover:text-slate-900 hover:bg-slate-100'
-                }`}
+                  }`}
               >
                 {tab.label}
               </button>
@@ -1101,7 +1085,7 @@ export default function CompanyPage() {
         {activeTab === 'ratios' && (
           <div className="space-y-4 animate-in fade-in duration-150">
             <h3 className="text-xs font-bold text-slate-900">Key Valuation & Operational Ratios</h3>
-            
+
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 text-xs">
               <div className="p-3 rounded-lg border border-slate-200 bg-slate-50/60 space-y-1">
                 <span className="text-xs text-slate-900 uppercase font-bold block">ROCE %</span>
@@ -1185,11 +1169,10 @@ export default function CompanyPage() {
                   <button
                     key={cat}
                     onClick={() => setBseCategoryFilter(cat)}
-                    className={`px-2.5 py-1 rounded-md border transition-colors cursor-pointer ${
-                      bseCategoryFilter === cat
+                    className={`px-2.5 py-1 rounded-md border transition-colors cursor-pointer ${bseCategoryFilter === cat
                         ? 'bg-emerald-600 text-white border-emerald-600'
                         : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-                    }`}
+                      }`}
                   >
                     {cat}
                   </button>
@@ -1217,12 +1200,11 @@ export default function CompanyPage() {
                   <div key={idx} className="px-3.5 py-3 sm:p-3.5 hover:bg-slate-50 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 text-xs">
                     <div className="space-y-1 min-w-0 flex-1">
                       <div className="flex items-center gap-2">
-                        <span className={`px-2 py-0.5 rounded text-xs font-bold uppercase tracking-wider font-mono ${
-                          item.type === 'Investor Presentation' ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' :
-                          item.type === 'Concall Transcript' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
-                          item.type === 'Financial Results' ? 'bg-amber-50 text-amber-700 border border-amber-200' :
-                          'bg-slate-100 text-slate-600'
-                        }`}>
+                        <span className={`px-2 py-0.5 rounded text-xs font-bold uppercase tracking-wider font-mono ${item.type === 'Investor Presentation' ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' :
+                            item.type === 'Concall Transcript' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
+                              item.type === 'Financial Results' ? 'bg-amber-50 text-amber-700 border border-amber-200' :
+                                'bg-slate-100 text-slate-600'
+                          }`}>
                           {item.type}
                         </span>
                         <span className="text-xs text-slate-500 font-mono flex items-center gap-1">
@@ -1368,7 +1350,7 @@ export default function CompanyPage() {
                         {item.dateStr}
                       </span>
                     </div>
-                    <h3 className="text-xs font-bold text-slate-600 group-hover:text-emerald-700 transition-colors leading-snug line-clamp-2">
+                    <h3 className="text-xs font-bold text-slate-900 group-hover:text-emerald-700 transition-colors leading-snug line-clamp-2">
                       {item.title}
                     </h3>
                     <p className="text-xs text-slate-600 line-clamp-3 leading-relaxed">
@@ -1444,9 +1426,9 @@ export default function CompanyPage() {
         </div>
       )}
 
-      {/* Mobile Sticky Quick-Trade Bar (Docked right above MobileBottomNav, collapsible via right-side arrow) */}
+      {/* Mobile Sticky Quick-Trade Bar (Docked cleanly above MeniscusTabBar) */}
       {showQuickTrade ? (
-        <div className="md:hidden fixed bottom-[calc(68px+env(safe-area-inset-bottom))] left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200/90 px-3 py-2 flex items-center justify-between gap-2 shadow-[0_-2px_10px_rgba(0,0,0,0.04)] select-none">
+        <div className="md:hidden fixed bottom-[calc(112px+env(safe-area-inset-bottom))] left-3 right-3 z-30 bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-2xl px-3.5 py-2 flex items-center justify-between gap-2 shadow-lg select-none">
           <div className="min-w-0">
             <div className="flex items-baseline gap-1.5 font-mono">
               <span className="text-sm font-black text-slate-900 tabular-nums">
@@ -1462,7 +1444,7 @@ export default function CompanyPage() {
             <button
               type="button"
               onClick={() => handleOpenOrder('BUY')}
-              className="px-3.5 py-1.5 rounded-lg bg-[#00965e] hover:bg-[#007f50] active:scale-[0.98] text-white font-bold text-xs tracking-wider shadow-xs flex items-center gap-1 cursor-pointer transition-transform"
+              className="px-3.5 py-1.5 rounded-lg bg-[#00965e] hover:bg-[#007f50] active:scale-[0.98] text-white font-bold text-xs tracking-wider shadow-sm flex items-center gap-1 cursor-pointer transition-transform"
             >
               <ArrowUpRight className="w-3.5 h-3.5" />
               <span>BUY</span>
@@ -1470,7 +1452,7 @@ export default function CompanyPage() {
             <button
               type="button"
               onClick={() => handleOpenOrder('SELL')}
-              className="px-3.5 py-1.5 rounded-lg bg-[#df1d44] hover:bg-[#c21437] active:scale-[0.98] text-white font-bold text-xs tracking-wider shadow-xs flex items-center gap-1 cursor-pointer transition-transform"
+              className="px-3.5 py-1.5 rounded-lg bg-[#df1d44] hover:bg-[#c21437] active:scale-[0.98] text-white font-bold text-xs tracking-wider shadow-sm flex items-center gap-1 cursor-pointer transition-transform"
             >
               <ArrowDownRight className="w-3.5 h-3.5" />
               <span>SELL</span>
@@ -1490,7 +1472,7 @@ export default function CompanyPage() {
           type="button"
           onClick={() => setShowQuickTrade(true)}
           aria-label="Show quick trade bar"
-          className="md:hidden fixed bottom-[calc(76px+env(safe-area-inset-bottom))] right-4 z-30 px-3 py-1.5 rounded-full bg-slate-900 text-white shadow-md flex items-center gap-1 text-xs font-semibold hover:bg-slate-800 cursor-pointer"
+          className="md:hidden fixed bottom-[calc(112px+env(safe-area-inset-bottom))] right-4 z-30 px-3.5 py-2 rounded-full bg-slate-900 text-white shadow-lg flex items-center gap-1 text-xs font-semibold hover:bg-slate-800 cursor-pointer"
         >
           <span>Trade</span>
           <ChevronUp className="w-3.5 h-3.5" />
