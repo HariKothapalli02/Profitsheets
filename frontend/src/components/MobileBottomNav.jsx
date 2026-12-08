@@ -1,4 +1,4 @@
-import React, { useMemo, startTransition } from 'react';
+import React, { useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import MeniscusTabBar from './ui/meniscus-liquid-tab-bar';
@@ -103,7 +103,7 @@ export default function MobileBottomNav() {
   };
 
   return (
-    <div className="md:hidden fixed bottom-2.5 inset-x-0 z-40 px-3 flex justify-center pointer-events-none">
+    <div className="md:hidden fixed bottom-2.5 inset-x-0 z-50 px-3 flex justify-center pointer-events-none">
       <div className="w-full max-w-[460px] pointer-events-auto">
         <MeniscusTabBar
           items={items}
@@ -111,9 +111,7 @@ export default function MobileBottomNav() {
           onChange={(idx) => {
             const target = items[idx]?.to;
             if (target && target !== location.pathname) {
-              startTransition(() => {
-                navigate(target);
-              });
+              navigate(target);
             }
           }}
           theme="light"

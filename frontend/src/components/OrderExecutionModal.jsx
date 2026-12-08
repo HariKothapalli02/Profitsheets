@@ -902,8 +902,23 @@ export default function OrderExecutionModal({
                 )}
               </div>
 
-              {/* Market Status & AMO Auto-Detection Banner */}
-              {isIndian && (
+              {/* Market Status & Execution Session Banner */}
+              {executionMode === 'DEMO' ? (
+                <div className="p-2.5 rounded-xl border bg-emerald-50/80 border-emerald-200 text-emerald-900 flex items-center justify-between text-xs transition-colors">
+                  <div className="flex items-center gap-2">
+                    <span className="relative flex h-2 w-2">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                      <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                    </span>
+                    <span className="font-semibold text-[11px] sm:text-xs">
+                      Demo Mode • Instant 24/7 Paper Execution
+                    </span>
+                  </div>
+                  <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded border bg-emerald-100/70 border-emerald-300 text-emerald-800">
+                    INSTANT
+                  </span>
+                </div>
+              ) : isIndian && (
                 <div className={`p-2.5 rounded-xl border flex items-center justify-between text-xs transition-colors ${
                   marketSession.isOpen 
                     ? 'bg-emerald-50/80 border-emerald-200 text-emerald-900' 

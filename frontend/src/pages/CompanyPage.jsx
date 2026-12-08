@@ -132,11 +132,20 @@ export default function CompanyPage() {
       return;
     }
 
+    let rafId = 0;
     const checkVisibility = () => {
+      rafId = 0;
       const vh = window.innerHeight || document.documentElement.clientHeight || 800;
       const topRect = topEl.getBoundingClientRect();
       const topVisible = topRect.bottom > 72 && topRect.top < vh - 96;
-      setIsTopTradeHidden(!topVisible);
+      const nextHidden = !topVisible;
+      setIsTopTradeHidden((prev) => (prev !== nextHidden ? nextHidden : prev));
+    };
+
+    const scheduleCheck = () => {
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(checkVisibility);
+      }
     };
 
     checkVisibility();
@@ -145,19 +154,20 @@ export default function CompanyPage() {
     let observer = null;
     if (typeof IntersectionObserver !== 'undefined') {
       observer = new IntersectionObserver(
-        () => checkVisibility(),
+        scheduleCheck,
         { root: mainScroller || null, threshold: [0, 0.1, 1] }
       );
       observer.observe(topEl);
     }
 
-    document.addEventListener('scroll', checkVisibility, { capture: true, passive: true });
-    window.addEventListener('resize', checkVisibility, { passive: true });
+    document.addEventListener('scroll', scheduleCheck, { capture: true, passive: true });
+    window.addEventListener('resize', scheduleCheck, { passive: true });
 
     return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
       if (observer) observer.disconnect();
-      document.removeEventListener('scroll', checkVisibility, { capture: true });
-      window.removeEventListener('resize', checkVisibility);
+      document.removeEventListener('scroll', scheduleCheck, { capture: true });
+      window.removeEventListener('resize', scheduleCheck);
     };
   }, [loading, data?.symbol]);
 
@@ -1431,7 +1441,7 @@ export default function CompanyPage() {
       {/* Mobile Sticky Quick-Trade Bar (Portaled to body so it stays fixed above MeniscusTabBar everywhere) */}
       {typeof document !== 'undefined' && isTopTradeHidden && createPortal(
         showQuickTrade ? (
-          <div className="md:hidden fixed bottom-[calc(104px+env(safe-area-inset-bottom))] left-3 right-3 z-40 bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-2xl px-3.5 py-2 flex items-center justify-between gap-2 shadow-lg select-none animate-in fade-in slide-in-from-bottom-3 duration-200">
+          <div className="md:hidden fixed bottom-[calc(104px+env(safe-area-inset-bottom))] left-3 right-3 z-40 bg-white border border-slate-200/90 rounded-2xl px-3.5 py-2 flex items-center justify-between gap-2 shadow-lg select-none">
             <div className="min-w-0">
               <div className="flex items-baseline gap-1.5 font-mono">
                 <span className="text-sm font-black text-slate-900 tabular-nums">
