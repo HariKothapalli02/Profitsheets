@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useParams, Link } from 'react-router-dom';
 import axios from 'axios';
 import {
@@ -33,6 +34,7 @@ import OrderExecutionModal from '../components/OrderExecutionModal';
 import AuthRequiredModal from '../components/AuthRequiredModal';
 import MarketChart from '../components/ui/market-chart';
 import { CompanyPageSkeleton } from '../components/LoadingAnimations';
+import GoogleAdSlot from '../components/GoogleAdSlot';
 
 export default function CompanyPage() {
   const { symbol } = useParams();
@@ -63,6 +65,8 @@ export default function CompanyPage() {
   // Toast feedback state
   const [toast, setToast] = useState(null);
   const [showQuickTrade, setShowQuickTrade] = useState(true);
+  const [isTopTradeHidden, setIsTopTradeHidden] = useState(false);
+  const topTradeRef = useRef(null);
 
   const showToast = (message, type = 'success') => {
     setToast({ message, type });
@@ -120,6 +124,42 @@ export default function CompanyPage() {
       setChartStatus('error');
     }
   };
+
+  useEffect(() => {
+    const topEl = topTradeRef.current;
+    if (!topEl) {
+      setIsTopTradeHidden(false);
+      return;
+    }
+
+    const checkVisibility = () => {
+      const vh = window.innerHeight || document.documentElement.clientHeight || 800;
+      const topRect = topEl.getBoundingClientRect();
+      const topVisible = topRect.bottom > 72 && topRect.top < vh - 96;
+      setIsTopTradeHidden(!topVisible);
+    };
+
+    checkVisibility();
+
+    const mainScroller = document.getElementById('app-main-scroll');
+    let observer = null;
+    if (typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver(
+        () => checkVisibility(),
+        { root: mainScroller || null, threshold: [0, 0.1, 1] }
+      );
+      observer.observe(topEl);
+    }
+
+    document.addEventListener('scroll', checkVisibility, { capture: true, passive: true });
+    window.addEventListener('resize', checkVisibility, { passive: true });
+
+    return () => {
+      if (observer) observer.disconnect();
+      document.removeEventListener('scroll', checkVisibility, { capture: true });
+      window.removeEventListener('resize', checkVisibility);
+    };
+  }, [loading, data?.symbol]);
 
   useEffect(() => {
     fetchCompanyData();
@@ -323,7 +363,7 @@ export default function CompanyPage() {
 
             <div className="space-y-1.5 min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="font-display text-xl sm:text-3xl lg:text-[34px] font-semibold text-neutral-900 tracking-tight leading-tight">
+                <h1 className="font-display text-xl sm:text-3xl lg:text-[34px] font-bold text-neutral-900 tracking-tight leading-tight">
                   {data.name}
                 </h1>
                 <span className="text-xs sm:text-sm font-semibold text-neutral-600 bg-neutral-100 px-2.5 py-0.5 rounded-lg border border-black/[0.06]">
@@ -403,7 +443,7 @@ export default function CompanyPage() {
             </div>
 
             {/* Quick Action Buttons Group */}
-            <div className="grid grid-cols-2 gap-2.5 w-full sm:w-auto sm:flex sm:items-center">
+            <div ref={topTradeRef} className="grid grid-cols-2 gap-2.5 w-full sm:w-auto sm:flex sm:items-center">
               <button
                 type="button"
                 onClick={() => handleOpenOrder('BUY')}
@@ -740,51 +780,6 @@ export default function CompanyPage() {
         })()}
       </div>
 
-      {/* 3. ORDER EXECUTION TERMINAL */}
-      <div className="bg-white sm:rounded-xl border-b sm:border border-slate-200/90 px-3.5 py-3.5 sm:p-5 sm:shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
-        <div className="flex items-center space-x-3 sm:space-x-3.5 min-w-0">
-          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0 border border-slate-200">
-            <Zap className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-600" />
-          </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-              <h2 className="text-xs sm:text-sm font-bold text-slate-900 tracking-tight">
-                Trade Terminal • NSE: {data.symbol}
-              </h2>
-              {!user && (
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-md text-xs sm:text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200">
-                  <Lock className="w-2.5 h-2.5" />
-                  Sign In Required
-                </span>
-              )}
-            </div>
-            <p className="text-xs text-slate-600 mt-0.5 leading-snug">
-              Instant equity execution (CNC / MIS) with real-time portfolio logging
-            </p>
-          </div>
-        </div>
-
-        <div className="hidden sm:flex sm:items-center sm:space-x-3 shrink-0">
-          <button
-            type="button"
-            onClick={() => handleOpenOrder('BUY')}
-            className="inline-flex items-center justify-center gap-1.5 px-4 sm:px-5 py-2 rounded-lg bg-[#00965e] hover:bg-[#007f50] active:scale-[0.98] text-white font-bold text-xs tracking-wide shadow-xs transition-all cursor-pointer min-h-[38px] sm:min-h-[42px]"
-          >
-            {!user ? <Lock className="w-3.5 h-3.5 opacity-80" /> : <ArrowUpRight className="w-4 h-4" />}
-            <span>BUY</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleOpenOrder('SELL')}
-            className="inline-flex items-center justify-center gap-1.5 px-4 sm:px-5 py-2 rounded-lg bg-[#df1d44] hover:bg-[#c21437] active:scale-[0.98] text-white font-bold text-xs tracking-wide shadow-xs transition-all cursor-pointer min-h-[38px] sm:min-h-[42px]"
-          >
-            {!user ? <Lock className="w-3.5 h-3.5 opacity-80" /> : <ArrowDownRight className="w-4 h-4" />}
-            <span>SELL</span>
-          </button>
-        </div>
-      </div>
-
       {/* 4. REAL INTERACTIVE MARKET CHART WITH ANIMATED PRICE & ROLLING VALUES */}
       <div id="chart-section" className="reveal-init bg-white sm:rounded-2xl border-b sm:border border-black/[0.08] px-4 py-4 sm:p-6">
         <MarketChart
@@ -810,6 +805,9 @@ export default function CompanyPage() {
           onRetry={fetchCompanyCandles}
         />
       </div>
+
+      {/* Ad Slot: Between Price Chart and Financial Statements */}
+      <GoogleAdSlot variant="leaderboard" slotLabel="Company Chart Sponsor" className="px-3 sm:px-0" />
 
       {/* 5. AUDITED FINANCIAL STATEMENTS & OFFICIAL BSE FILINGS (SCREENER COMPREHENSIVE SUITE) */}
       <div className="reveal-init bg-white sm:rounded-xl border-b sm:border border-slate-200/90 sm:shadow-xs px-4 py-4 sm:p-6 space-y-4 sm:space-y-5">
@@ -1290,6 +1288,10 @@ export default function CompanyPage() {
 
       </div>
 
+      {/* Ad Slot: Between Financial Statements and Company News */}
+      <GoogleAdSlot variant="rectangle" slotLabel="Equity Research Sponsor" className="md:hidden px-3" />
+      <GoogleAdSlot variant="billboard" slotLabel="Equity Research Sponsor" className="hidden md:flex" />
+
       {/* 6. COMPANY SPECIFIC REAL-TIME NEWS STREAM */}
       <div className="bg-white sm:rounded-xl border-b sm:border border-slate-200/90 px-4 py-4 sm:p-6 sm:shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
@@ -1426,57 +1428,60 @@ export default function CompanyPage() {
         </div>
       )}
 
-      {/* Mobile Sticky Quick-Trade Bar (Docked cleanly above MeniscusTabBar) */}
-      {showQuickTrade ? (
-        <div className="md:hidden fixed bottom-[calc(112px+env(safe-area-inset-bottom))] left-3 right-3 z-30 bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-2xl px-3.5 py-2 flex items-center justify-between gap-2 shadow-lg select-none">
-          <div className="min-w-0">
-            <div className="flex items-baseline gap-1.5 font-mono">
-              <span className="text-sm font-black text-slate-900 tabular-nums">
-                {currencySymbol}{Number(data.currentPrice).toLocaleString(isUSD ? 'en-US' : 'en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-              </span>
-              <span className={`text-xs font-bold ${isPositive ? 'text-emerald-600' : 'text-rose-600'}`}>
-                {isPositive ? '+' : ''}{data.changePercent || '0.00'}%
-              </span>
+      {/* Mobile Sticky Quick-Trade Bar (Portaled to body so it stays fixed above MeniscusTabBar everywhere) */}
+      {typeof document !== 'undefined' && isTopTradeHidden && createPortal(
+        showQuickTrade ? (
+          <div className="md:hidden fixed bottom-[calc(104px+env(safe-area-inset-bottom))] left-3 right-3 z-40 bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-2xl px-3.5 py-2 flex items-center justify-between gap-2 shadow-lg select-none animate-in fade-in slide-in-from-bottom-3 duration-200">
+            <div className="min-w-0">
+              <div className="flex items-baseline gap-1.5 font-mono">
+                <span className="text-sm font-black text-slate-900 tabular-nums">
+                  {currencySymbol}{Number(data.currentPrice).toLocaleString(isUSD ? 'en-US' : 'en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </span>
+                <span className={`text-xs font-bold ${isPositive ? 'text-emerald-600' : 'text-rose-600'}`}>
+                  {isPositive ? '+' : ''}{data.changePercent || '0.00'}%
+                </span>
+              </div>
+              <span className="text-xs text-slate-600 font-mono block truncate">{data.symbol} • {data.exchange || 'NSE'}</span>
             </div>
-            <span className="text-xs text-slate-600 font-mono block truncate">{data.symbol} • {data.exchange || 'NSE'}</span>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => handleOpenOrder('BUY')}
+                className="px-3.5 py-1.5 rounded-lg bg-[#00965e] hover:bg-[#007f50] active:scale-[0.98] text-white font-bold text-xs tracking-wider shadow-sm flex items-center gap-1 cursor-pointer transition-transform"
+              >
+                <ArrowUpRight className="w-3.5 h-3.5" />
+                <span>BUY</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleOpenOrder('SELL')}
+                className="px-3.5 py-1.5 rounded-lg bg-[#df1d44] hover:bg-[#c21437] active:scale-[0.98] text-white font-bold text-xs tracking-wider shadow-sm flex items-center gap-1 cursor-pointer transition-transform"
+              >
+                <ArrowDownRight className="w-3.5 h-3.5" />
+                <span>SELL</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowQuickTrade(false)}
+                aria-label="Hide quick trade bar"
+                className="p-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 cursor-pointer"
+              >
+                <ChevronDown className="w-4 h-4" />
+              </button>
+            </div>
           </div>
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => handleOpenOrder('BUY')}
-              className="px-3.5 py-1.5 rounded-lg bg-[#00965e] hover:bg-[#007f50] active:scale-[0.98] text-white font-bold text-xs tracking-wider shadow-sm flex items-center gap-1 cursor-pointer transition-transform"
-            >
-              <ArrowUpRight className="w-3.5 h-3.5" />
-              <span>BUY</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleOpenOrder('SELL')}
-              className="px-3.5 py-1.5 rounded-lg bg-[#df1d44] hover:bg-[#c21437] active:scale-[0.98] text-white font-bold text-xs tracking-wider shadow-sm flex items-center gap-1 cursor-pointer transition-transform"
-            >
-              <ArrowDownRight className="w-3.5 h-3.5" />
-              <span>SELL</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowQuickTrade(false)}
-              aria-label="Hide quick trade bar"
-              className="p-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 cursor-pointer"
-            >
-              <ChevronDown className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-      ) : (
-        <button
-          type="button"
-          onClick={() => setShowQuickTrade(true)}
-          aria-label="Show quick trade bar"
-          className="md:hidden fixed bottom-[calc(112px+env(safe-area-inset-bottom))] right-4 z-30 px-3.5 py-2 rounded-full bg-slate-900 text-white shadow-lg flex items-center gap-1 text-xs font-semibold hover:bg-slate-800 cursor-pointer"
-        >
-          <span>Trade</span>
-          <ChevronUp className="w-3.5 h-3.5" />
-        </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setShowQuickTrade(true)}
+            aria-label="Show quick trade bar"
+            className="md:hidden fixed bottom-[calc(86px+env(safe-area-inset-bottom))] right-4 z-40 px-3.5 py-2 rounded-full bg-slate-900 text-white shadow-lg flex items-center gap-1 text-xs font-semibold hover:bg-slate-800 cursor-pointer animate-in fade-in slide-in-from-bottom-2 duration-200"
+          >
+            <span>Trade</span>
+            <ChevronUp className="w-3.5 h-3.5" />
+          </button>
+        ),
+        document.body
       )}
     </div>
   );

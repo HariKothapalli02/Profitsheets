@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="728" height="90" viewBox="0 0 728 90" fill="none">
+  <defs>
+    <linearGradient id="bg728" x1="0" y1="0" x2="728" y2="90" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#071928"/>
+      <stop offset="55%" stop-color="#0d2b45"/>
+      <stop offset="100%" stop-color="#064e3b"/>
+    </linearGradient>
+    <linearGradient id="cta728" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+  </defs>
+  <rect width="728" height="90" rx="10" fill="url(#bg728)"/>
+  <circle cx="670" cy="18" r="70" fill="#10b981" fill-opacity="0.10"/>
+  <path d="M410 66 L440 52 L468 58 L498 34 L528 40 L556 22" stroke="#34d399" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <circle cx="556" cy="22" r="3.5" fill="#34d399"/>
+  <rect x="14" y="14" width="28" height="16" rx="4" fill="#ffffff" fill-opacity="0.16"/>
+  <text x="28" y="25" text-anchor="middle" fill="#e2e8f0" font-family="Inter,system-ui,sans-serif" font-size="9" font-weight="700">AD</text>
+  <text x="52" y="25" fill="#94a3b8" font-family="monospace" font-size="10" font-weight="600">GOOGLE DISPLAY · 728 × 90 LEADERBOARD</text>
+  <text x="16" y="54" fill="#ffffff" font-family="Plus Jakarta Sans,Inter,system-ui,sans-serif" font-size="18" font-weight="700">Zero Brokerage Equity Delivery &amp; Instant Margin</text>
+  <text x="16" y="74" fill="#cbd5e1" font-family="Inter,system-ui,sans-serif" font-size="11.5">Trade NSE, BSE &amp; US Stocks with institutional-grade charting</text>
+  <rect x="576" y="25" width="136" height="40" rx="8" fill="url(#cta728)"/>
+  <text x="644" y="49" text-anchor="middle" fill="#ffffff" font-family="Inter,system-ui,sans-serif" font-size="12.5" font-weight="700">Open Free Demat</text>
+</svg>
+

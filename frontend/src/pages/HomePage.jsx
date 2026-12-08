@@ -29,6 +29,7 @@ import {
 import axios from 'axios';
 import { getRecentSearches, addRecentSearch, clearRecentSearches } from '../utils/recentSearches';
 import { useAuth } from '../context/AuthContext';
+import GoogleAdSlot from '../components/GoogleAdSlot';
 import { computeHoldingsFromOrders, enrichHoldingsWithQuotes } from '../utils/holdings';
 import HeroStockParticles from '../components/HeroStockParticles';
 
@@ -919,6 +920,9 @@ export default function HomePage() {
         );
       })()}
 
+      {/* Ad Slot: Mid-Feed Billboard */}
+      <GoogleAdSlot variant="billboard" slotLabel="Market Overview Sponsor" className="px-3 sm:px-0" />
+
       {/* 4. LIVE MARKET MOVERS (Direct Section Header + Cards on Canvas) */}
       <section className="reveal-init space-y-5">
 
@@ -1231,6 +1235,12 @@ export default function HomePage() {
         )}
         </div>
       </section>
+
+      {/* Ad Slots: Dual Medium Rectangles (Desktop) / Single Rectangle (Mobile) */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 px-3 sm:px-0">
+        <GoogleAdSlot variant="rectangle" slotLabel="Featured Broker / Market Sponsor" />
+        <GoogleAdSlot variant="rectangle" slotLabel="Portfolio Analytics Sponsor" className="hidden md:flex" />
+      </div>
 
       {/* 5. SECTOR PERFORMANCE RADAR (Horizontal Snap Strip on Mobile, 4-Col Grid on Desktop) */}
       <section className="reveal-init space-y-3.5 sm:space-y-4">

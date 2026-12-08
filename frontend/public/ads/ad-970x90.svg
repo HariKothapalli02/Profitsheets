@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="970" height="90" viewBox="0 0 970 90" fill="none">
+  <defs>
+    <linearGradient id="bg970" x1="0" y1="0" x2="970" y2="90" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="50%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#065f46"/>
+    </linearGradient>
+  </defs>
+  <rect width="970" height="90" rx="10" fill="url(#bg970)"/>
+  <circle cx="910" cy="45" r="85" fill="#10b981" fill-opacity="0.12"/>
+  <path d="M590 66 L625 56 L655 60 L690 36 L722 42 L755 24 L782 28" stroke="#34d399" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <rect x="18" y="14" width="28" height="16" rx="4" fill="#ffffff" fill-opacity="0.16"/>
+  <text x="32" y="25" text-anchor="middle" fill="#f8fafc" font-family="Inter,system-ui,sans-serif" font-size="9" font-weight="700">AD</text>
+  <text x="54" y="25" fill="#94a3b8" font-family="monospace" font-size="10" font-weight="600">GOOGLE DISPLAY · 970 × 90 BILLBOARD</text>
+  <text x="18" y="54" fill="#ffffff" font-family="Plus Jakarta Sans,Inter,system-ui,sans-serif" font-size="19" font-weight="700">Smart Portfolio Analytics &amp; Real-Time Institutional Alerts</text>
+  <text x="18" y="74" fill="#cbd5e1" font-family="Inter,system-ui,sans-serif" font-size="12">Track FII/DII flows, corporate filings &amp; automated breakout screeners across NSE &amp; NASDAQ</text>
+  <rect x="802" y="24" width="148" height="42" rx="8" fill="#10b981"/>
+  <text x="876" y="49" text-anchor="middle" fill="#ffffff" font-family="Inter,system-ui,sans-serif" font-size="13" font-weight="700">Explore Pro Tools</text>
+</svg>
+

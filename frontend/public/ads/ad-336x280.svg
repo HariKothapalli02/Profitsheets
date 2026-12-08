@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="336" height="280" viewBox="0 0 336 280" fill="none">
+  <defs>
+    <linearGradient id="bg336" x1="0" y1="0" x2="336" y2="280" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#065f46"/>
+    </linearGradient>
+  </defs>
+  <rect width="336" height="280" rx="12" fill="url(#bg336)"/>
+  <rect x="18" y="16" width="28" height="16" rx="4" fill="#ffffff" fill-opacity="0.18"/>
+  <text x="32" y="27" text-anchor="middle" fill="#ffffff" font-family="Inter,system-ui,sans-serif" font-size="9" font-weight="700">AD</text>
+  <text x="54" y="27" fill="#94a3b8" font-family="monospace" font-size="10" font-weight="600">GOOGLE ADS · 336 × 280</text>
+  <text x="18" y="64" fill="#ffffff" font-family="Plus Jakarta Sans,Inter,system-ui,sans-serif" font-size="20" font-weight="700">Institutional Equity</text>
+  <text x="18" y="88" fill="#34d399" font-family="Plus Jakarta Sans,Inter,system-ui,sans-serif" font-size="20" font-weight="700">Research Terminal</text>
+  <path d="M22 172 L75 152 L120 158 L175 118 L230 126 L285 92 L314 98" stroke="#34d399" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <text x="18" y="206" fill="#cbd5e1" font-family="Inter,system-ui,sans-serif" font-size="12">Quarterly P&amp;L, Balance Sheet &amp; BSE filings</text>
+  <rect x="18" y="224" width="300" height="36" rx="8" fill="#10b981"/>
+  <text x="168" y="247" text-anchor="middle" fill="#ffffff" font-family="Inter,system-ui,sans-serif" font-size="13" font-weight="700">Claim 30-Day Free Trial</text>
+</svg>
+

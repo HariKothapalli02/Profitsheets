@@ -8,6 +8,7 @@ import ScrollToTop from './components/ScrollToTop';
 import ScrollManager from './components/ScrollManager';
 import HeroText from './components/ui/hero-shutter-text';
 import { ReceiptCheckout } from './components/ui/receipt-checkout';
+import GoogleAdSlot from './components/GoogleAdSlot';
 
 import HomePage from './pages/HomePage';
 const CompanyPage = lazy(() => import('./pages/CompanyPage'));
@@ -147,6 +148,13 @@ export default function App() {
             : 'flex-1 min-h-0 overflow-y-auto md:overflow-visible overscroll-y-contain w-full max-w-[1720px] mx-auto px-0 sm:px-6 lg:px-8 xl:px-10 pt-0 pb-24 sm:py-6'
         }
       >
+        {!isAuthRoute && (
+          <GoogleAdSlot
+            variant="leaderboard"
+            slotLabel="Top Banner Advertisement"
+            className="py-2 sm:pb-4 px-3 sm:px-0"
+          />
+        )}
         <Suspense fallback={<div className="py-16 text-center text-sm text-neutral-400">Loading...</div>}>
           <div key={location.pathname} className="ps-page-enter">
           <Routes>
@@ -180,6 +188,13 @@ export default function App() {
           </Routes>
           </div>
         </Suspense>
+        {!isAuthRoute && (
+          <GoogleAdSlot
+            variant="billboard"
+            slotLabel="Bottom Page Advertisement"
+            className="pt-5 pb-2 px-3 sm:px-0"
+          />
+        )}
       </main>
 
       {/* Footer & Mobile Dock (hidden on fullscreen auth routes) */}

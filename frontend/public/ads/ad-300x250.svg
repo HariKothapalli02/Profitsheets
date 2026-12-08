@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="250" viewBox="0 0 300 250" fill="none">
+  <defs>
+    <linearGradient id="bg300" x1="0" y1="0" x2="300" y2="250" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#071928"/>
+      <stop offset="60%" stop-color="#0f2942"/>
+      <stop offset="100%" stop-color="#065f46"/>
+    </linearGradient>
+    <linearGradient id="area300" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#34d399" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#34d399" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="300" height="250" rx="12" fill="url(#bg300)"/>
+  <rect x="16" y="14" width="28" height="16" rx="4" fill="#ffffff" fill-opacity="0.18"/>
+  <text x="30" y="25" text-anchor="middle" fill="#ffffff" font-family="Inter,system-ui,sans-serif" font-size="9" font-weight="700">AD</text>
+  <text x="52" y="25" fill="#94a3b8" font-family="monospace" font-size="10" font-weight="600">GOOGLE ADS · 300 × 250</text>
+  <path d="M20 148 L62 132 L100 138 L146 105 L192 114 L240 82 L280 90 L280 162 L20 162 Z" fill="url(#area300)"/>
+  <path d="M20 148 L62 132 L100 138 L146 105 L192 114 L240 82 L280 90" stroke="#34d399" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <circle cx="240" cy="82" r="4" fill="#34d399"/>
+  <text x="18" y="56" fill="#ffffff" font-family="Plus Jakarta Sans,Inter,system-ui,sans-serif" font-size="18" font-weight="700">Trade Smarter With</text>
+  <text x="18" y="78" fill="#34d399" font-family="Plus Jakarta Sans,Inter,system-ui,sans-serif" font-size="18" font-weight="700">AI Chart Signals</text>
+  <text x="18" y="182" fill="#cbd5e1" font-family="Inter,system-ui,sans-serif" font-size="11.5">Instant fundamentals, delivery volume</text>
+  <text x="18" y="197" fill="#cbd5e1" font-family="Inter,system-ui,sans-serif" font-size="11.5">&amp; live multi-exchange alerts.</text>
+  <rect x="18" y="208" width="264" height="30" rx="8" fill="#10b981"/>
+  <text x="150" y="227" text-anchor="middle" fill="#ffffff" font-family="Inter,system-ui,sans-serif" font-size="12" font-weight="700">Get Started Free</text>
+</svg>
+
