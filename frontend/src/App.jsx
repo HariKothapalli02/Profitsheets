@@ -156,7 +156,6 @@ export default function App() {
           />
         )}
         <Suspense fallback={<div className="py-16 text-center text-sm text-neutral-400">Loading...</div>}>
-          <div key={location.pathname} className="ps-page-enter">
           <Routes>
           {/* 1. Root Homepage */}
           <Route path="/" element={<HomePage />} />
@@ -186,7 +185,6 @@ export default function App() {
           {/* Fallback to homepage */}
           <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
-          </div>
         </Suspense>
         {!isAuthRoute && (
           <GoogleAdSlot
