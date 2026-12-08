@@ -522,7 +522,7 @@ export default function MeniscusTabBar({
               if (!drag.current.suppress) select(i);
             }}
             className="mn-tab relative block h-full flex-1 cursor-pointer rounded-[14px] border-0 bg-transparent p-0 outline-none focus-visible:ring-2 focus-visible:ring-inset"
-            style={{ '--tw-ring-color': it.accent }}
+            style={{ '--tw-ring-color': it.accent, touchAction: 'manipulation' }}
           >
             <svg
               aria-hidden

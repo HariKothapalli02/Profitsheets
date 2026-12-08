@@ -11,14 +11,14 @@ import { ReceiptCheckout } from './components/ui/receipt-checkout';
 import GoogleAdSlot from './components/GoogleAdSlot';
 
 import HomePage from './pages/HomePage';
+import OrdersPage from './pages/OrdersPage';
+import AuthPage from './pages/AuthPage';
+import ProfilePage from './pages/ProfilePage';
+import WatchlistPage from './pages/WatchlistPage';
+import HoldingsPage from './pages/HoldingsPage';
 const CompanyPage = lazy(() => import('./pages/CompanyPage'));
-const OrdersPage = lazy(() => import('./pages/OrdersPage'));
-const AuthPage = lazy(() => import('./pages/AuthPage'));
-const ProfilePage = lazy(() => import('./pages/ProfilePage'));
-const WatchlistPage = lazy(() => import('./pages/WatchlistPage'));
 const AboutPage = lazy(() => import('./pages/AboutPage'));
 const SupportPage = lazy(() => import('./pages/SupportPage'));
-const HoldingsPage = lazy(() => import('./pages/HoldingsPage'));
 const AdminPage = lazy(() => import('./pages/AdminPage'));
 
 export default function App() {
@@ -100,7 +100,7 @@ export default function App() {
   }, []);
 
   return (
-    <div className="h-[100dvh] md:h-auto md:min-h-screen overflow-hidden md:overflow-visible flex flex-col bg-[#fafafa] text-[#171717] font-sans antialiased">
+    <div className="min-h-[100dvh] flex flex-col bg-[#fafafa] text-[#171717] font-sans antialiased">
       {showIntro && (
         <HeroText
           text="PROFITSHEETS"
@@ -145,7 +145,7 @@ export default function App() {
         className={
           isAuthRoute
             ? 'flex-1 w-full'
-            : 'flex-1 min-h-0 overflow-y-auto md:overflow-visible overscroll-y-contain w-full max-w-[1720px] mx-auto px-0 sm:px-6 lg:px-8 xl:px-10 pt-0 pb-24 sm:py-6'
+            : 'flex-1 w-full max-w-[1720px] mx-auto px-0 sm:px-6 lg:px-8 xl:px-10 pt-[72px] md:pt-0 pb-24 sm:py-6'
         }
       >
         {!isAuthRoute && (

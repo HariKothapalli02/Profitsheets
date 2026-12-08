@@ -15,14 +15,6 @@
     }
   }
 
-  @media (max-width: 767px) {
-    html, body {
-      height: 100dvh;
-      overflow: hidden;
-      overscroll-behavior: none;
-    }
-  }
-
   html, body {
     margin: 0;
     padding: 0;
@@ -34,8 +26,22 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
     overscroll-behavior-x: none;
     overscroll-behavior-y: auto;
+  }
+
+  input, textarea, select, [contenteditable="true"] {
+    -webkit-touch-callout: default;
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
+  img, a, button {
+    -webkit-touch-callout: none;
+    -webkit-user-drag: none;
   }
 
   body {

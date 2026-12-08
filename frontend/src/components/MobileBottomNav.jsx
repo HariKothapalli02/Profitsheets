@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import MeniscusTabBar from './ui/meniscus-liquid-tab-bar';
@@ -94,21 +94,28 @@ export default function MobileBottomNav() {
     [Boolean(user)]
   );
 
-  const getIndexForPath = () => {
+  const getIndexForPath = useCallback(() => {
     if (location.pathname === '/' || location.pathname === '/markets') return 0;
     const matchIdx = items.findIndex(
       (item) => item.to !== '/' && location.pathname.startsWith(item.to)
     );
     return matchIdx >= 0 ? matchIdx : 0;
-  };
+  }, [items, location.pathname]);
+
+  const [activeIdx, setActiveIdx] = useState(getIndexForPath);
+
+  useEffect(() => {
+    setActiveIdx(getIndexForPath());
+  }, [getIndexForPath]);
 
   return (
     <div className="md:hidden fixed bottom-2.5 inset-x-0 z-50 px-3 flex justify-center pointer-events-none">
       <div className="w-full max-w-[460px] pointer-events-auto">
         <MeniscusTabBar
           items={items}
-          value={getIndexForPath()}
+          value={activeIdx}
           onChange={(idx) => {
+            setActiveIdx(idx);
             const target = items[idx]?.to;
             if (target && target !== location.pathname) {
               navigate(target);
