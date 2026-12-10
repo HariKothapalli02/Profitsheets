@@ -23,11 +23,13 @@ import {
   Lock,
   BarChart2,
   Clock,
-  Sparkles
+  Sparkles,
+  Download
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import axios from 'axios';
 import HoldingsSection from '../components/HoldingsSection';
+import { getPwaState, subscribePwaState, triggerPwaInstall } from '../utils/pwaInstall';
 
 export default function ProfilePage() {
   const navigate = useNavigate();
@@ -36,6 +38,24 @@ export default function ProfilePage() {
   const [ordersLoading, setOrdersLoading] = useState(true);
   const [copiedEmail, setCopiedEmail] = useState(false);
   const [copiedId, setCopiedId] = useState(false);
+  const [pwaState, setPwaState] = useState(getPwaState);
+  const [pwaNotice, setPwaNotice] = useState('');
+
+  useEffect(() => {
+    return subscribePwaState(setPwaState);
+  }, []);
+
+  const handleInstallApp = async () => {
+    setPwaNotice('');
+    const result = await triggerPwaInstall();
+    if (result.outcome === 'ios_instructions') {
+      setPwaNotice('On iPhone/iPad: tap the Share button in Safari, then choose "Add to Home Screen".');
+    } else if (result.outcome === 'manual_instructions') {
+      setPwaNotice('Use your browser menu (⋮ or address bar Install icon) → "Install ProfitSheets" to add the app.');
+    } else if (result.outcome === 'accepted') {
+      setPwaNotice('ProfitSheets is being installed as an app!');
+    }
+  };
 
   // Safely redirect to /login only after auth check has completed
   useEffect(() => {
@@ -207,7 +227,7 @@ export default function ProfilePage() {
           </div>
 
           {/* Quick Header Navigation Actions */}
-          <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-2 sm:gap-2.5 pt-3 lg:pt-0 border-t lg:border-t-0 border-black/[0.06] w-full lg:w-auto">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-2.5 pt-3 lg:pt-0 border-t lg:border-t-0 border-black/[0.06] w-full lg:w-auto">
             <Link
               to="/orders"
               className="px-2.5 sm:px-4 py-2.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white font-semibold text-xs sm:text-sm transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap"
@@ -231,6 +251,29 @@ export default function ProfilePage() {
             </Link>
 
             <button
+              type="button"
+              onClick={handleInstallApp}
+              disabled={pwaState.isInstalled}
+              className={`px-2.5 sm:px-4 py-2.5 rounded-xl font-semibold text-xs sm:text-sm transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                pwaState.isInstalled
+                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-default'
+                  : 'bg-[#009973] hover:bg-[#007f5f] text-white cursor-pointer'
+              }`}
+            >
+              {pwaState.isInstalled ? (
+                <>
+                  <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                  <span>App Installed</span>
+                </>
+              ) : (
+                <>
+                  <Download className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                  <span>Install App</span>
+                </>
+              )}
+            </button>
+
+            <button
               onClick={() => { logout(); navigate('/login'); }}
               className="px-2.5 sm:px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-semibold text-xs sm:text-sm transition-colors flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
@@ -239,6 +282,18 @@ export default function ProfilePage() {
             </button>
           </div>
         </div>
+        {pwaNotice && (
+          <div className="mt-3 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-medium flex items-center justify-between gap-2">
+            <span>{pwaNotice}</span>
+            <button
+              type="button"
+              onClick={() => setPwaNotice('')}
+              className="text-emerald-700 font-semibold hover:underline shrink-0 cursor-pointer"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
       </div>
 
       {/* 2. Core Capital & Performance Trio */}
