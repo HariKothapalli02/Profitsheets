@@ -258,9 +258,9 @@ html {
 }
 
 .reveal-init {
-  opacity: 0;
-  transform: translateY(10px);
-  transition: opacity 0.32s cubic-bezier(0.16, 1, 0.3, 1), transform 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+  opacity: 1;
+  transform: none;
+  transition: opacity 0.25s ease, transform 0.25s ease;
 }
 
 #app-main-scroll {
@@ -269,18 +269,18 @@ html {
 
 .reveal-init.revealed {
   opacity: 1;
-  transform: translateY(0);
+  transform: none;
 }
 
 .reveal-scale-init {
-  opacity: 0;
-  transform: scale(0.97) translateY(8px);
-  transition: opacity 0.32s cubic-bezier(0.16, 1, 0.3, 1), transform 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+  opacity: 1;
+  transform: none;
+  transition: opacity 0.25s ease, transform 0.25s ease;
 }
 
 .reveal-scale-init.revealed {
   opacity: 1;
-  transform: scale(1) translateY(0);
+  transform: none;
 }
 
 /* Micro Stagger Delays (capped under 200ms for zero animation latency) */

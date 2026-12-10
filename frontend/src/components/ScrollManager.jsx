@@ -124,12 +124,12 @@ export default function ScrollManager() {
       });
     }
 
-    // Safety fallback: reveal all elements after 1.5s and stop observing DOM mutations
+    // Safety fallback: reveal elements after 1.5s, while keeping rAF-throttled mutationObserver
+    // active so late async-loaded sections (e.g. cold-start API responses) always reveal cleanly
     const safetyTimer = setTimeout(() => {
       document.querySelectorAll('.reveal-init:not(.revealed), .reveal-scale-init:not(.revealed)').forEach((el) => {
         el.classList.add('revealed');
       });
-      mutationObserver.disconnect();
     }, 1500);
 
     return () => {
