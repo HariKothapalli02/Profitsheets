@@ -62,6 +62,7 @@ const OrderSchema = new mongoose.Schema({
   timestamp: { type: Date, default: Date.now },
   updatedAt: { type: Date, default: Date.now }
 });
+OrderSchema.index({ userId: 1, timestamp: -1 });
 
 const SettingSchema = new mongoose.Schema({
   key: { type: String, required: true, unique: true },
@@ -107,7 +108,9 @@ export async function initMongoDB() {
     try {
       mongoose.set('strictQuery', false);
       await mongoose.connect(MONGODB_URI, {
-        serverSelectionTimeoutMS: 8000
+        serverSelectionTimeoutMS: 5000,
+        maxPoolSize: 10,
+        minPoolSize: 2
       });
       isMongoConnected = true;
       console.log('[MongoDB] Connected successfully to MongoDB Atlas');
@@ -124,6 +127,17 @@ export async function initMongoDB() {
   return await mongoConnectPromise;
 }
 
+// Fast write-invalidated in-memory read caches for sub-millisecond page loads
+const userByIdCache = new Map(); // userId -> { data, ts }
+const ordersCache = new Map();   // userId -> { data, ts }
+const settingsCache = new Map(); // key -> { value, ts }
+const financialMemCache = new Map(); // symbol -> { data, updatedAt, source, ts }
+
+const USER_CACHE_TTL = 20 * 1000;
+const ORDERS_CACHE_TTL = 15 * 1000;
+const SETTINGS_CACHE_TTL = 60 * 1000;
+const FINANCIAL_MEM_TTL = 15 * 60 * 1000;
+
 // Resilient DAO that uses MongoDB if connected, or Local DB
 export const mongoDao = {
   isConnected: () => Boolean(mongoose.connection && mongoose.connection.readyState === 1),
@@ -132,19 +146,28 @@ export const mongoDao = {
   findUserByEmail: async (email) => {
     if (!mongoDao.isConnected()) await initMongoDB();
     if (mongoDao.isConnected()) {
-      return await UserModel.findOne({ email: email.toLowerCase() });
+      return await UserModel.findOne({ email: email.toLowerCase() }).lean();
     }
     const data = readLocal();
     return data.users.find(u => u.email.toLowerCase() === email.toLowerCase()) || null;
   },
 
   findUserById: async (id) => {
-    if (!mongoDao.isConnected()) await initMongoDB();
-    if (mongoDao.isConnected()) {
-      return await UserModel.findOne({ id });
+    if (!id) return null;
+    const cached = userByIdCache.get(id);
+    if (cached && (Date.now() - cached.ts < USER_CACHE_TTL)) {
+      return cached.data;
     }
-    const data = readLocal();
-    return data.users.find(u => u.id === id) || null;
+    if (!mongoDao.isConnected()) await initMongoDB();
+    let user = null;
+    if (mongoDao.isConnected()) {
+      user = await UserModel.findOne({ id }).lean();
+    } else {
+      const data = readLocal();
+      user = data.users.find(u => u.id === id) || null;
+    }
+    if (user) userByIdCache.set(id, { data: user, ts: Date.now() });
+    return user;
   },
 
   findUserByMobile: async (mobile) => {
@@ -152,7 +175,7 @@ export const mongoDao = {
     if (!cleanMobile) return null;
     if (!mongoDao.isConnected()) await initMongoDB();
     if (mongoDao.isConnected()) {
-      return await UserModel.findOne({ mobile: cleanMobile });
+      return await UserModel.findOne({ mobile: cleanMobile }).lean();
     }
     const data = readLocal();
     return data.users.find(u => String(u.mobile || '').replace(/\D/g, '') === cleanMobile) || null;
@@ -168,6 +191,7 @@ export const mongoDao = {
   },
 
   updateUserPassword: async (userId, hashedPassword) => {
+    userByIdCache.delete(userId);
     const changedAt = new Date();
     if (!mongoDao.isConnected()) await initMongoDB();
     if (mongoDao.isConnected()) {
@@ -227,6 +251,7 @@ export const mongoDao = {
   },
 
   createUser: async (userObj) => {
+    if (userObj?.id) userByIdCache.set(userObj.id, { data: userObj, ts: Date.now() });
     if (!mongoDao.isConnected()) await initMongoDB();
     if (mongoDao.isConnected()) {
       const u = new UserModel(userObj);
@@ -240,6 +265,7 @@ export const mongoDao = {
   },
 
   updateUserBalance: async (userId, newBalance) => {
+    userByIdCache.delete(userId);
     if (!mongoDao.isConnected()) await initMongoDB();
     if (mongoDao.isConnected()) {
       return await UserModel.updateOne({ id: userId }, { $set: { walletBalance: newBalance } });
@@ -252,16 +278,17 @@ export const mongoDao = {
 
   // Watchlist
   getWatchlist: async (userId) => {
-    if (!mongoDao.isConnected()) await initMongoDB();
-    if (mongoDao.isConnected()) {
-      const u = await UserModel.findOne({ id: userId });
-      return u?.watchlist || ['RELIANCE', 'TCS', 'INFY', 'HDFCBANK', 'AAPL'];
+    const u = await mongoDao.findUserById(userId);
+    if (u && Array.isArray(u.watchlist)) return u.watchlist;
+    if (!mongoDao.isConnected()) {
+      const data = readLocal();
+      return data.watchlists[userId] || [];
     }
-    const data = readLocal();
-    return data.watchlists[userId] || ['RELIANCE', 'TCS', 'INFY', 'HDFCBANK', 'AAPL'];
+    return [];
   },
 
   updateWatchlist: async (userId, watchlist) => {
+    userByIdCache.delete(userId);
     if (!mongoDao.isConnected()) await initMongoDB();
     if (mongoDao.isConnected()) {
       await UserModel.updateOne({ id: userId }, { $set: { watchlist } });
@@ -275,15 +302,24 @@ export const mongoDao = {
 
   // Orders
   getOrders: async (userId) => {
-    if (!mongoDao.isConnected()) await initMongoDB();
-    if (mongoDao.isConnected()) {
-      return await OrderModel.find({ userId }).sort({ timestamp: -1 });
+    const cached = ordersCache.get(userId);
+    if (cached && (Date.now() - cached.ts < ORDERS_CACHE_TTL)) {
+      return cached.data;
     }
-    const data = readLocal();
-    return (data.trades || []).filter(t => t.userId === userId).sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+    if (!mongoDao.isConnected()) await initMongoDB();
+    let list = [];
+    if (mongoDao.isConnected()) {
+      list = await OrderModel.find({ userId }).sort({ timestamp: -1 }).lean();
+    } else {
+      const data = readLocal();
+      list = (data.trades || []).filter(t => t.userId === userId).sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+    }
+    ordersCache.set(userId, { data: list, ts: Date.now() });
+    return list;
   },
 
   clearOrders: async (userId) => {
+    ordersCache.delete(userId);
     if (!mongoDao.isConnected()) await initMongoDB();
     if (mongoDao.isConnected()) {
       await OrderModel.deleteMany({ userId });
@@ -296,6 +332,7 @@ export const mongoDao = {
   },
 
   createOrder: async (orderObj) => {
+    if (orderObj?.userId) ordersCache.delete(orderObj.userId);
     if (!mongoDao.isConnected()) await initMongoDB();
     if (mongoDao.isConnected()) {
       const o = new OrderModel(orderObj);
@@ -311,7 +348,7 @@ export const mongoDao = {
   findOrderById: async (id) => {
     if (!mongoDao.isConnected()) await initMongoDB();
     if (mongoDao.isConnected()) {
-      return await OrderModel.findOne({ id });
+      return await OrderModel.findOne({ id }).lean();
     }
     const data = readLocal();
     return (data.trades || []).find(t => t.id === id) || null;
@@ -327,7 +364,7 @@ export const mongoDao = {
           { tag: identifier },
           { kiteOrderId: identifier }
         ]
-      });
+      }).lean();
     }
     const data = readLocal();
     return (data.trades || []).find(t => 
@@ -338,6 +375,7 @@ export const mongoDao = {
   },
 
   updateOrder: async (id, updates) => {
+    ordersCache.clear();
     const cleanUpdates = { ...updates, updatedAt: new Date() };
     if (!mongoDao.isConnected()) await initMongoDB();
     if (mongoDao.isConnected()) {
@@ -345,7 +383,7 @@ export const mongoDao = {
         { id },
         { $set: cleanUpdates },
         { new: true }
-      );
+      ).lean();
     }
     const data = readLocal();
     if (!data.trades) data.trades = [];
@@ -360,16 +398,25 @@ export const mongoDao = {
 
   // Settings
   getSetting: async (key, defaultVal = '') => {
-    if (!mongoDao.isConnected()) await initMongoDB();
-    if (mongoDao.isConnected()) {
-      const s = await SettingModel.findOne({ key });
-      return s ? s.value : defaultVal;
+    const cached = settingsCache.get(key);
+    if (cached && (Date.now() - cached.ts < SETTINGS_CACHE_TTL)) {
+      return cached.value !== undefined ? cached.value : defaultVal;
     }
-    const data = readLocal();
-    return data.settings?.[key] !== undefined ? data.settings[key] : defaultVal;
+    if (!mongoDao.isConnected()) await initMongoDB();
+    let val = defaultVal;
+    if (mongoDao.isConnected()) {
+      const s = await SettingModel.findOne({ key }).lean();
+      val = s ? s.value : defaultVal;
+    } else {
+      const data = readLocal();
+      val = data.settings?.[key] !== undefined ? data.settings[key] : defaultVal;
+    }
+    settingsCache.set(key, { value: val, ts: Date.now() });
+    return val;
   },
 
   setSetting: async (key, value) => {
+    settingsCache.set(key, { value, ts: Date.now() });
     if (!mongoDao.isConnected()) await initMongoDB();
     if (mongoDao.isConnected()) {
       await SettingModel.findOneAndUpdate({ key }, { value }, { upsert: true });
@@ -389,15 +436,26 @@ export const mongoDao = {
     const cleanSym = (symbol || '').trim().toUpperCase().replace('.NS', '').replace('.BO', '');
     if (!cleanSym) return null;
 
+    const mem = financialMemCache.get(cleanSym);
+    if (mem && (Date.now() - mem.ts < FINANCIAL_MEM_TTL)) {
+      return {
+        data: mem.data,
+        updatedAt: mem.updatedAt,
+        source: mem.source
+      };
+    }
+
     if (isMongoConnected) {
       try {
-        const cached = await FinancialCacheModel.findOne({ symbol: cleanSym });
+        const cached = await FinancialCacheModel.findOne({ symbol: cleanSym }).lean();
         if (cached && cached.updatedAt && (Date.now() - new Date(cached.updatedAt).getTime() < maxAgeMs)) {
-          return {
+          const entry = {
             data: cached.data,
             updatedAt: cached.updatedAt,
             source: 'MongoDB Atlas 24H Cache'
           };
+          financialMemCache.set(cleanSym, { ...entry, ts: Date.now() });
+          return entry;
         }
       } catch (err) {
         console.warn(`[MongoDB] Error reading financials cache for ${cleanSym}:`, err.message);
@@ -407,11 +465,13 @@ export const mongoDao = {
     const local = readLocal();
     const entry = local.financialCache?.[cleanSym];
     if (entry && entry.updatedAt && (Date.now() - new Date(entry.updatedAt).getTime() < maxAgeMs)) {
-      return {
+      const res = {
         data: entry.data,
         updatedAt: entry.updatedAt,
         source: 'Local Persistent Cache'
       };
+      financialMemCache.set(cleanSym, { ...res, ts: Date.now() });
+      return res;
     }
     return null;
   },
@@ -419,6 +479,13 @@ export const mongoDao = {
   saveCachedFinancials: async (symbol, financialsData) => {
     const cleanSym = (symbol || '').trim().toUpperCase().replace('.NS', '').replace('.BO', '');
     if (!cleanSym || !financialsData) return;
+
+    financialMemCache.set(cleanSym, {
+      data: financialsData,
+      updatedAt: new Date(),
+      source: 'Memory + MongoDB Cache',
+      ts: Date.now()
+    });
 
     if (isMongoConnected) {
       try {
