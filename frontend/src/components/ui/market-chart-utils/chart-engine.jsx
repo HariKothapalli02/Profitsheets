@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { motion } from 'framer-motion';
 import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 
@@ -235,7 +236,7 @@ export function RollingNumber({ value, format, animate = true, className }) {
 
 export function RangeSelector({ ranges, value, onChange }) {
   return (
-    <div className="inline-flex items-center gap-1 rounded-xl bg-neutral-100 p-1">
+    <div className="inline-flex items-center gap-1 rounded-xl bg-neutral-100/90 p-1">
       {ranges.map((r) => {
         const active = r.label === value;
         return (
@@ -244,13 +245,20 @@ export function RangeSelector({ ranges, value, onChange }) {
             type="button"
             onClick={() => onChange(r.label)}
             className={cn(
-              'px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer',
+              'relative px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer',
               active
-                ? 'bg-white text-neutral-900 shadow-2xs'
+                ? 'bg-white text-neutral-900 shadow-sm'
                 : 'text-neutral-600 hover:text-neutral-900'
             )}
           >
             {r.label}
+            {active && (
+              <motion.span
+                layoutId="mc-range-tab"
+                className="absolute inset-x-2 -bottom-0.5 h-[2.5px] rounded-full bg-[#009973]"
+                transition={{ type: 'spring', stiffness: 400, damping: 34 }}
+              />
+            )}
           </button>
         );
       })}

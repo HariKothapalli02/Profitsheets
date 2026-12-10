@@ -1,7 +1,52 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import axios from 'axios';
+import { fetchWatchlist } from '../utils/watchlist';
 
-const AuthContext = createContext();
+const DEFAULT_AUTH_CONTEXT = {
+  user: null,
+  token: null,
+  loading: false,
+  sessionExpired: false,
+  login: async () => {},
+  register: async () => {},
+  requestSignupOtp: async () => {},
+  verifySignupOtp: async () => {},
+  requestForgotPasswordOtp: async () => {},
+  resetForgotPassword: async () => {},
+  logout: () => {},
+  fetchCurrentUser: async () => {}
+};
+
+const AuthContext = createContext(DEFAULT_AUTH_CONTEXT);
+
+function parseJwtPayload(token) {
+  try {
+    const parts = String(token || '').split('.');
+    if (parts.length !== 3) return null;
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const json = decodeURIComponent(
+      atob(base64)
+        .split('')
+        .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+        .join('')
+    );
+    return JSON.parse(json);
+  } catch (_) {
+    return null;
+  }
+}
+
+function getTokenExpiryMs(token) {
+  const payload = parseJwtPayload(token);
+  if (!payload || typeof payload.exp !== 'number') return null;
+  return payload.exp * 1000;
+}
+
+function isTokenExpired(token) {
+  const expMs = getTokenExpiryMs(token);
+  if (!expMs) return false;
+  return Date.now() >= expMs;
+}
 
 function getValidInitialToken() {
   try {
@@ -13,7 +58,7 @@ function getValidInitialToken() {
       return null;
     }
     const trimmed = raw.trim();
-    if (trimmed.split('.').length === 3) {
+    if (trimmed.split('.').length === 3 && !isTokenExpired(trimmed)) {
       return trimmed;
     }
     localStorage.removeItem('ps_token');
@@ -27,72 +72,150 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(getValidInitialToken);
   const [loading, setLoading] = useState(true);
+  const [sessionExpired, setSessionExpired] = useState(false);
 
-  // Set default axios header
-  useEffect(() => {
-    if (token) {
-      axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-      fetchCurrentUser();
-    } else {
-      delete axios.defaults.headers.common['Authorization'];
-      setUser(null);
-      setLoading(false);
-    }
-  }, [token]);
-
-  // Cleanly handle expired sessions triggered by any 401/403 API response
-  useEffect(() => {
-    const handleAuthExpired = () => {
-      logout();
-    };
-    window.addEventListener('auth_expired', handleAuthExpired);
-    return () => window.removeEventListener('auth_expired', handleAuthExpired);
+  const logout = useCallback((expired = false) => {
+    localStorage.removeItem('ps_token');
+    delete axios.defaults.headers.common['Authorization'];
+    setToken(null);
+    setUser(null);
+    setSessionExpired(Boolean(expired));
   }, []);
 
-  const fetchCurrentUser = async () => {
+  const fetchCurrentUser = useCallback(async () => {
     try {
       const res = await axios.get('/api/auth/me');
       setUser(res.data.user);
+      setSessionExpired(false);
     } catch (err) {
-      // If server rejects token as expired or invalid, clear it gracefully
-      logout();
+      logout(err?.response?.status === 401);
     } finally {
       setLoading(false);
     }
-  };
+  }, [logout]);
 
-  const login = async (email, password) => {
-    const res = await axios.post('/api/auth/login', { email, password });
-    const { token: newToken, user: newUser } = res.data;
+  // Set default axios header, verify user, and schedule auto-logout on JWT expiry
+  useEffect(() => {
+    if (!token) {
+      delete axios.defaults.headers.common['Authorization'];
+      setUser(null);
+      setLoading(false);
+      return;
+    }
+
+    if (isTokenExpired(token)) {
+      logout(true);
+      setLoading(false);
+      return;
+    }
+
+    axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+    fetchCurrentUser();
+    fetchWatchlist(token);
+
+    const expMs = getTokenExpiryMs(token);
+    if (!expMs) return;
+    const msLeft = expMs - Date.now();
+    const timer = window.setTimeout(() => {
+      logout(true);
+    }, Math.max(0, msLeft));
+    return () => window.clearTimeout(timer);
+  }, [token, fetchCurrentUser, logout]);
+
+  // Global axios 401 interceptor + auth_expired event listener
+  useEffect(() => {
+    const interceptorId = axios.interceptors.response.use(
+      (response) => response,
+      (error) => {
+        const status = error?.response?.status;
+        const url = String(error?.config?.url || '');
+        const isPublicAuthCall =
+          url.includes('/api/auth/login') ||
+          url.includes('/api/auth/register') ||
+          url.includes('/api/auth/signup/') ||
+          url.includes('/api/auth/forgot-password/');
+
+        if (status === 401 && !isPublicAuthCall) {
+          window.dispatchEvent(new Event('auth_expired'));
+        }
+        return Promise.reject(error);
+      }
+    );
+
+    const handleAuthExpired = () => {
+      logout(true);
+    };
+    window.addEventListener('auth_expired', handleAuthExpired);
+    return () => {
+      axios.interceptors.response.eject(interceptorId);
+      window.removeEventListener('auth_expired', handleAuthExpired);
+    };
+  }, [logout]);
+
+  const applyAuthSession = (data) => {
+    const { token: newToken, user: newUser } = data;
     localStorage.setItem('ps_token', newToken);
+    setSessionExpired(false);
     setToken(newToken);
     setUser(newUser);
+    return data;
+  };
+
+  const login = async (identifier, password) => {
+    const res = await axios.post('/api/auth/login', { identifier, email: identifier, password });
+    return applyAuthSession(res.data);
+  };
+
+  const requestSignupOtp = async ({ name, email, mobile, password }) => {
+    const res = await axios.post('/api/auth/signup/request-otp', { name, email, mobile, password });
+    return res.data;
+  };
+
+  const verifySignupOtp = async ({ email, emailOtp, mobileOtp }) => {
+    const res = await axios.post('/api/auth/signup/verify', { email, emailOtp, mobileOtp });
+    return applyAuthSession(res.data);
+  };
+
+  const requestForgotPasswordOtp = async (identifier) => {
+    const res = await axios.post('/api/auth/forgot-password/request-otp', { identifier });
+    return res.data;
+  };
+
+  const resetForgotPassword = async ({ identifier, otp, newPassword }) => {
+    const res = await axios.post('/api/auth/forgot-password/reset', { identifier, otp, newPassword });
     return res.data;
   };
 
   const register = async (name, email, password) => {
     const res = await axios.post('/api/auth/register', { name, email, password });
-    const { token: newToken, user: newUser } = res.data;
-    localStorage.setItem('ps_token', newToken);
-    setToken(newToken);
-    setUser(newUser);
-    return res.data;
+    return applyAuthSession(res.data);
   };
 
-  const logout = () => {
-    localStorage.removeItem('ps_token');
-    delete axios.defaults.headers.common['Authorization'];
-    setToken(null);
-    setUser(null);
-  };
+  const contextValue = useMemo(
+    () => ({
+      user,
+      token,
+      loading,
+      sessionExpired,
+      login,
+      register,
+      requestSignupOtp,
+      verifySignupOtp,
+      requestForgotPasswordOtp,
+      resetForgotPassword,
+      logout,
+      fetchCurrentUser
+    }),
+    [user, token, loading, sessionExpired, logout, fetchCurrentUser]
+  );
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, register, logout, fetchCurrentUser }}>
+    <AuthContext.Provider value={contextValue}>
       {children}
     </AuthContext.Provider>
   );
 }
 
 export function useAuth() {
-  return useContext(AuthContext);
+  return useContext(AuthContext) || DEFAULT_AUTH_CONTEXT;
 }

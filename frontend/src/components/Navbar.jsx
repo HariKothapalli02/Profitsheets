@@ -40,25 +40,26 @@ export default function Navbar() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [watchlistCount, setWatchlistCount] = useState(0);
-  const [lastScreenSymbol, setLastScreenSymbol] = useState(getLastScreenSymbol);
+  const [lastScreenSymbol, setLastScreenSymbol] = useState(() => getLastScreenSymbol(user?.id));
 
   const navSearchRef = useRef(null);
 
-  // Update watchlist count & last viewed screen
+  // Update watchlist count & last viewed screen per user
   useEffect(() => {
     const updateCount = () => {
-      const list = getStoredWatchlist();
+      const list = user ? getStoredWatchlist(user.id) : [];
       setWatchlistCount(list.length);
     };
-    const updateLastScreen = () => setLastScreenSymbol(getLastScreenSymbol());
+    const updateLastScreen = () => setLastScreenSymbol(getLastScreenSymbol(user?.id));
     updateCount();
+    updateLastScreen();
     window.addEventListener('watchlist_updated', updateCount);
     window.addEventListener('last_screen_updated', updateLastScreen);
     return () => {
       window.removeEventListener('watchlist_updated', updateCount);
       window.removeEventListener('last_screen_updated', updateLastScreen);
     };
-  }, []);
+  }, [user?.id]);
 
   useEffect(() => {
     setRecentSearches(getRecentSearches());
@@ -158,13 +159,20 @@ export default function Navbar() {
                 Explore
               </Link>
 
-              {user && (
+              {user ? (
                 <>
                   <Link
                     to="/holdings"
                     className={`px-3.5 py-2 rounded-xl transition-colors ${location.pathname === '/holdings' ? 'bg-[#009973]/10 text-[#009973] font-semibold' : 'hover:bg-neutral-100 hover:text-neutral-900'}`}
                   >
                     Holdings
+                  </Link>
+
+                  <Link
+                    to={`/company/${lastScreenSymbol}`}
+                    className={`px-3.5 py-2 rounded-xl transition-colors ${location.pathname.startsWith('/company') ? 'bg-[#009973]/10 text-[#009973] font-semibold' : 'hover:bg-neutral-100 hover:text-neutral-900'}`}
+                  >
+                    Screens
                   </Link>
 
                   <Link
@@ -186,6 +194,13 @@ export default function Navbar() {
                     Orders
                   </Link>
                 </>
+              ) : (
+                <Link
+                  to={`/company/${lastScreenSymbol}`}
+                  className={`px-3.5 py-2 rounded-xl transition-colors ${location.pathname.startsWith('/company') ? 'bg-[#009973]/10 text-[#009973] font-semibold' : 'hover:bg-neutral-100 hover:text-neutral-900'}`}
+                >
+                  Screens
+                </Link>
               )}
             </nav>
           </div>

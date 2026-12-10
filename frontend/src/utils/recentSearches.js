@@ -36,20 +36,25 @@ export function clearRecentSearches() {
 
 const LAST_SCREEN_KEY = 'ps_last_screen_symbol';
 
-export function getLastScreenSymbol() {
+function getLastScreenStorageKey(userId) {
+  return userId ? `${LAST_SCREEN_KEY}_${String(userId).trim()}` : `${LAST_SCREEN_KEY}_guest`;
+}
+
+export function getLastScreenSymbol(userId) {
   try {
-    const val = localStorage.getItem(LAST_SCREEN_KEY);
+    const userKey = getLastScreenStorageKey(userId);
+    const val = localStorage.getItem(userKey) || localStorage.getItem(LAST_SCREEN_KEY);
     return val && val.trim() ? val.trim().toUpperCase() : 'RELIANCE';
   } catch {
     return 'RELIANCE';
   }
 }
 
-export function setLastScreenSymbol(symbol) {
+export function setLastScreenSymbol(symbol, userId) {
   if (!symbol) return;
   const clean = symbol.trim().toUpperCase();
   try {
-    localStorage.setItem(LAST_SCREEN_KEY, clean);
+    localStorage.setItem(getLastScreenStorageKey(userId), clean);
     window.dispatchEvent(new Event('last_screen_updated'));
   } catch {}
 }

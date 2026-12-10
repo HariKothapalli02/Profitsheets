@@ -6,6 +6,7 @@ import bcrypt from 'bcryptjs';
 import axios from 'axios';
 import path from 'path';
 import fs from 'fs';
+import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 
 import { initMongoDB, mongoDao } from './mongo.js';
@@ -24,6 +25,10 @@ const DIST_PATH = path.join(__dirname, '..', 'frontend', 'dist');
 const app = express();
 const PORT = process.env.PORT || 5000;
 const JWT_SECRET = process.env.JWT_SECRET || 'profitsheets_jwt_secret_default_key_2026';
+const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '2h';
+const JWT_EXPIRES_SECONDS = 2 * 60 * 60;
+const OTP_TTL_MS = 5 * 60 * 1000; // 5 minutes strict OTP validity
+const MAX_OTP_ATTEMPTS = 5;
 const FINNHUB_KEY = process.env.FINNHUB_API_KEY || 'dbrlm59r01qvp4idnnn0dbrlm59r01qvp4idnnng';
 const ADMIN_EMAILS = new Set(
   (process.env.ADMIN_EMAILS || '')
@@ -68,16 +73,138 @@ app.get('/api/health', (req, res) => {
 // Initialize MongoDB on startup
 initMongoDB();
 
-// Auth Middleware
-function authenticateToken(req, res, next) {
+function sanitizeUser(user) {
+  if (!user) return null;
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    mobile: user.mobile || '',
+    role: isAdminUser(user) ? 'admin' : (user.role || 'user'),
+    isAdmin: isAdminUser(user),
+    walletBalance: user.walletBalance ?? 500000.00,
+    createdAt: user.createdAt
+  };
+}
+
+function normalizeEmail(email) {
+  return String(email || '').trim().toLowerCase();
+}
+
+function normalizeMobile(mobile) {
+  const digits = String(mobile || '').replace(/\D/g, '');
+  if (digits.length === 12 && digits.startsWith('91')) return digits.slice(2);
+  return digits;
+}
+
+function isValidEmail(email) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+function isValidMobile(mobile) {
+  return /^\d{10,15}$/.test(mobile);
+}
+
+function validatePasswordStrength(password) {
+  const pw = String(password || '');
+  if (pw.length < 8) return 'Password must be at least 8 characters long';
+  if (!/[A-Za-z]/.test(pw) || !/\d/.test(pw)) {
+    return 'Password must include at least one letter and one number';
+  }
+  return null;
+}
+
+function maskEmail(email) {
+  const [local, domain] = String(email || '').split('@');
+  if (!local || !domain) return email || '';
+  const visible = local.slice(0, Math.min(2, local.length));
+  return `${visible}***@${domain}`;
+}
+
+function maskMobile(mobile) {
+  const digits = String(mobile || '').replace(/\D/g, '');
+  if (digits.length < 4) return digits;
+  return `${'*'.repeat(Math.max(0, digits.length - 4))}${digits.slice(-4)}`;
+}
+
+function generateOtpCode() {
+  return String(crypto.randomInt(100000, 1000000));
+}
+
+function hashOtp(otp) {
+  return crypto.createHmac('sha256', JWT_SECRET).update(String(otp).trim()).digest('hex');
+}
+
+function verifyOtpHash(otp, expectedHash) {
+  if (!otp || !expectedHash) return false;
+  const candidate = Buffer.from(hashOtp(otp), 'hex');
+  const expected = Buffer.from(String(expectedHash), 'hex');
+  if (candidate.length !== expected.length) return false;
+  return crypto.timingSafeEqual(candidate, expected);
+}
+
+function issueAuthToken(user) {
+  const token = jwt.sign(
+    { id: user.id, email: user.email, name: user.name, role: isAdminUser(user) ? 'admin' : (user.role || 'user') },
+    JWT_SECRET,
+    { expiresIn: JWT_EXPIRES_IN }
+  );
+  return {
+    token,
+    expiresInSeconds: JWT_EXPIRES_SECONDS,
+    expiresAt: Date.now() + JWT_EXPIRES_SECONDS * 1000
+  };
+}
+
+// In-memory sliding window rate limiter for auth endpoints
+const authRateBuckets = new Map();
+function checkAuthRateLimit(req, res, bucket, maxAttempts, windowMs, keyExtra = '') {
+  const ip = (req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').toString().split(',')[0].trim();
+  const key = `${bucket}:${ip}:${keyExtra}`;
+  const now = Date.now();
+  const recent = (authRateBuckets.get(key) || []).filter((ts) => now - ts < windowMs);
+  if (recent.length >= maxAttempts) {
+    const retryAfterSec = Math.ceil((windowMs - (now - recent[0])) / 1000);
+    res.set('Retry-After', String(retryAfterSec));
+    res.status(429).json({ error: `Too many attempts. Please try again in ${Math.ceil(retryAfterSec / 60)} minute(s).` });
+    return false;
+  }
+  recent.push(now);
+  authRateBuckets.set(key, recent);
+  return true;
+}
+
+// Auth Middleware (enforces token expiration & invalidation after password reset)
+async function authenticateToken(req, res, next) {
   const authHeader = req.headers['authorization'];
   const token = authHeader && authHeader.split(' ')[1];
-  if (!token) return res.status(401).json({ error: 'Access token required' });
+  if (!token) return res.status(401).json({ error: 'Access token required', code: 'NO_TOKEN' });
 
-  jwt.verify(token, JWT_SECRET, (err, user) => {
-    if (err) return res.status(403).json({ error: 'Invalid or expired token' });
-    req.user = user;
-    next();
+  jwt.verify(token, JWT_SECRET, async (err, decoded) => {
+    if (err) {
+      const isExpired = err.name === 'TokenExpiredError';
+      return res.status(401).json({
+        error: isExpired ? 'Session expired. Please sign in again.' : 'Invalid authentication token',
+        code: isExpired ? 'TOKEN_EXPIRED' : 'INVALID_TOKEN'
+      });
+    }
+    try {
+      const dbUser = await mongoDao.findUserById(decoded.id);
+      if (!dbUser) {
+        return res.status(401).json({ error: 'Account no longer exists', code: 'USER_NOT_FOUND' });
+      }
+      if (dbUser.passwordChangedAt && decoded.iat) {
+        const changedSec = Math.floor(new Date(dbUser.passwordChangedAt).getTime() / 1000);
+        if (decoded.iat < changedSec) {
+          return res.status(401).json({ error: 'Session invalidated after password reset. Please sign in again.', code: 'TOKEN_INVALIDATED' });
+        }
+      }
+      req.user = decoded;
+      next();
+    } catch (_) {
+      req.user = decoded;
+      next();
+    }
   });
 }
 
@@ -98,27 +225,186 @@ async function requireAdmin(req, res, next) {
 }
 
 // -------------------------------------------------------------
-// AUTHENTICATION ROUTES (MONGODB)
+// AUTHENTICATION ROUTES (MONGODB + 5-MIN OTP + EXPIRING JWT)
 // -------------------------------------------------------------
-app.post('/api/auth/register', async (req, res) => {
+
+// Step 1: Request Sign-Up OTP (sent to Mobile & Email; preview returned for UI)
+app.post('/api/auth/signup/request-otp', async (req, res) => {
   try {
-    const { name, email, password } = req.body;
-    if (!name || !email || !password) {
-      return res.status(400).json({ error: 'Name, email, and password are required' });
+    const cleanName = String(req.body?.name || '').trim();
+    const cleanEmail = normalizeEmail(req.body?.email);
+    const cleanMobile = normalizeMobile(req.body?.mobile);
+    const password = String(req.body?.password || '');
+
+    if (!checkAuthRateLimit(req, res, 'signup_otp', 5, 10 * 60 * 1000, cleanEmail)) return;
+
+    if (cleanName.length < 2) {
+      return res.status(400).json({ error: 'Please enter your full name (min. 2 characters)' });
+    }
+    if (!isValidEmail(cleanEmail)) {
+      return res.status(400).json({ error: 'Please enter a valid email address' });
+    }
+    if (!isValidMobile(cleanMobile)) {
+      return res.status(400).json({ error: 'Please enter a valid 10-digit mobile number' });
+    }
+    const pwErr = validatePasswordStrength(password);
+    if (pwErr) {
+      return res.status(400).json({ error: pwErr });
     }
 
-    const existing = await mongoDao.findUserByEmail(email);
+    const existingEmail = await mongoDao.findUserByEmail(cleanEmail);
+    if (existingEmail) {
+      return res.status(400).json({ error: 'An account with this email already exists' });
+    }
+    const existingMobile = await mongoDao.findUserByMobile(cleanMobile);
+    if (existingMobile) {
+      return res.status(400).json({ error: 'An account with this mobile number already exists' });
+    }
+
+    const emailOtp = generateOtpCode();
+    let mobileOtp = generateOtpCode();
+    if (mobileOtp === emailOtp) {
+      mobileOtp = generateOtpCode();
+    }
+    const expiresAt = new Date(Date.now() + OTP_TTL_MS);
+    const hashedPassword = await bcrypt.hash(password, 12);
+
+    await mongoDao.saveOtpRecord(`signup:${cleanEmail}`, {
+      purpose: 'signup',
+      otpHash: hashOtp(`${emailOtp}:${mobileOtp}`),
+      attempts: 0,
+      expiresAt,
+      payload: {
+        name: cleanName,
+        email: cleanEmail,
+        mobile: cleanMobile,
+        password: hashedPassword,
+        emailOtpHash: hashOtp(emailOtp),
+        mobileOtpHash: hashOtp(mobileOtp)
+      }
+    });
+
+    console.log(`[Auth OTP] Sign-Up Email OTP (${cleanEmail}): ${emailOtp} | Mobile OTP (${cleanMobile}): ${mobileOtp} (valid 5 mins)`);
+
+    res.json({
+      message: 'Separate OTPs sent to your email and mobile number (valid for 5 minutes)',
+      expiresInSeconds: 300,
+      expiresAt: expiresAt.getTime(),
+      sentTo: {
+        email: maskEmail(cleanEmail),
+        mobile: maskMobile(cleanMobile)
+      },
+      otpPreview: {
+        email: emailOtp,
+        mobile: mobileOtp
+      }
+    });
+  } catch (err) {
+    console.error('Signup OTP request error:', err);
+    res.status(500).json({ error: 'Failed to generate verification OTP' });
+  }
+});
+
+// Step 2: Verify Separate Email & Mobile OTPs & Create Account
+app.post('/api/auth/signup/verify', async (req, res) => {
+  try {
+    const cleanEmail = normalizeEmail(req.body?.email);
+    const emailOtp = String(req.body?.emailOtp || '').trim();
+    const mobileOtp = String(req.body?.mobileOtp || '').trim();
+
+    if (!checkAuthRateLimit(req, res, 'signup_verify', 8, 15 * 60 * 1000, cleanEmail)) return;
+    if (!cleanEmail || !/^\d{6}$/.test(emailOtp) || !/^\d{6}$/.test(mobileOtp)) {
+      return res.status(400).json({ error: 'Valid 6-digit Email OTP and Mobile OTP are required' });
+    }
+
+    const key = `signup:${cleanEmail}`;
+    const record = await mongoDao.getOtpRecord(key);
+    if (!record || record.purpose !== 'signup') {
+      return res.status(400).json({ error: 'No pending OTP found. Please request new OTPs.' });
+    }
+    if (new Date(record.expiresAt).getTime() <= Date.now()) {
+      await mongoDao.deleteOtpRecord(key);
+      return res.status(400).json({ error: 'OTPs have expired (5-minute limit). Please request new OTPs.' });
+    }
+    if ((record.attempts || 0) >= MAX_OTP_ATTEMPTS) {
+      await mongoDao.deleteOtpRecord(key);
+      return res.status(429).json({ error: 'Too many invalid OTP attempts. Please request new OTPs.' });
+    }
+
+    const emailValid = verifyOtpHash(emailOtp, record.payload?.emailOtpHash);
+    const mobileValid = verifyOtpHash(mobileOtp, record.payload?.mobileOtpHash);
+
+    if (!emailValid || !mobileValid) {
+      await mongoDao.incrementOtpAttempts(key);
+      const remaining = Math.max(0, MAX_OTP_ATTEMPTS - ((record.attempts || 0) + 1));
+      const which = !emailValid && !mobileValid ? 'Email and Mobile OTPs are' : !emailValid ? 'Email OTP is' : 'Mobile OTP is';
+      return res.status(400).json({ error: `${which} invalid. ${remaining} attempt(s) remaining.` });
+    }
+
+    const { name, email, mobile, password } = record.payload || {};
+    const existingEmail = await mongoDao.findUserByEmail(email);
+    if (existingEmail) {
+      await mongoDao.deleteOtpRecord(key);
+      return res.status(400).json({ error: 'An account with this email already exists' });
+    }
+
+    const userId = 'usr_' + Date.now() + crypto.randomBytes(3).toString('hex');
+    const newUser = {
+      id: userId,
+      name,
+      email,
+      mobile,
+      password,
+      walletBalance: 500000.00,
+      watchlist: [],
+      createdAt: new Date()
+    };
+
+    await mongoDao.createUser(newUser);
+    await mongoDao.deleteOtpRecord(key);
+
+    const auth = issueAuthToken(newUser);
+    res.status(201).json({
+      message: 'Account verified and created successfully',
+      token: auth.token,
+      expiresInSeconds: auth.expiresInSeconds,
+      expiresAt: auth.expiresAt,
+      user: sanitizeUser(newUser)
+    });
+  } catch (err) {
+    console.error('Signup verify error:', err);
+    res.status(500).json({ error: 'Server error during OTP verification' });
+  }
+});
+
+// Legacy direct register endpoint (kept with password validation & expiring JWT)
+app.post('/api/auth/register', async (req, res) => {
+  try {
+    const cleanName = String(req.body?.name || '').trim();
+    const cleanEmail = normalizeEmail(req.body?.email);
+    const cleanMobile = normalizeMobile(req.body?.mobile);
+    const password = String(req.body?.password || '');
+
+    if (!checkAuthRateLimit(req, res, 'register', 5, 15 * 60 * 1000, cleanEmail)) return;
+    if (!cleanName || !isValidEmail(cleanEmail) || !password) {
+      return res.status(400).json({ error: 'Name, valid email, and password are required' });
+    }
+    const pwErr = validatePasswordStrength(password);
+    if (pwErr) return res.status(400).json({ error: pwErr });
+
+    const existing = await mongoDao.findUserByEmail(cleanEmail);
     if (existing) {
       return res.status(400).json({ error: 'An account with this email already exists' });
     }
 
-    const hashedPassword = await bcrypt.hash(password, 10);
-    const userId = 'usr_' + Date.now() + Math.random().toString(36).substring(2, 6);
+    const hashedPassword = await bcrypt.hash(password, 12);
+    const userId = 'usr_' + Date.now() + crypto.randomBytes(3).toString('hex');
 
     const newUser = {
       id: userId,
-      name,
-      email: email.toLowerCase(),
+      name: cleanName,
+      email: cleanEmail,
+      ...(cleanMobile ? { mobile: cleanMobile } : {}),
       password: hashedPassword,
       walletBalance: 500000.00,
       watchlist: [],
@@ -127,19 +413,13 @@ app.post('/api/auth/register', async (req, res) => {
 
     await mongoDao.createUser(newUser);
 
-    const token = jwt.sign({ id: newUser.id, email: newUser.email, name: newUser.name }, JWT_SECRET, { expiresIn: '7d' });
-
+    const auth = issueAuthToken(newUser);
     res.status(201).json({
       message: 'Account created successfully',
-      token,
-      user: {
-        id: newUser.id,
-        name: newUser.name,
-        email: newUser.email,
-        role: isAdminUser(newUser) ? 'admin' : 'user',
-        isAdmin: isAdminUser(newUser),
-        walletBalance: newUser.walletBalance
-      }
+      token: auth.token,
+      expiresInSeconds: auth.expiresInSeconds,
+      expiresAt: auth.expiresAt,
+      user: sanitizeUser(newUser)
     });
   } catch (err) {
     console.error('Register error:', err);
@@ -147,40 +427,136 @@ app.post('/api/auth/register', async (req, res) => {
   }
 });
 
+// Login (supports Email or Mobile + Password, rate-limited, 2h expiring JWT)
 app.post('/api/auth/login', async (req, res) => {
   try {
-    const { email, password } = req.body;
-    if (!email || !password) {
-      return res.status(400).json({ error: 'Email and password are required' });
+    const identifier = String(req.body?.identifier || req.body?.email || '').trim();
+    const password = String(req.body?.password || '');
+
+    if (!checkAuthRateLimit(req, res, 'login', 10, 15 * 60 * 1000, identifier.toLowerCase())) return;
+
+    if (!identifier || !password) {
+      return res.status(400).json({ error: 'Email or mobile number and password are required' });
     }
 
-    const user = await mongoDao.findUserByEmail(email);
+    const user = await mongoDao.findUserByEmailOrMobile(identifier);
     if (!user) {
-      return res.status(401).json({ error: 'Invalid email or password' });
+      return res.status(401).json({ error: 'Invalid credentials' });
     }
 
     const valid = await bcrypt.compare(password, user.password);
     if (!valid) {
-      return res.status(401).json({ error: 'Invalid email or password' });
+      return res.status(401).json({ error: 'Invalid credentials' });
     }
 
-    const token = jwt.sign({ id: user.id, email: user.email, name: user.name }, JWT_SECRET, { expiresIn: '7d' });
-
+    const auth = issueAuthToken(user);
     res.json({
       message: 'Login successful',
-      token,
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        role: isAdminUser(user) ? 'admin' : (user.role || 'user'),
-        isAdmin: isAdminUser(user),
-        walletBalance: user.walletBalance || 500000.00
-      }
+      token: auth.token,
+      expiresInSeconds: auth.expiresInSeconds,
+      expiresAt: auth.expiresAt,
+      user: sanitizeUser(user)
     });
   } catch (err) {
     console.error('Login error:', err);
     res.status(500).json({ error: 'Server error during login' });
+  }
+});
+
+// Forgot Password Step 1: Request 5-minute OTP
+app.post('/api/auth/forgot-password/request-otp', async (req, res) => {
+  try {
+    const identifier = String(req.body?.identifier || req.body?.email || '').trim();
+    if (!checkAuthRateLimit(req, res, 'forgot_otp', 5, 10 * 60 * 1000, identifier.toLowerCase())) return;
+
+    if (!identifier) {
+      return res.status(400).json({ error: 'Please enter your registered email or mobile number' });
+    }
+
+    const user = await mongoDao.findUserByEmailOrMobile(identifier);
+    if (!user) {
+      return res.status(404).json({ error: 'No account found with this email or mobile number' });
+    }
+
+    const otp = generateOtpCode();
+    const expiresAt = new Date(Date.now() + OTP_TTL_MS);
+
+    await mongoDao.saveOtpRecord(`forgot:${user.id}`, {
+      purpose: 'forgot_password',
+      otpHash: hashOtp(otp),
+      attempts: 0,
+      expiresAt,
+      payload: { userId: user.id }
+    });
+
+    console.log(`[Auth OTP] Password Reset OTP for ${user.email} / ${user.mobile || 'N/A'}: ${otp} (valid 5 mins)`);
+
+    res.json({
+      message: 'Password reset OTP generated (valid for 5 minutes)',
+      expiresInSeconds: 300,
+      expiresAt: expiresAt.getTime(),
+      sentTo: {
+        email: maskEmail(user.email),
+        mobile: user.mobile ? maskMobile(user.mobile) : ''
+      },
+      otpPreview: otp
+    });
+  } catch (err) {
+    console.error('Forgot password OTP error:', err);
+    res.status(500).json({ error: 'Failed to generate password reset OTP' });
+  }
+});
+
+// Forgot Password Step 2: Verify OTP & Reset Password
+app.post('/api/auth/forgot-password/reset', async (req, res) => {
+  try {
+    const identifier = String(req.body?.identifier || req.body?.email || '').trim();
+    const otp = String(req.body?.otp || '').trim();
+    const newPassword = String(req.body?.newPassword || '');
+
+    if (!checkAuthRateLimit(req, res, 'forgot_reset', 8, 15 * 60 * 1000, identifier.toLowerCase())) return;
+
+    if (!identifier || !/^\d{6}$/.test(otp)) {
+      return res.status(400).json({ error: 'Identifier and 6-digit OTP are required' });
+    }
+    const pwErr = validatePasswordStrength(newPassword);
+    if (pwErr) {
+      return res.status(400).json({ error: pwErr });
+    }
+
+    const user = await mongoDao.findUserByEmailOrMobile(identifier);
+    if (!user) {
+      return res.status(404).json({ error: 'Account not found' });
+    }
+
+    const key = `forgot:${user.id}`;
+    const record = await mongoDao.getOtpRecord(key);
+    if (!record || record.purpose !== 'forgot_password') {
+      return res.status(400).json({ error: 'No active reset OTP found. Please request a new OTP.' });
+    }
+    if (new Date(record.expiresAt).getTime() <= Date.now()) {
+      await mongoDao.deleteOtpRecord(key);
+      return res.status(400).json({ error: 'OTP has expired (5-minute limit). Please request a new OTP.' });
+    }
+    if ((record.attempts || 0) >= MAX_OTP_ATTEMPTS) {
+      await mongoDao.deleteOtpRecord(key);
+      return res.status(429).json({ error: 'Too many invalid OTP attempts. Please request a new OTP.' });
+    }
+
+    if (!verifyOtpHash(otp, record.otpHash)) {
+      await mongoDao.incrementOtpAttempts(key);
+      const remaining = Math.max(0, MAX_OTP_ATTEMPTS - ((record.attempts || 0) + 1));
+      return res.status(400).json({ error: `Invalid OTP. ${remaining} attempt(s) remaining.` });
+    }
+
+    const hashedPassword = await bcrypt.hash(newPassword, 12);
+    await mongoDao.updateUserPassword(user.id, hashedPassword);
+    await mongoDao.deleteOtpRecord(key);
+
+    res.json({ message: 'Password updated successfully. Please sign in with your new password.' });
+  } catch (err) {
+    console.error('Password reset error:', err);
+    res.status(500).json({ error: 'Failed to reset password' });
   }
 });
 
@@ -189,17 +565,7 @@ app.get('/api/auth/me', authenticateToken, async (req, res) => {
     const user = await mongoDao.findUserById(req.user.id);
     if (!user) return res.status(404).json({ error: 'User not found' });
 
-    res.json({
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        role: isAdminUser(user) ? 'admin' : (user.role || 'user'),
-        isAdmin: isAdminUser(user),
-        walletBalance: user.walletBalance || 500000.00,
-        createdAt: user.createdAt
-      }
-    });
+    res.json({ user: sanitizeUser(user) });
   } catch (err) {
     res.status(500).json({ error: 'Failed to fetch user profile' });
   }

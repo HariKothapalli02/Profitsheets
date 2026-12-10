@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 const STORAGE_KEY = 'profitsheets_watchlist';
-const DEFAULT_WATCHLIST = ['RELIANCE', 'TCS', 'INFY', 'HDFCBANK'];
+const DEFAULT_WATCHLIST = [];
 
 /**
  * Validates whether a token string is formatted like a genuine JWT
@@ -14,6 +14,26 @@ export function isValidAuthToken(token) {
     return false;
   }
   return trimmed.split('.').length === 3;
+}
+
+function getUserIdFromToken(token) {
+  try {
+    const activeToken = token || (typeof localStorage !== 'undefined' ? localStorage.getItem('ps_token') : null);
+    if (!isValidAuthToken(activeToken)) return null;
+    const base64 = activeToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const payload = JSON.parse(atob(base64));
+    return payload?.id || payload?.email || null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function getScopedStorageKey(userIdOrToken) {
+  const uid =
+    userIdOrToken && !String(userIdOrToken).includes('.')
+      ? userIdOrToken
+      : getUserIdFromToken(userIdOrToken);
+  return uid ? `${STORAGE_KEY}_${String(uid).trim()}` : `${STORAGE_KEY}_guest`;
 }
 
 /**
@@ -29,13 +49,11 @@ function handleAuthExpiry(e) {
   }
 }
 
-export function getStoredWatchlist() {
+export function getStoredWatchlist(userIdOrToken) {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_WATCHLIST));
-      return DEFAULT_WATCHLIST;
-    }
+    const key = getScopedStorageKey(userIdOrToken);
+    const raw = localStorage.getItem(key);
+    if (!raw) return DEFAULT_WATCHLIST;
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : DEFAULT_WATCHLIST;
   } catch (e) {
@@ -44,19 +62,23 @@ export function getStoredWatchlist() {
 }
 
 export async function fetchWatchlist(token) {
-  let list = getStoredWatchlist();
-  
-  // Only sync with remote server if an authentic JWT token is present
+  const key = getScopedStorageKey(token);
+  let list = getStoredWatchlist(token);
+
+  // When authenticated, server watchlist is the authoritative source for this profile
   if (isValidAuthToken(token)) {
     try {
       const res = await axios.get('/api/user/watchlist', {
         headers: { Authorization: `Bearer ${token.trim()}` }
       });
       if (res.data?.watchlist && Array.isArray(res.data.watchlist)) {
-        // Merge server watchlist with local storage without duplicates
-        const combined = Array.from(new Set([...res.data.watchlist, ...list]));
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(combined));
-        list = combined;
+        const nextList = res.data.watchlist.map((s) => String(s).trim().toUpperCase()).filter(Boolean);
+        const changed = JSON.stringify(list) !== JSON.stringify(nextList);
+        list = nextList;
+        localStorage.setItem(key, JSON.stringify(list));
+        if (changed) {
+          window.dispatchEvent(new CustomEvent('watchlist_updated', { detail: { list } }));
+        }
       }
     } catch (e) {
       handleAuthExpiry(e);
@@ -69,20 +91,27 @@ export async function fetchWatchlist(token) {
 }
 
 export async function addWatchlistSymbol(symbol, token) {
-  if (!symbol) return getStoredWatchlist();
+  if (!symbol) return getStoredWatchlist(token);
+  const key = getScopedStorageKey(token);
   const clean = symbol.trim().toUpperCase();
-  const current = getStoredWatchlist();
+  const current = getStoredWatchlist(token);
   let updated = current;
   if (!current.includes(clean)) {
     updated = [clean, ...current];
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    localStorage.setItem(key, JSON.stringify(updated));
   }
 
   if (isValidAuthToken(token)) {
     try {
-      await axios.post('/api/user/watchlist', { symbol: clean }, {
-        headers: { Authorization: `Bearer ${token.trim()}` }
-      });
+      const res = await axios.post(
+        '/api/user/watchlist',
+        { symbol: clean },
+        { headers: { Authorization: `Bearer ${token.trim()}` } }
+      );
+      if (Array.isArray(res.data?.watchlist)) {
+        updated = res.data.watchlist;
+        localStorage.setItem(key, JSON.stringify(updated));
+      }
     } catch (e) {
       handleAuthExpiry(e);
       if (e.response?.status !== 401 && e.response?.status !== 403) {
@@ -96,17 +125,22 @@ export async function addWatchlistSymbol(symbol, token) {
 }
 
 export async function removeWatchlistSymbol(symbol, token) {
-  if (!symbol) return getStoredWatchlist();
+  if (!symbol) return getStoredWatchlist(token);
+  const key = getScopedStorageKey(token);
   const clean = symbol.trim().toUpperCase();
-  const current = getStoredWatchlist();
-  const updated = current.filter(s => s !== clean);
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+  const current = getStoredWatchlist(token);
+  let updated = current.filter((s) => s !== clean);
+  localStorage.setItem(key, JSON.stringify(updated));
 
   if (isValidAuthToken(token)) {
     try {
-      await axios.delete(`/api/user/watchlist/${encodeURIComponent(clean)}`, {
+      const res = await axios.delete(`/api/user/watchlist/${encodeURIComponent(clean)}`, {
         headers: { Authorization: `Bearer ${token.trim()}` }
       });
+      if (Array.isArray(res.data?.watchlist)) {
+        updated = res.data.watchlist;
+        localStorage.setItem(key, JSON.stringify(updated));
+      }
     } catch (e) {
       handleAuthExpiry(e);
       if (e.response?.status !== 401 && e.response?.status !== 403) {
@@ -119,10 +153,8 @@ export async function removeWatchlistSymbol(symbol, token) {
   return updated;
 }
 
-export function isSymbolInWatchlist(symbol) {
+export function isSymbolInWatchlist(symbol, userIdOrToken) {
   if (!symbol) return false;
   const clean = symbol.trim().toUpperCase();
-  const current = getStoredWatchlist();
-  return current.includes(clean);
+  return getStoredWatchlist(userIdOrToken).includes(clean);
 }
-

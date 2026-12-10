@@ -33,6 +33,7 @@ import {
 import OrderExecutionModal from '../components/OrderExecutionModal';
 import AuthRequiredModal from '../components/AuthRequiredModal';
 import MarketChart from '../components/ui/market-chart';
+import MarketSnapshotCard from '../components/ui/market-snapshot';
 import { CompanyPageSkeleton } from '../components/LoadingAnimations';
 import GoogleAdSlot from '../components/GoogleAdSlot';
 
@@ -66,6 +67,8 @@ export default function CompanyPage() {
   const [toast, setToast] = useState(null);
   const [showQuickTrade, setShowQuickTrade] = useState(true);
   const [isTopTradeHidden, setIsTopTradeHidden] = useState(false);
+  const [mobileHoverPoint, setMobileHoverPoint] = useState(null);
+  const [mobilePeriod, setMobilePeriod] = useState('3M');
   const topTradeRef = useRef(null);
 
   const showToast = (message, type = 'success') => {
@@ -73,12 +76,12 @@ export default function CompanyPage() {
     setTimeout(() => setToast(null), 3000);
   };
 
-  // Remember last viewed stock screen for the SCREENS tab
+  // Remember last viewed stock screen per user for the Screen tab
   useEffect(() => {
     if (symbol) {
-      setLastScreenSymbol(currentSymbol);
+      setLastScreenSymbol(currentSymbol, user?.id);
     }
-  }, [symbol, currentSymbol]);
+  }, [symbol, currentSymbol, user?.id]);
 
   // Watchlist synchronization
   useEffect(() => {
@@ -101,7 +104,7 @@ export default function CompanyPage() {
   const fetchCompanyCandles = async () => {
     setChartStatus('loading');
     try {
-      const res = await axios.get(`/api/stocks/candles?symbol=${encodeURIComponent(currentSymbol)}&timeframe=1Y`, { timeout: 12000 });
+      const res = await axios.get(`/api/stocks/candles?symbol=${encodeURIComponent(currentSymbol)}&timeframe=3Y`, { timeout: 12000 });
       const raw = res.data?.candles || [];
       if (raw.length > 0) {
         const normalized = raw.map((c) => ({
@@ -177,6 +180,8 @@ export default function CompanyPage() {
     setActiveTab('quarters');
     setBseCategoryFilter('ALL');
     setShowQuickTrade(true);
+    setMobileHoverPoint(null);
+    setMobilePeriod('3M');
     fetchCompanyData();
     fetchCompanyNews();
     fetchCompanyCandles();
@@ -808,11 +813,10 @@ export default function CompanyPage() {
       </div>
 
       {/* 4. REAL INTERACTIVE MARKET CHART WITH ANIMATED PRICE & ROLLING VALUES */}
-      <div id="chart-section" className="reveal-init bg-white sm:rounded-2xl border-b sm:border border-black/[0.08] px-4 py-4 sm:p-6">
-        <MarketChart
-          data={
-            chartCandles.length > 0 && data?.currentPrice != null
-              ? [
+      {(() => {
+        const liveChartData =
+          chartCandles.length > 0 && data?.currentPrice != null
+            ? [
                 ...chartCandles.slice(0, -1),
                 {
                   ...chartCandles[chartCandles.length - 1],
@@ -821,17 +825,55 @@ export default function CompanyPage() {
                   low: Math.min(chartCandles[chartCandles.length - 1].low, Number(data.currentPrice))
                 }
               ]
-              : chartCandles
-          }
-          symbol={data.symbol}
-          name={data.name}
-          currencySymbol={currencySymbol}
-          defaultRange="3M"
-          live={true}
-          status={chartStatus}
-          onRetry={fetchCompanyCandles}
-        />
-      </div>
+            : chartCandles;
+        return (
+          <div id="chart-section" className="reveal-init bg-white sm:rounded-2xl border-b sm:border border-black/[0.08] px-4 py-4 sm:p-6">
+            {/* Mobile: Keep existing animated price/OHLC header, use MarketSnapshotCard for the graph */}
+            <div className="md:hidden space-y-2">
+              <MarketChart
+                data={liveChartData}
+                symbol={data.symbol}
+                name={data.name}
+                currencySymbol={currencySymbol}
+                defaultRange="3M"
+                live={true}
+                headerOnly={true}
+                externalHoverPoint={mobileHoverPoint}
+                externalRangeLabel={mobilePeriod === 'All' ? 'ALL' : mobilePeriod}
+                status={chartStatus}
+                onRetry={fetchCompanyCandles}
+              />
+              <MarketSnapshotCard
+                data={liveChartData}
+                symbol={data.symbol}
+                name={data.name}
+                currencySymbol={currencySymbol}
+                defaultPeriod="3M"
+                showHeader={false}
+                showFooter={false}
+                status={chartStatus}
+                onRetry={fetchCompanyCandles}
+                onHoverPoint={setMobileHoverPoint}
+                onPeriodChange={setMobilePeriod}
+              />
+            </div>
+
+            {/* Laptop / Desktop: Upgraded MarketChart visuals */}
+            <div className="hidden md:block">
+              <MarketChart
+                data={liveChartData}
+                symbol={data.symbol}
+                name={data.name}
+                currencySymbol={currencySymbol}
+                defaultRange="3M"
+                live={true}
+                status={chartStatus}
+                onRetry={fetchCompanyCandles}
+              />
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Ad Slot: Between Price Chart and Financial Statements */}
       <GoogleAdSlot variant="leaderboard" slotLabel="Company Chart Sponsor" className="px-3 sm:px-0" />

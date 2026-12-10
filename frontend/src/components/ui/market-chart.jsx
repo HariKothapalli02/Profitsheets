@@ -42,6 +42,9 @@ export function MarketChart({
   live = true,
   height = 380,
   compactPrice = false,
+  headerOnly = false,
+  externalHoverPoint = null,
+  externalRangeLabel = null,
   status = 'ready',
   onRetry
 }) {
@@ -75,8 +78,10 @@ export function MarketChart({
     return () => window.clearTimeout(id);
   }, [flash]);
 
+  const activeRangeLabel = externalRangeLabel ?? rangeLabel;
   const range =
-    ranges.find((r) => r.label === rangeLabel) ?? ranges[ranges.length - 1];
+    ranges.find((r) => r.label === activeRangeLabel) ??
+    (activeRangeLabel === '1W' ? { label: '1W', bars: 7 } : ranges[ranges.length - 1]);
   const view = React.useMemo(() => {
     const bars = range.bars;
     if (bars == null || bars >= series.length) return series;
@@ -155,7 +160,7 @@ export function MarketChart({
 
   const first = view[0];
   const last = view[n - 1];
-  const active = hoverIndex != null ? view[hoverIndex] : null;
+  const active = externalHoverPoint ?? (hoverIndex != null ? view[hoverIndex] : null);
   const shown = active ?? last;
   const baseline = first?.close ?? 0;
   const delta = baseline
@@ -303,7 +308,7 @@ export function MarketChart({
 
           <div className="mt-1 flex items-end gap-2.5">
             <RollingNumber
-              value={hoverIndex != null ? (shown?.close ?? 0) : displayPrice}
+              value={active != null ? (shown?.close ?? 0) : displayPrice}
               format={(v) => formatMoney(v, compactPrice, currencySymbol)}
               animate={!reduce}
               className="font-mono text-2xl sm:text-[28px] font-semibold text-neutral-950 transition-colors duration-300"
@@ -349,45 +354,48 @@ export function MarketChart({
           </div>
         </div>
 
-        <div className="w-full sm:w-auto flex flex-wrap items-center justify-between sm:justify-start gap-2">
-          {/* Variant Toggle (Area vs Candles) */}
-          <div className="inline-flex items-center gap-1 rounded-xl bg-neutral-100 p-1">
-            <button
-              type="button"
-              onClick={() => setVariant('area')}
-              className={cn(
-                'px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer',
-                variant === 'area'
-                  ? 'bg-white text-neutral-900 shadow-2xs'
-                  : 'text-neutral-600 hover:text-neutral-900'
-              )}
-            >
-              Area
-            </button>
-            <button
-              type="button"
-              onClick={() => setVariant('candles')}
-              className={cn(
-                'px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer',
-                variant === 'candles'
-                  ? 'bg-white text-neutral-900 shadow-2xs'
-                  : 'text-neutral-600 hover:text-neutral-900'
-              )}
-            >
-              Candles
-            </button>
-          </div>
+        {!headerOnly && (
+          <div className="w-full sm:w-auto flex flex-wrap items-center justify-between sm:justify-start gap-2">
+            {/* Variant Toggle (Area vs Candles) */}
+            <div className="inline-flex items-center gap-1 rounded-xl bg-neutral-100/90 p-1">
+              <button
+                type="button"
+                onClick={() => setVariant('area')}
+                className={cn(
+                  'px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer',
+                  variant === 'area'
+                    ? 'bg-white text-neutral-900 shadow-sm'
+                    : 'text-neutral-600 hover:text-neutral-900'
+                )}
+              >
+                Area
+              </button>
+              <button
+                type="button"
+                onClick={() => setVariant('candles')}
+                className={cn(
+                  'px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer',
+                  variant === 'candles'
+                    ? 'bg-white text-neutral-900 shadow-sm'
+                    : 'text-neutral-600 hover:text-neutral-900'
+                )}
+              >
+                Candles
+              </button>
+            </div>
 
-          {showRangeSelector ? (
-            <RangeSelector
-              ranges={ranges}
-              value={rangeLabel}
-              onChange={setRangeLabel}
-            />
-          ) : null}
-        </div>
+            {showRangeSelector ? (
+              <RangeSelector
+                ranges={ranges}
+                value={rangeLabel}
+                onChange={setRangeLabel}
+              />
+            ) : null}
+          </div>
+        )}
       </div>
 
+      {!headerOnly && (
       <ChartState
         status={status}
         height={h}
@@ -446,8 +454,8 @@ export function MarketChart({
                       y1={y}
                       y2={y}
                       stroke="currentColor"
-                      strokeOpacity={0.13}
-                      strokeDasharray="2 4"
+                      strokeOpacity={0.1}
+                      strokeDasharray="2 5"
                     />
                   );
                 })}
@@ -776,13 +784,13 @@ export function MarketChart({
                   <circle
                     cx={cx(hoverIndex)}
                     cy={priceY(view[hoverIndex].close)}
-                    r={4.5}
-                    fill="var(--spectrum-chart-surface)"
-                    stroke={
+                    r={4}
+                    fill={
                       view[hoverIndex].close >= view[hoverIndex].open
                         ? 'var(--spectrum-chart-up)'
                         : 'var(--spectrum-chart-down)'
                     }
+                    stroke="#ffffff"
                     strokeWidth={2}
                   />
                 </g>
@@ -791,6 +799,7 @@ export function MarketChart({
           )}
         </div>
       </ChartState>
+      )}
     </div>
   );
 }

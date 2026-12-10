@@ -1,30 +1,80 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
-import { User, Mail, Lock, Eye, EyeOff, AlertCircle, ArrowLeft } from 'lucide-react';
+import {
+  User,
+  Mail,
+  Phone,
+  Lock,
+  Eye,
+  EyeOff,
+  AlertCircle,
+  CheckCircle2,
+  ArrowLeft,
+  ShieldCheck,
+  Clock,
+  KeyRound
+} from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+
+function formatCountdown(seconds) {
+  const s = Math.max(0, Math.floor(seconds));
+  const mins = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+}
 
 export default function AuthSwitch({ initialMode }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const { login, register, user } = useAuth();
+  const {
+    login,
+    requestSignupOtp,
+    verifySignupOtp,
+    requestForgotPasswordOtp,
+    resetForgotPassword,
+    sessionExpired,
+    user
+  } = useAuth();
 
   const [isSignUp, setIsSignUp] = useState(
     initialMode ? initialMode === 'signup' : location.pathname === '/signup'
   );
 
-  // Sign In state
-  const [loginEmail, setLoginEmail] = useState('');
+  // Sign In state (supports email or mobile)
+  const [loginIdentifier, setLoginIdentifier] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [showLoginPassword, setShowLoginPassword] = useState(false);
 
-  // Sign Up state
+  // Forgot Password state (displayed on Sign-In side)
+  const [isForgotMode, setIsForgotMode] = useState(false);
+  const [forgotStep, setForgotStep] = useState('request'); // 'request' | 'verify'
+  const [forgotIdentifier, setForgotIdentifier] = useState('');
+  const [forgotOtp, setForgotOtp] = useState('');
+  const [forgotOtpPreview, setForgotOtpPreview] = useState('');
+  const [forgotSentTo, setForgotSentTo] = useState(null);
+  const [forgotExpiresAt, setForgotExpiresAt] = useState(0);
+  const [forgotSecondsLeft, setForgotSecondsLeft] = useState(0);
+  const [forgotNewPassword, setForgotNewPassword] = useState('');
+  const [forgotConfirmPassword, setForgotConfirmPassword] = useState('');
+  const [showForgotPassword, setShowForgotPassword] = useState(false);
+
+  // Sign Up state (with Mobile + Email 5-min OTP)
+  const [signupStep, setSignupStep] = useState('details'); // 'details' | 'otp'
   const [signupName, setSignupName] = useState('');
   const [signupEmail, setSignupEmail] = useState('');
+  const [signupMobile, setSignupMobile] = useState('');
   const [signupPassword, setSignupPassword] = useState('');
   const [showSignupPassword, setShowSignupPassword] = useState(false);
+  const [signupEmailOtp, setSignupEmailOtp] = useState('');
+  const [signupMobileOtp, setSignupMobileOtp] = useState('');
+  const [signupOtpPreview, setSignupOtpPreview] = useState(null);
+  const [signupSentTo, setSignupSentTo] = useState(null);
+  const [signupExpiresAt, setSignupExpiresAt] = useState(0);
+  const [signupSecondsLeft, setSignupSecondsLeft] = useState(0);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
 
   const searchParams = new URLSearchParams(location.search);
   const rawRedirect = searchParams.get('redirect');
@@ -35,8 +85,46 @@ export default function AuthSwitch({ initialMode }) {
 
   useEffect(() => {
     setIsSignUp(location.pathname === '/signup');
+    setIsForgotMode(false);
     setError('');
+    setNotice('');
   }, [location.pathname]);
+
+  useEffect(() => {
+    if (sessionExpired && !notice) {
+      setNotice('Your session has expired. Please sign in again.');
+    }
+  }, [sessionExpired, notice]);
+
+  // Live 1-second countdown for Sign-Up OTP (5 minutes)
+  useEffect(() => {
+    if (!signupExpiresAt) {
+      setSignupSecondsLeft(0);
+      return;
+    }
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((signupExpiresAt - Date.now()) / 1000));
+      setSignupSecondsLeft(left);
+    };
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, [signupExpiresAt]);
+
+  // Live 1-second countdown for Forgot-Password OTP (5 minutes)
+  useEffect(() => {
+    if (!forgotExpiresAt) {
+      setForgotSecondsLeft(0);
+      return;
+    }
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((forgotExpiresAt - Date.now()) / 1000));
+      setForgotSecondsLeft(left);
+    };
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, [forgotExpiresAt]);
 
   useEffect(() => {
     if (user) {
@@ -50,6 +138,9 @@ export default function AuthSwitch({ initialMode }) {
 
   const switchMode = (nextSignUp) => {
     setError('');
+    setNotice('');
+    setIsForgotMode(false);
+    setSignupStep('details');
     setIsSignUp(nextSignUp);
     const targetPath = nextSignUp ? '/signup' : '/login';
     const qs = location.search || '';
@@ -59,30 +150,121 @@ export default function AuthSwitch({ initialMode }) {
   const handleLoginSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    setNotice('');
     setLoading(true);
     try {
-      await login(loginEmail, loginPassword);
+      await login(loginIdentifier, loginPassword);
       navigate(redirectTarget, { replace: true });
     } catch (err) {
-      setError(err.response?.data?.error || 'Invalid email or password. Please try again.');
+      setError(err.response?.data?.error || 'Invalid credentials. Please try again.');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleSignupSubmit = async (e) => {
-    e.preventDefault();
+  const handleRequestSignupOtp = async (e) => {
+    if (e) e.preventDefault();
     setError('');
-    if (signupPassword.length < 6) {
-      setError('Password must be at least 6 characters long.');
+    setNotice('');
+    if (signupPassword.length < 8 || !/[A-Za-z]/.test(signupPassword) || !/\d/.test(signupPassword)) {
+      setError('Password must be at least 8 characters and include a letter and a number.');
       return;
     }
     setLoading(true);
     try {
-      await register(signupName, signupEmail, signupPassword);
+      const res = await requestSignupOtp({
+        name: signupName,
+        email: signupEmail,
+        mobile: signupMobile,
+        password: signupPassword
+      });
+      setSignupOtpPreview(res.otpPreview || null);
+      setSignupSentTo(res.sentTo || null);
+      setSignupExpiresAt(res.expiresAt || Date.now() + 5 * 60 * 1000);
+      setSignupEmailOtp('');
+      setSignupMobileOtp('');
+      setSignupStep('otp');
+    } catch (err) {
+      setError(err.response?.data?.error || 'Failed to send verification OTP.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifySignupOtp = async (e) => {
+    e.preventDefault();
+    setError('');
+    if (signupSecondsLeft <= 0) {
+      setError('OTPs have expired. Please request new OTPs.');
+      return;
+    }
+    setLoading(true);
+    try {
+      await verifySignupOtp({
+        email: signupEmail,
+        emailOtp: signupEmailOtp,
+        mobileOtp: signupMobileOtp
+      });
       navigate(redirectTarget, { replace: true });
     } catch (err) {
-      setError(err.response?.data?.error || 'Account creation failed. Please try a different email.');
+      setError(err.response?.data?.error || 'Invalid OTPs. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRequestForgotOtp = async (e) => {
+    if (e) e.preventDefault();
+    setError('');
+    setNotice('');
+    setLoading(true);
+    try {
+      const res = await requestForgotPasswordOtp(forgotIdentifier);
+      setForgotOtpPreview(res.otpPreview || '');
+      setForgotSentTo(res.sentTo || null);
+      setForgotExpiresAt(res.expiresAt || Date.now() + 5 * 60 * 1000);
+      setForgotOtp('');
+      setForgotStep('verify');
+    } catch (err) {
+      setError(err.response?.data?.error || 'Could not find an account with that email or mobile.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResetForgotPassword = async (e) => {
+    e.preventDefault();
+    setError('');
+    if (forgotSecondsLeft <= 0) {
+      setError('OTP has expired. Please request a new OTP.');
+      return;
+    }
+    if (forgotNewPassword !== forgotConfirmPassword) {
+      setError('Passwords do not match.');
+      return;
+    }
+    if (forgotNewPassword.length < 8 || !/[A-Za-z]/.test(forgotNewPassword) || !/\d/.test(forgotNewPassword)) {
+      setError('Password must be at least 8 characters and include a letter and a number.');
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await resetForgotPassword({
+        identifier: forgotIdentifier,
+        otp: forgotOtp,
+        newPassword: forgotNewPassword
+      });
+      setIsForgotMode(false);
+      setForgotStep('request');
+      setForgotOtpPreview('');
+      setForgotOtp('');
+      setForgotNewPassword('');
+      setForgotConfirmPassword('');
+      setLoginIdentifier(forgotIdentifier);
+      setLoginPassword('');
+      setNotice(res.message || 'Password updated! Sign in with your new password.');
+    } catch (err) {
+      setError(err.response?.data?.error || 'Failed to reset password.');
     } finally {
       setLoading(false);
     }
@@ -506,57 +688,233 @@ export default function AuthSwitch({ initialMode }) {
 
         <div className="forms-container">
           <div className="signin-signup">
-            {/* SIGN IN FORM */}
-            <form className="sign-in-form" onSubmit={handleLoginSubmit}>
-              <h2 className="title">Sign in</h2>
-              <p className="subtitle">Access your watchlist, holdings &amp; paper trading</p>
+            {/* SIGN IN / FORGOT PASSWORD FORM */}
+            {!isForgotMode ? (
+              <form className="sign-in-form" onSubmit={handleLoginSubmit}>
+                <h2 className="title">Sign in</h2>
+                <p className="subtitle">Access your watchlist, holdings &amp; paper trading</p>
 
-              {error && !isSignUp && (
-                <div className="w-full max-w-[380px] mb-2 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
-                  <span>{error}</span>
+                {notice && !isSignUp && (
+                  <div className="w-full max-w-[380px] mb-2 p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
+                    <span>{notice}</span>
+                  </div>
+                )}
+
+                {error && !isSignUp && (
+                  <div className="w-full max-w-[380px] mb-2 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+                    <span>{error}</span>
+                  </div>
+                )}
+
+                <div className="input-field">
+                  <Mail className="w-4 h-4 text-neutral-400 shrink-0" />
+                  <input
+                    type="text"
+                    required
+                    value={loginIdentifier}
+                    onChange={(e) => setLoginIdentifier(e.target.value)}
+                    placeholder="Email or mobile number"
+                  />
                 </div>
-              )}
 
-              <div className="input-field">
-                <Mail className="w-4 h-4 text-neutral-400 shrink-0" />
-                <input
-                  type="email"
-                  required
-                  value={loginEmail}
-                  onChange={(e) => setLoginEmail(e.target.value)}
-                  placeholder="Email address"
-                />
-              </div>
+                <div className="input-field">
+                  <Lock className="w-4 h-4 text-neutral-400 shrink-0" />
+                  <input
+                    type={showLoginPassword ? 'text' : 'password'}
+                    required
+                    value={loginPassword}
+                    onChange={(e) => setLoginPassword(e.target.value)}
+                    placeholder="Password"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowLoginPassword(!showLoginPassword)}
+                    className="text-neutral-400 hover:text-neutral-700 shrink-0 cursor-pointer"
+                    aria-label="Toggle password visibility"
+                  >
+                    {showLoginPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
 
-              <div className="input-field">
-                <Lock className="w-4 h-4 text-neutral-400 shrink-0" />
-                <input
-                  type={showLoginPassword ? 'text' : 'password'}
-                  required
-                  value={loginPassword}
-                  onChange={(e) => setLoginPassword(e.target.value)}
-                  placeholder="Password"
-                />
+                <div className="w-full max-w-[380px] flex justify-end mt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setError('');
+                      setNotice('');
+                      setForgotIdentifier(loginIdentifier);
+                      setForgotStep('request');
+                      setForgotOtpPreview('');
+                      setIsForgotMode(true);
+                    }}
+                    className="text-xs font-semibold text-[#009973] hover:text-[#007a5c] cursor-pointer"
+                  >
+                    Forgot Password?
+                  </button>
+                </div>
+
+                <button type="submit" disabled={loading} className="auth-btn">
+                  {loading && !isSignUp ? 'Signing in...' : 'Login'}
+                </button>
+              </form>
+            ) : (
+              <form
+                className="sign-in-form"
+                onSubmit={forgotStep === 'request' ? handleRequestForgotOtp : handleResetForgotPassword}
+              >
+                <h2 className="title">Reset Password</h2>
+                <p className="subtitle">
+                  {forgotStep === 'request'
+                    ? 'Enter your email or mobile to receive a 5-min OTP'
+                    : 'Enter the 6-digit OTP & your new password'}
+                </p>
+
+                {error && !isSignUp && (
+                  <div className="w-full max-w-[380px] mb-2 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+                    <span>{error}</span>
+                  </div>
+                )}
+
+                {forgotStep === 'request' ? (
+                  <>
+                    <div className="input-field">
+                      <Mail className="w-4 h-4 text-neutral-400 shrink-0" />
+                      <input
+                        type="text"
+                        required
+                        value={forgotIdentifier}
+                        onChange={(e) => setForgotIdentifier(e.target.value)}
+                        placeholder="Registered email or mobile number"
+                      />
+                    </div>
+                    <button type="submit" disabled={loading} className="auth-btn">
+                      {loading ? 'Sending OTP...' : 'Send Reset OTP'}
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    {forgotOtpPreview && (
+                      <div className="w-full max-w-[380px] mb-2 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs space-y-1">
+                        <div className="flex items-center justify-between font-semibold">
+                          <span className="flex items-center gap-1.5">
+                            <ShieldCheck className="w-4 h-4 text-amber-600" />
+                            Reset OTP (Preview)
+                          </span>
+                          <span className="flex items-center gap-1 font-mono text-[11px] text-amber-700">
+                            <Clock className="w-3 h-3" />
+                            {forgotSecondsLeft > 0 ? formatCountdown(forgotSecondsLeft) : 'Expired'}
+                          </span>
+                        </div>
+                        <div className="font-mono text-lg font-extrabold tracking-[0.25em] text-slate-900 bg-white/80 rounded-lg py-1.5 text-center border border-amber-200/80 select-all">
+                          {forgotOtpPreview}
+                        </div>
+                        {forgotSentTo && (
+                          <p className="text-[11px] text-amber-800 text-center">
+                            Sent to {forgotSentTo.email}
+                            {forgotSentTo.mobile ? ` & ${forgotSentTo.mobile}` : ''} • Valid for 5 mins
+                          </p>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="input-field">
+                      <KeyRound className="w-4 h-4 text-neutral-400 shrink-0" />
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={6}
+                        required
+                        value={forgotOtp}
+                        onChange={(e) => setForgotOtp(e.target.value.replace(/\D/g, ''))}
+                        placeholder="Enter 6-digit OTP"
+                      />
+                    </div>
+
+                    <div className="input-field">
+                      <Lock className="w-4 h-4 text-neutral-400 shrink-0" />
+                      <input
+                        type={showForgotPassword ? 'text' : 'password'}
+                        required
+                        value={forgotNewPassword}
+                        onChange={(e) => setForgotNewPassword(e.target.value)}
+                        placeholder="New password (min 8, letter + number)"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowForgotPassword(!showForgotPassword)}
+                        className="text-neutral-400 hover:text-neutral-700 shrink-0 cursor-pointer"
+                        aria-label="Toggle password visibility"
+                      >
+                        {showForgotPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+
+                    <div className="input-field">
+                      <Lock className="w-4 h-4 text-neutral-400 shrink-0" />
+                      <input
+                        type={showForgotPassword ? 'text' : 'password'}
+                        required
+                        value={forgotConfirmPassword}
+                        onChange={(e) => setForgotConfirmPassword(e.target.value)}
+                        placeholder="Confirm new password"
+                      />
+                    </div>
+
+                    <div className="w-full max-w-[380px] flex items-center justify-between mt-1 text-xs">
+                      <button
+                        type="button"
+                        onClick={handleRequestForgotOtp}
+                        disabled={loading}
+                        className="font-semibold text-[#009973] hover:underline cursor-pointer"
+                      >
+                        Resend OTP
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setForgotStep('request')}
+                        className="text-neutral-500 hover:text-neutral-800 cursor-pointer"
+                      >
+                        Change email/mobile
+                      </button>
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={loading || forgotSecondsLeft <= 0}
+                      className="auth-btn"
+                    >
+                      {loading ? 'Resetting...' : 'Reset Password'}
+                    </button>
+                  </>
+                )}
+
                 <button
                   type="button"
-                  onClick={() => setShowLoginPassword(!showLoginPassword)}
-                  className="text-neutral-400 hover:text-neutral-700 shrink-0 cursor-pointer"
-                  aria-label="Toggle password visibility"
+                  onClick={() => {
+                    setError('');
+                    setIsForgotMode(false);
+                  }}
+                  className="mt-3 text-xs font-semibold text-neutral-600 hover:text-neutral-900 cursor-pointer"
                 >
-                  {showLoginPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  ← Back to Sign In
                 </button>
-              </div>
+              </form>
+            )}
 
-              <button type="submit" disabled={loading} className="auth-btn">
-                {loading && !isSignUp ? 'Signing in...' : 'Login'}
-              </button>
-            </form>
-
-            {/* SIGN UP FORM */}
-            <form className="sign-up-form" onSubmit={handleSignupSubmit}>
-              <h2 className="title">Sign up</h2>
-              <p className="subtitle">Free account with ₹5,00,000 virtual cash</p>
+            {/* SIGN UP FORM (WITH 5-MIN MOBILE & EMAIL OTP) */}
+            <form
+              className="sign-up-form"
+              onSubmit={signupStep === 'details' ? handleRequestSignupOtp : handleVerifySignupOtp}
+            >
+              <h2 className="title">{signupStep === 'details' ? 'Sign up' : 'Verify OTPs'}</h2>
+              <p className="subtitle">
+                {signupStep === 'details'
+                  ? 'Free account with ₹5,00,000 virtual cash'
+                  : 'Enter the separate 6-digit OTPs sent to your email & mobile'}
+              </p>
 
               {error && isSignUp && (
                 <div className="w-full max-w-[380px] mb-2 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center gap-2">
@@ -565,50 +923,156 @@ export default function AuthSwitch({ initialMode }) {
                 </div>
               )}
 
-              <div className="input-field">
-                <User className="w-4 h-4 text-neutral-400 shrink-0" />
-                <input
-                  type="text"
-                  required
-                  value={signupName}
-                  onChange={(e) => setSignupName(e.target.value)}
-                  placeholder="Full name"
-                />
-              </div>
+              {signupStep === 'details' ? (
+                <>
+                  <div className="input-field">
+                    <User className="w-4 h-4 text-neutral-400 shrink-0" />
+                    <input
+                      type="text"
+                      required
+                      value={signupName}
+                      onChange={(e) => setSignupName(e.target.value)}
+                      placeholder="Full name"
+                    />
+                  </div>
 
-              <div className="input-field">
-                <Mail className="w-4 h-4 text-neutral-400 shrink-0" />
-                <input
-                  type="email"
-                  required
-                  value={signupEmail}
-                  onChange={(e) => setSignupEmail(e.target.value)}
-                  placeholder="Email address"
-                />
-              </div>
+                  <div className="input-field">
+                    <Mail className="w-4 h-4 text-neutral-400 shrink-0" />
+                    <input
+                      type="email"
+                      required
+                      value={signupEmail}
+                      onChange={(e) => setSignupEmail(e.target.value)}
+                      placeholder="Email address"
+                    />
+                  </div>
 
-              <div className="input-field">
-                <Lock className="w-4 h-4 text-neutral-400 shrink-0" />
-                <input
-                  type={showSignupPassword ? 'text' : 'password'}
-                  required
-                  value={signupPassword}
-                  onChange={(e) => setSignupPassword(e.target.value)}
-                  placeholder="Password (min. 6 chars)"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowSignupPassword(!showSignupPassword)}
-                  className="text-neutral-400 hover:text-neutral-700 shrink-0 cursor-pointer"
-                  aria-label="Toggle password visibility"
-                >
-                  {showSignupPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
+                  <div className="input-field">
+                    <Phone className="w-4 h-4 text-neutral-400 shrink-0" />
+                    <input
+                      type="tel"
+                      inputMode="numeric"
+                      required
+                      value={signupMobile}
+                      onChange={(e) => setSignupMobile(e.target.value.replace(/[^\d+]/g, ''))}
+                      placeholder="Mobile number (10 digits)"
+                    />
+                  </div>
 
-              <button type="submit" disabled={loading} className="auth-btn">
-                {loading && isSignUp ? 'Creating account...' : 'Sign up'}
-              </button>
+                  <div className="input-field">
+                    <Lock className="w-4 h-4 text-neutral-400 shrink-0" />
+                    <input
+                      type={showSignupPassword ? 'text' : 'password'}
+                      required
+                      value={signupPassword}
+                      onChange={(e) => setSignupPassword(e.target.value)}
+                      placeholder="Password (min 8, letter + number)"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowSignupPassword(!showSignupPassword)}
+                      className="text-neutral-400 hover:text-neutral-700 shrink-0 cursor-pointer"
+                      aria-label="Toggle password visibility"
+                    >
+                      {showSignupPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+
+                  <button type="submit" disabled={loading} className="auth-btn">
+                    {loading && isSignUp ? 'Sending OTP...' : 'Send Verification OTP'}
+                  </button>
+                </>
+              ) : (
+                <>
+                  {signupOtpPreview && (
+                    <div className="w-full max-w-[380px] mb-2 p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs space-y-2">
+                      <div className="flex items-center justify-between font-semibold">
+                        <span className="flex items-center gap-1.5">
+                          <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                          OTP Previews
+                        </span>
+                        <span className="flex items-center gap-1 font-mono text-[11px] text-emerald-700">
+                          <Clock className="w-3 h-3" />
+                          {signupSecondsLeft > 0 ? formatCountdown(signupSecondsLeft) : 'Expired'}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="bg-white rounded-lg p-1.5 text-center border border-emerald-200">
+                          <span className="block text-[10px] font-semibold text-emerald-700 truncate">
+                            Email ({signupSentTo?.email || 'Email'})
+                          </span>
+                          <span className="font-mono text-base font-extrabold tracking-[0.18em] text-slate-900 select-all">
+                            {signupOtpPreview.email}
+                          </span>
+                        </div>
+                        <div className="bg-white rounded-lg p-1.5 text-center border border-emerald-200">
+                          <span className="block text-[10px] font-semibold text-emerald-700 truncate">
+                            Mobile ({signupSentTo?.mobile || 'Mobile'})
+                          </span>
+                          <span className="font-mono text-base font-extrabold tracking-[0.18em] text-slate-900 select-all">
+                            {signupOtpPreview.mobile}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="input-field">
+                    <Mail className="w-4 h-4 text-neutral-400 shrink-0" />
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      required
+                      value={signupEmailOtp}
+                      onChange={(e) => setSignupEmailOtp(e.target.value.replace(/\D/g, ''))}
+                      placeholder="Enter 6-digit Email OTP"
+                    />
+                  </div>
+
+                  <div className="input-field">
+                    <Phone className="w-4 h-4 text-neutral-400 shrink-0" />
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      required
+                      value={signupMobileOtp}
+                      onChange={(e) => setSignupMobileOtp(e.target.value.replace(/\D/g, ''))}
+                      placeholder="Enter 6-digit Mobile OTP"
+                    />
+                  </div>
+
+                  <div className="w-full max-w-[380px] flex items-center justify-between mt-1 text-xs">
+                    <button
+                      type="button"
+                      onClick={handleRequestSignupOtp}
+                      disabled={loading}
+                      className="font-semibold text-[#009973] hover:underline cursor-pointer"
+                    >
+                      Resend OTP
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setError('');
+                        setSignupStep('details');
+                      }}
+                      className="text-neutral-500 hover:text-neutral-800 cursor-pointer"
+                    >
+                      Edit details
+                    </button>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={loading || signupSecondsLeft <= 0}
+                    className="auth-btn"
+                  >
+                    {loading && isSignUp ? 'Verifying...' : 'Verify & Create Account'}
+                  </button>
+                </>
+              )}
             </form>
           </div>
         </div>

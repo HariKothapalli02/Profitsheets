@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { 
   X, 
   ExternalLink, 
@@ -60,7 +60,16 @@ export default function OrderExecutionModal({
 }) {
   const { user, fetchCurrentUser } = useAuth();
   const { kiteApiKey } = useKite();
+  const location = useLocation();
+  const prevPathRef = useRef(location.pathname);
   const marketSession = getIndianMarketSession();
+
+  useEffect(() => {
+    if (prevPathRef.current !== location.pathname) {
+      prevPathRef.current = location.pathname;
+      if (isOpen && onClose) onClose();
+    }
+  }, [location.pathname, isOpen, onClose]);
 
   // 'BUY' | 'SELL'
   const [action, setAction] = useState(initialAction);
@@ -476,7 +485,7 @@ export default function OrderExecutionModal({
 
   const modalContent = (
     <div 
-      className="fixed inset-0 z-[99999] flex flex-col sm:items-center sm:justify-center bg-white sm:bg-black/60 sm:backdrop-blur-xs p-0 sm:p-4 overflow-hidden"
+      className="fixed inset-0 z-[45] sm:z-[99999] flex flex-col sm:items-center sm:justify-center bg-white sm:bg-black/60 sm:backdrop-blur-xs p-0 sm:p-4 overflow-hidden"
       onClick={onClose}
     >
       <div 
@@ -527,7 +536,7 @@ export default function OrderExecutionModal({
         </div>
 
         {/* Modal Body */}
-        <div className="flex-1 min-h-0 overflow-y-auto flex flex-col p-3.5 sm:p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pb-5">
+        <div className="flex-1 min-h-0 overflow-y-auto flex flex-col p-3.5 sm:p-5 pb-28 sm:pb-5">
           <div className="w-full max-w-[440px] mx-auto my-auto space-y-3 sm:space-y-4">
 
           {/* ============================================================== */}

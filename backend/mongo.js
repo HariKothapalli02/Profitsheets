@@ -22,7 +22,9 @@ const UserSchema = new mongoose.Schema({
   id: { type: String, unique: true, index: true },
   name: { type: String, required: true },
   email: { type: String, required: true, unique: true, lowercase: true, index: true },
+  mobile: { type: String, sparse: true, index: true },
   password: { type: String, required: true },
+  passwordChangedAt: { type: Date },
   role: { type: String, enum: ['user', 'admin'], default: 'user' },
   walletBalance: { type: Number, default: 500000.00 },
   watchlist: [{ type: String }],
@@ -72,10 +74,21 @@ const FinancialCacheSchema = new mongoose.Schema({
   updatedAt: { type: Date, default: Date.now, index: true }
 });
 
+const OtpSchema = new mongoose.Schema({
+  key: { type: String, required: true, unique: true, index: true },
+  purpose: { type: String, enum: ['signup', 'forgot_password'], required: true },
+  otpHash: { type: String, required: true },
+  payload: { type: mongoose.Schema.Types.Mixed, default: {} },
+  attempts: { type: Number, default: 0 },
+  expiresAt: { type: Date, required: true, index: { expires: 0 } },
+  createdAt: { type: Date, default: Date.now }
+});
+
 export const UserModel = mongoose.models.User || mongoose.model('User', UserSchema);
 export const OrderModel = mongoose.models.Order || mongoose.model('Order', OrderSchema);
 export const SettingModel = mongoose.models.Setting || mongoose.model('Setting', SettingSchema);
 export const FinancialCacheModel = mongoose.models.FinancialCache || mongoose.model('FinancialCache', FinancialCacheSchema);
+export const OtpModel = mongoose.models.Otp || mongoose.model('Otp', OtpSchema);
 
 let isMongoConnected = false;
 let mongoConnectPromise = null;
@@ -132,6 +145,85 @@ export const mongoDao = {
     }
     const data = readLocal();
     return data.users.find(u => u.id === id) || null;
+  },
+
+  findUserByMobile: async (mobile) => {
+    const cleanMobile = String(mobile || '').replace(/\D/g, '');
+    if (!cleanMobile) return null;
+    if (!mongoDao.isConnected()) await initMongoDB();
+    if (mongoDao.isConnected()) {
+      return await UserModel.findOne({ mobile: cleanMobile });
+    }
+    const data = readLocal();
+    return data.users.find(u => String(u.mobile || '').replace(/\D/g, '') === cleanMobile) || null;
+  },
+
+  findUserByEmailOrMobile: async (identifier) => {
+    const raw = String(identifier || '').trim();
+    if (!raw) return null;
+    if (raw.includes('@')) {
+      return await mongoDao.findUserByEmail(raw);
+    }
+    return await mongoDao.findUserByMobile(raw);
+  },
+
+  updateUserPassword: async (userId, hashedPassword) => {
+    const changedAt = new Date();
+    if (!mongoDao.isConnected()) await initMongoDB();
+    if (mongoDao.isConnected()) {
+      return await UserModel.updateOne(
+        { id: userId },
+        { $set: { password: hashedPassword, passwordChangedAt: changedAt } }
+      );
+    }
+    const data = readLocal();
+    const u = data.users.find(usr => usr.id === userId);
+    if (u) {
+      u.password = hashedPassword;
+      u.passwordChangedAt = changedAt;
+    }
+    writeLocal(data);
+  },
+
+  saveOtpRecord: async (key, record) => {
+    if (!mongoDao.isConnected()) await initMongoDB();
+    if (mongoDao.isConnected()) {
+      return await OtpModel.findOneAndUpdate(
+        { key },
+        { ...record, key, createdAt: new Date() },
+        { upsert: true, new: true }
+      );
+    }
+    otpMemoryStore.set(key, { ...record, key, createdAt: new Date() });
+  },
+
+  getOtpRecord: async (key) => {
+    if (!mongoDao.isConnected()) await initMongoDB();
+    if (mongoDao.isConnected()) {
+      return await OtpModel.findOne({ key });
+    }
+    return otpMemoryStore.get(key) || null;
+  },
+
+  incrementOtpAttempts: async (key) => {
+    if (!mongoDao.isConnected()) await initMongoDB();
+    if (mongoDao.isConnected()) {
+      return await OtpModel.findOneAndUpdate({ key }, { $inc: { attempts: 1 } }, { new: true });
+    }
+    const rec = otpMemoryStore.get(key);
+    if (rec) {
+      rec.attempts = (rec.attempts || 0) + 1;
+      otpMemoryStore.set(key, rec);
+    }
+    return rec || null;
+  },
+
+  deleteOtpRecord: async (key) => {
+    if (!mongoDao.isConnected()) await initMongoDB();
+    if (mongoDao.isConnected()) {
+      return await OtpModel.deleteOne({ key });
+    }
+    otpMemoryStore.delete(key);
   },
 
   createUser: async (userObj) => {
@@ -352,6 +444,7 @@ export const mongoDao = {
   }
 };
 
+const otpMemoryStore = new Map();
 let memoryFallback = null;
 
 function readLocal() {
