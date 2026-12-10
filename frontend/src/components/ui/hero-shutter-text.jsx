@@ -1,31 +1,38 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 
 export default function HeroText({
   text = 'PROFITSHEETS',
   subtitle = 'Investments made simple',
   accentColor = '#009973',
   accentFromIndex = 6,
-  durationMs = 2000,
+  durationMs = 1450,
   className = '',
   onComplete
 }) {
   const [exiting, setExiting] = useState(false);
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
   const characters = text.split('');
 
   useEffect(() => {
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const effectiveDuration = prefersReduced ? 250 : durationMs;
+
     const fadeTimer = setTimeout(() => {
       setExiting(true);
-    }, durationMs);
+    }, effectiveDuration);
 
     const doneTimer = setTimeout(() => {
-      if (onComplete) onComplete();
-    }, durationMs + 380);
+      if (onCompleteRef.current) onCompleteRef.current();
+    }, effectiveDuration + 380);
 
     return () => {
       clearTimeout(fadeTimer);
       clearTimeout(doneTimer);
     };
-  }, [durationMs, onComplete]);
+  }, [durationMs]);
 
   return (
     <div

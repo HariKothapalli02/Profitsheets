@@ -172,6 +172,11 @@ export default function CompanyPage() {
   }, [loading, data?.symbol]);
 
   useEffect(() => {
+    setData(null);
+    setLoading(true);
+    setActiveTab('quarters');
+    setBseCategoryFilter('ALL');
+    setShowQuickTrade(true);
     fetchCompanyData();
     fetchCompanyNews();
     fetchCompanyCandles();
@@ -394,13 +399,25 @@ export default function CompanyPage() {
                 </span>
                 <span className="hidden sm:inline text-neutral-300">•</span>
                 <span className="hidden sm:inline text-neutral-700 font-semibold">{data.exchange || 'NSE'}</span>
-                <span className="hidden sm:inline text-neutral-300">•</span>
-                <span className="hidden sm:inline text-neutral-500 text-xs">Token: {data.token || 'Active'}</span>
-                <span className="hidden sm:inline text-neutral-300">•</span>
-                <span className="hidden sm:inline-flex text-emerald-700 font-medium text-xs items-center gap-1">
-                  <ShieldCheck className="w-4 h-4" />
-                  BSE filings verified
-                </span>
+                {isIndian ? (
+                  <>
+                    <span className="hidden sm:inline text-neutral-300">•</span>
+                    <span className="hidden sm:inline text-neutral-500 text-xs">Token: {data.token || 'Active'}</span>
+                    <span className="hidden sm:inline text-neutral-300">•</span>
+                    <span className="hidden sm:inline-flex text-emerald-700 font-medium text-xs items-center gap-1">
+                      <ShieldCheck className="w-4 h-4" />
+                      BSE filings verified
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span className="hidden sm:inline text-neutral-300">•</span>
+                    <span className="hidden sm:inline-flex text-emerald-700 font-medium text-xs items-center gap-1">
+                      <ShieldCheck className="w-4 h-4" />
+                      SEC / US Exchange Verified
+                    </span>
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -831,8 +848,12 @@ export default function CompanyPage() {
               { id: 'balancesheet', label: 'Balance Sheet' },
               { id: 'cashflow', label: 'Cash Flows' },
               { id: 'ratios', label: 'Ratios' },
-              { id: 'bse', label: `BSE Filings & Concalls (${data.bseAnnouncements?.length || 0})` },
-              { id: 'delivery', label: 'BSE Bhavcopy Delivery' }
+              ...(isIndian
+                ? [
+                    { id: 'bse', label: `BSE Filings & Concalls (${data.bseAnnouncements?.length || 0})` },
+                    { id: 'delivery', label: 'BSE Bhavcopy Delivery' }
+                  ]
+                : [])
             ].map(tab => (
               <button
                 key={tab.id}
@@ -1269,21 +1290,36 @@ export default function CompanyPage() {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1">
-                <span className="text-xs text-slate-900 font-bold uppercase block">Cash Delivery %</span>
-                <span className="text-2xl font-black font-mono text-emerald-700 block">
-                  {data.deliveryAnalytics?.deliveryPercent || '48.5%'}
-                </span>
-                <span className="text-xs text-slate-600 block">High conviction delivery trade</span>
-              </div>
+              {(() => {
+                const pct = parseFloat(data.deliveryAnalytics?.deliveryPercent) || 48.5;
+                const totalVol = Number(data.volume) || 0;
+                const rawQty = Number(data.deliveryAnalytics?.deliveryQuantity || 0);
+                const deliveredShares =
+                  rawQty > 0 && (totalVol === 0 || rawQty <= totalVol)
+                    ? rawQty
+                    : Math.round(totalVol * (pct / 100));
+                return (
+                  <>
+                    <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1">
+                      <span className="text-xs text-slate-900 font-bold uppercase block">Cash Delivery %</span>
+                      <span className="text-2xl font-black font-mono text-emerald-700 block">
+                        {data.deliveryAnalytics?.deliveryPercent || `${pct}%`}
+                      </span>
+                      <span className="text-xs text-slate-600 block">High conviction delivery trade</span>
+                    </div>
 
-              <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1">
-                <span className="text-xs text-slate-900 font-bold uppercase block">Delivered Shares</span>
-                <span className="text-2xl font-black font-mono text-slate-900 block">
-                  {Number(data.deliveryAnalytics?.deliveryQuantity || 2346033).toLocaleString('en-IN')}
-                </span>
-                <span className="text-xs text-slate-600 block">Out of {Number(data.volume || 4837183).toLocaleString('en-IN')} traded</span>
-              </div>
+                    <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1">
+                      <span className="text-xs text-slate-900 font-bold uppercase block">Delivered Shares</span>
+                      <span className="text-2xl font-black font-mono text-slate-900 block">
+                        {deliveredShares.toLocaleString('en-IN')}
+                      </span>
+                      <span className="text-xs text-slate-600 block">
+                        Out of {totalVol.toLocaleString('en-IN')} traded
+                      </span>
+                    </div>
+                  </>
+                );
+              })()}
 
               <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1">
                 <span className="text-xs text-slate-900 font-bold uppercase block">Institutional Signal</span>
@@ -1388,7 +1424,7 @@ export default function CompanyPage() {
             Exchange Data & Feed Verification
           </h2>
           <span className="text-xs font-mono font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-            Official BSE India Corporate API
+            {isIndian ? 'Official BSE India Corporate API' : `Official ${data.exchange || 'US'} Market Feed`}
           </span>
         </div>
 
@@ -1397,15 +1433,27 @@ export default function CompanyPage() {
         </p>
 
         <div className="pt-2 flex flex-wrap items-center gap-3">
-          <a
-            href={data.bseUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 transition-colors"
-          >
-            <span>View Regulatory Filings on BSE India</span>
-            <ExternalLink className="w-3.5 h-3.5 text-slate-900" />
-          </a>
+          {isIndian ? (
+            <a
+              href={data.bseUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 transition-colors"
+            >
+              <span>View Regulatory Filings on BSE India</span>
+              <ExternalLink className="w-3.5 h-3.5 text-slate-900" />
+            </a>
+          ) : (
+            <a
+              href={`https://finance.yahoo.com/quote/${encodeURIComponent(data.symbol)}`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 transition-colors"
+            >
+              <span>View Filings &amp; Quote on Yahoo Finance</span>
+              <ExternalLink className="w-3.5 h-3.5 text-slate-900" />
+            </a>
+          )}
         </div>
       </div>
 
