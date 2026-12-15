@@ -8,6 +8,7 @@ const DEFAULT_AUTH_CONTEXT = {
   loading: false,
   sessionExpired: false,
   login: async () => {},
+  adminLogin: async () => {},
   register: async () => {},
   requestSignupOtp: async () => {},
   verifySignupOtp: async () => {},
@@ -59,6 +60,7 @@ function getValidInitialToken() {
     }
     const trimmed = raw.trim();
     if (trimmed.split('.').length === 3 && !isTokenExpired(trimmed)) {
+      axios.defaults.headers.common['Authorization'] = `Bearer ${trimmed}`;
       return trimmed;
     }
     localStorage.removeItem('ps_token');
@@ -122,8 +124,19 @@ export function AuthProvider({ children }) {
     return () => window.clearTimeout(timer);
   }, [token, fetchCurrentUser, logout]);
 
-  // Global axios 401 interceptor + auth_expired event listener
+  // Global axios request & 401 response interceptors + auth_expired event listener
   useEffect(() => {
+    const reqInterceptorId = axios.interceptors.request.use((config) => {
+      if (!config.headers?.Authorization) {
+        const storedToken = localStorage.getItem('ps_token');
+        if (storedToken && storedToken !== 'undefined' && storedToken !== 'null' && !isTokenExpired(storedToken)) {
+          config.headers = config.headers || {};
+          config.headers.Authorization = `Bearer ${storedToken.trim()}`;
+        }
+      }
+      return config;
+    });
+
     const interceptorId = axios.interceptors.response.use(
       (response) => response,
       (error) => {
@@ -131,6 +144,7 @@ export function AuthProvider({ children }) {
         const url = String(error?.config?.url || '');
         const isPublicAuthCall =
           url.includes('/api/auth/login') ||
+          url.includes('/api/admin/login') ||
           url.includes('/api/auth/register') ||
           url.includes('/api/auth/signup/') ||
           url.includes('/api/auth/forgot-password/');
@@ -147,6 +161,7 @@ export function AuthProvider({ children }) {
     };
     window.addEventListener('auth_expired', handleAuthExpired);
     return () => {
+      axios.interceptors.request.eject(reqInterceptorId);
       axios.interceptors.response.eject(interceptorId);
       window.removeEventListener('auth_expired', handleAuthExpired);
     };
@@ -155,6 +170,7 @@ export function AuthProvider({ children }) {
   const applyAuthSession = (data) => {
     const { token: newToken, user: newUser } = data;
     localStorage.setItem('ps_token', newToken);
+    axios.defaults.headers.common['Authorization'] = `Bearer ${newToken}`;
     setSessionExpired(false);
     setToken(newToken);
     setUser(newUser);
@@ -163,6 +179,11 @@ export function AuthProvider({ children }) {
 
   const login = async (identifier, password) => {
     const res = await axios.post('/api/auth/login', { identifier, email: identifier, password });
+    return applyAuthSession(res.data);
+  };
+
+  const adminLogin = async (identifier, password) => {
+    const res = await axios.post('/api/admin/login', { identifier, email: identifier, password });
     return applyAuthSession(res.data);
   };
 
@@ -198,6 +219,7 @@ export function AuthProvider({ children }) {
       loading,
       sessionExpired,
       login,
+      adminLogin,
       register,
       requestSignupOtp,
       verifySignupOtp,

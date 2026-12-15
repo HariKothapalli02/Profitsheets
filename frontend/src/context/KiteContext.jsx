@@ -1,16 +1,23 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import axios from 'axios';
+import { useAuth } from './AuthContext';
 
 const KiteContext = createContext();
 
 export function KiteProvider({ children }) {
+  const { token } = useAuth();
   const [kiteApiKey, setKiteApiKey] = useState('');
   const [isConfigured, setIsConfigured] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   useEffect(() => {
-    fetchKiteConfig();
-  }, []);
+    if (token) {
+      fetchKiteConfig();
+    } else {
+      setKiteApiKey('');
+      setIsConfigured(false);
+    }
+  }, [token]);
 
   const fetchKiteConfig = async () => {
     try {

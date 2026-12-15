@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import { DonutChart, AreaTrendChart } from '../components/ui/AnalyticsCharts';
 import { 
   Layers, 
   ArrowUpRight, 
@@ -223,6 +224,42 @@ export default function OrdersPage({ onGoToMarkets }) {
     .filter(o => o.action === 'SELL')
     .reduce((acc, curr) => acc + (curr.total || 0), 0);
 
+  const [orderChartTab, setOrderChartTab] = useState('side'); // 'side' | 'status'
+
+  const orderDailyTrend = useMemo(() => {
+    const byDay = new Map();
+    ordersInSelectedMode.forEach((o) => {
+      const dt = o.timestamp ? new Date(o.timestamp) : null;
+      if (!dt || Number.isNaN(dt.getTime())) return;
+      const key = dt.toISOString().slice(0, 10);
+      const label = dt.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+      const prev = byDay.get(key) || { key, label, value: 0, count: 0 };
+      prev.value += Number(o.total || 0);
+      prev.count += 1;
+      byDay.set(key, prev);
+    });
+    return Array.from(byDay.values())
+      .sort((a, b) => a.key.localeCompare(b.key))
+      .slice(-10);
+  }, [ordersInSelectedMode]);
+
+  const orderSideBreakdown = useMemo(
+    () => [
+      { label: 'Buy Value', value: Math.round(totalBuyVolume), color: '#009973' },
+      { label: 'Sell Value', value: Math.round(totalSellVolume), color: '#e11d48' },
+    ],
+    [totalBuyVolume, totalSellVolume]
+  );
+
+  const orderStatusBreakdown = useMemo(
+    () => [
+      { label: 'Completed', value: completedOrders.length, color: '#009973' },
+      { label: 'Pending', value: pendingOrders.length, color: '#f59e0b' },
+      { label: 'Cancelled/Rejected', value: cancelledOrders.length, color: '#64748b' },
+    ],
+    [completedOrders.length, pendingOrders.length, cancelledOrders.length]
+  );
+
   return (
     <div className="space-y-4 sm:space-y-6 px-4 sm:px-0 pb-6 sm:pb-8">
       {/* Zerodha Kite Callback Status Notification Banner */}
@@ -398,6 +435,73 @@ export default function OrdersPage({ onGoToMarkets }) {
           </button>
         </div>
       </div>
+
+      {/* Order Analytics Charts */}
+      {ordersInSelectedMode.length > 0 && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-100 shadow-sm p-4 sm:p-5 space-y-3">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">Order Value Activity</h3>
+                <p className="text-[11px] text-slate-500">Daily traded value across your recent sessions</p>
+              </div>
+              <span className="text-[11px] font-mono font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
+                {orderDailyTrend.length} Day{orderDailyTrend.length === 1 ? '' : 's'}
+              </span>
+            </div>
+            <AreaTrendChart
+              data={orderDailyTrend}
+              color="#009973"
+              height={175}
+              secondaryLabel="orders"
+              valueFormatter={(v) => `₹${Math.round(v).toLocaleString('en-IN')}`}
+            />
+          </div>
+
+          <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-100 shadow-sm p-4 sm:p-5 space-y-3">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5 gap-2">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">Order Breakdown</h3>
+                <p className="text-[11px] text-slate-500">Buy/Sell volume &amp; execution status</p>
+              </div>
+              <div className="inline-flex bg-slate-100 p-0.5 rounded-lg text-[11px] font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setOrderChartTab('side')}
+                  className={`px-2 py-1 rounded-md transition-colors cursor-pointer ${
+                    orderChartTab === 'side' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'
+                  }`}
+                >
+                  Buy/Sell
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOrderChartTab('status')}
+                  className={`px-2 py-1 rounded-md transition-colors cursor-pointer ${
+                    orderChartTab === 'status' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'
+                  }`}
+                >
+                  Status
+                </button>
+              </div>
+            </div>
+            <DonutChart
+              data={orderChartTab === 'side' ? orderSideBreakdown : orderStatusBreakdown}
+              centerLabel={orderChartTab === 'side' ? 'Volume' : 'Orders'}
+              centerValue={
+                orderChartTab === 'side'
+                  ? `₹${Math.round(totalBuyVolume + totalSellVolume).toLocaleString('en-IN')}`
+                  : String(ordersInSelectedMode.length)
+              }
+              valueFormatter={(v) =>
+                orderChartTab === 'side' ? `₹${Math.round(v).toLocaleString('en-IN')}` : String(v)
+              }
+              size={158}
+              thickness={20}
+            />
+          </div>
+        </div>
+      )}
 
       {/* Orders Table */}
       <div className="bg-white rounded-[2rem] border border-slate-100 shadow-sm overflow-hidden">

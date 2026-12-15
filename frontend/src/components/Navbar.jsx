@@ -293,15 +293,6 @@ export default function Navbar() {
                   <span className="max-w-[120px] truncate">{user.name}</span>
                 </Link>
 
-                {user.isAdmin && (
-                  <Link
-                    to="/admin"
-                    className="px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-sm font-medium text-[#009973] transition-colors"
-                  >
-                    Admin
-                  </Link>
-                )}
-
                 <button
                   type="button"
                   onClick={() => { logout(); navigate('/login'); }}
@@ -352,16 +343,6 @@ export default function Navbar() {
                       <User className="w-4 h-4 text-neutral-600" />
                       <span>Profile</span>
                     </Link>
-
-                    {user.isAdmin && (
-                      <Link
-                        to="/admin"
-                        onClick={() => setProfileOpen(false)}
-                        className="block px-3.5 py-2.5 text-sm font-medium text-[#009973] hover:bg-emerald-50/60 border-b border-neutral-100"
-                      >
-                        Admin Panel
-                      </Link>
-                    )}
 
                     <button
                       type="button"
@@ -509,16 +490,6 @@ export default function Navbar() {
                     </span>
                   </div>
                 </div>
-
-                {user.isAdmin && (
-                  <Link
-                    to="/admin"
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="block py-2.5 px-3 rounded-xl bg-emerald-50 border border-emerald-200 text-[#009973] text-center text-sm font-semibold"
-                  >
-                    Admin Panel (Home Cards)
-                  </Link>
-                )}
 
                 <div className="grid grid-cols-2 gap-2.5">
                   <Link

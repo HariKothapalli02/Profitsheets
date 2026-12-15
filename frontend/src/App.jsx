@@ -9,6 +9,7 @@ import ScrollManager from './components/ScrollManager';
 import HeroText from './components/ui/hero-shutter-text';
 import { ReceiptCheckout } from './components/ui/receipt-checkout';
 import GoogleAdSlot from './components/GoogleAdSlot';
+import { ADMIN_PORTAL_PATH } from './utils/adminRoute';
 
 import HomePage from './pages/HomePage';
 import OrdersPage from './pages/OrdersPage';
@@ -24,6 +25,8 @@ const AdminPage = lazy(() => import('./pages/AdminPage'));
 export default function App() {
   const location = useLocation();
   const isAuthRoute = location.pathname === '/login' || location.pathname === '/signup';
+  const isAdminRoute = location.pathname.startsWith(ADMIN_PORTAL_PATH);
+  const isStandaloneRoute = isAuthRoute || isAdminRoute;
   const [showIntro, setShowIntro] = useState(() => {
     try {
       return typeof window !== 'undefined' && !window.sessionStorage.getItem('ps_intro_v2');
@@ -136,19 +139,19 @@ export default function App() {
       {/* Global Scroll Performance Manager: Reading Progress, Smooth Scroll-to-Top, and Intersection Observer */}
       <ScrollManager />
 
-      {/* Top Header (hidden on fullscreen auth routes) */}
-      {!isAuthRoute && <Navbar />}
+      {/* Top Header (hidden on fullscreen auth & admin routes) */}
+      {!isStandaloneRoute && <Navbar />}
 
       {/* Main Viewport */}
       <main
         id="app-main-scroll"
         className={
-          isAuthRoute
+          isStandaloneRoute
             ? 'flex-1 w-full'
             : 'flex-1 w-full max-w-[1720px] mx-auto px-0 sm:px-6 lg:px-8 xl:px-10 pt-[72px] md:pt-0 pb-24 sm:py-6'
         }
       >
-        {!isAuthRoute && (
+        {!isStandaloneRoute && (
           <GoogleAdSlot
             variant="leaderboard"
             slotLabel="Top Banner Advertisement"
@@ -170,7 +173,7 @@ export default function App() {
           <Route path="/history" element={<Navigate to="/orders" replace />} />
           <Route path="/watchlist" element={<WatchlistPage />} />
           <Route path="/holdings" element={<HoldingsPage />} />
-          <Route path="/admin" element={<AdminPage />} />
+          <Route path={`${ADMIN_PORTAL_PATH}/*`} element={<AdminPage />} />
 
           {/* 4. Screener Company Report with Live Ticks & Buy/Sell Terminal */}
           <Route path="/company/:symbol" element={<CompanyPage />} />
@@ -186,7 +189,7 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Suspense>
-        {!isAuthRoute && (
+        {!isStandaloneRoute && (
           <GoogleAdSlot
             variant="billboard"
             slotLabel="Bottom Page Advertisement"
@@ -195,9 +198,9 @@ export default function App() {
         )}
       </main>
 
-      {/* Footer & Mobile Dock (hidden on fullscreen auth routes) */}
-      {!isAuthRoute && <Footer />}
-      {!isAuthRoute && <MobileBottomNav />}
+      {/* Footer & Mobile Dock (hidden on fullscreen auth & admin routes) */}
+      {!isStandaloneRoute && <Footer />}
+      {!isStandaloneRoute && <MobileBottomNav />}
 
       {/* Modals for Zerodha Kite Config */}
       <KiteSettingsModal />

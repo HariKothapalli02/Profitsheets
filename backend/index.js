@@ -143,9 +143,15 @@ function verifyOtpHash(otp, expectedHash) {
   return crypto.timingSafeEqual(candidate, expected);
 }
 
-function issueAuthToken(user) {
+function issueAuthToken(user, scope = 'user') {
   const token = jwt.sign(
-    { id: user.id, email: user.email, name: user.name, role: isAdminUser(user) ? 'admin' : (user.role || 'user') },
+    {
+      id: user.id,
+      email: user.email,
+      name: user.name,
+      role: isAdminUser(user) ? 'admin' : (user.role || 'user'),
+      scope
+    },
     JWT_SECRET,
     { expiresIn: JWT_EXPIRES_IN }
   );
@@ -210,8 +216,8 @@ async function authenticateToken(req, res, next) {
 
 async function requireAdmin(req, res, next) {
   try {
-    if (!req.user?.id) {
-      return res.status(401).json({ error: 'Authentication required' });
+    if (!req.user?.id || req.user?.scope !== 'admin') {
+      return res.status(403).json({ error: 'Admin portal authentication required' });
     }
     const user = await mongoDao.findUserById(req.user.id);
     if (!user || !isAdminUser(user)) {
@@ -222,6 +228,22 @@ async function requireAdmin(req, res, next) {
   } catch (err) {
     return res.status(500).json({ error: 'Failed to verify admin privileges' });
   }
+}
+
+function getClientIp(req) {
+  const fwd = req.headers['x-forwarded-for'];
+  if (typeof fwd === 'string' && fwd.trim()) return fwd.split(',')[0].trim();
+  return req.ip || req.socket?.remoteAddress || '';
+}
+
+function logAuditEvent(req, entry) {
+  Promise.resolve(
+    mongoDao.recordAdminLog({
+      ...entry,
+      ip: getClientIp(req),
+      actorEmail: entry.actorEmail || req.adminUser?.email || req.user?.email || null
+    })
+  ).catch(() => {});
 }
 
 // -------------------------------------------------------------
@@ -285,6 +307,15 @@ app.post('/api/auth/signup/request-otp', async (req, res) => {
     });
 
     console.log(`[Auth OTP] Sign-Up Email OTP (${cleanEmail}): ${emailOtp} | Mobile OTP (${cleanMobile}): ${mobileOtp} (valid 5 mins)`);
+
+    logAuditEvent(req, {
+      category: 'OTP',
+      action: 'SIGNUP_OTP_ISSUED',
+      status: 'INFO',
+      email: cleanEmail,
+      mobile: cleanMobile,
+      details: `Issued 5m signup OTPs for ${cleanName}`
+    });
 
     res.json({
       message: 'Separate OTPs sent to your email and mobile number (valid for 5 minutes)',
@@ -449,7 +480,13 @@ app.post('/api/auth/login', async (req, res) => {
       return res.status(401).json({ error: 'Invalid credentials' });
     }
 
-    const auth = issueAuthToken(user);
+    if (isAdminUser(user)) {
+      return res.status(403).json({
+        error: 'Administrator accounts cannot sign in through the normal login page. Use the Admin Portal.'
+      });
+    }
+
+    const auth = issueAuthToken(user, 'user');
     res.json({
       message: 'Login successful',
       token: auth.token,
@@ -460,6 +497,73 @@ app.post('/api/auth/login', async (req, res) => {
   } catch (err) {
     console.error('Login error:', err);
     res.status(500).json({ error: 'Server error during login' });
+  }
+});
+
+// Dedicated Admin Portal Login (issues admin-scoped expiring JWT)
+app.post('/api/admin/login', async (req, res) => {
+  try {
+    const identifier = String(req.body?.identifier || req.body?.email || '').trim();
+    const password = String(req.body?.password || '');
+
+    if (!identifier || !password) {
+      return res.status(400).json({ error: 'Admin email or mobile and password are required' });
+    }
+
+    const user = await mongoDao.findUserByEmailOrMobile(identifier);
+    if (!user) {
+      logAuditEvent(req, {
+        category: 'AUTH',
+        action: 'ADMIN_LOGIN_FAILED',
+        status: 'FAILED',
+        email: identifier,
+        details: 'Account not found'
+      });
+      return res.status(401).json({ error: 'Invalid admin credentials' });
+    }
+
+    const valid = await bcrypt.compare(password, user.password);
+    if (!valid) {
+      logAuditEvent(req, {
+        category: 'AUTH',
+        action: 'ADMIN_LOGIN_FAILED',
+        status: 'FAILED',
+        email: user.email,
+        details: 'Incorrect password'
+      });
+      return res.status(401).json({ error: 'Invalid admin credentials' });
+    }
+
+    if (!isAdminUser(user)) {
+      logAuditEvent(req, {
+        category: 'AUTH',
+        action: 'ADMIN_LOGIN_FAILED',
+        status: 'FAILED',
+        email: user.email,
+        details: 'Non-admin account attempted Admin Portal login'
+      });
+      return res.status(403).json({ error: 'Administrator privileges required' });
+    }
+
+    const auth = issueAuthToken(user, 'admin');
+    logAuditEvent(req, {
+      category: 'AUTH',
+      action: 'ADMIN_LOGIN',
+      status: 'SUCCESS',
+      actorEmail: user.email,
+      email: user.email,
+      details: 'Signed into Admin Console'
+    });
+    res.json({
+      message: 'Admin login successful',
+      token: auth.token,
+      expiresInSeconds: auth.expiresInSeconds,
+      expiresAt: auth.expiresAt,
+      user: sanitizeUser(user)
+    });
+  } catch (err) {
+    console.error('Admin login error:', err);
+    res.status(500).json({ error: 'Server error during admin login' });
   }
 });
 
@@ -490,6 +594,15 @@ app.post('/api/auth/forgot-password/request-otp', async (req, res) => {
     });
 
     console.log(`[Auth OTP] Password Reset OTP for ${user.email} / ${user.mobile || 'N/A'}: ${otp} (valid 5 mins)`);
+
+    logAuditEvent(req, {
+      category: 'OTP',
+      action: 'RESET_OTP_ISSUED',
+      status: 'INFO',
+      email: user.email,
+      mobile: user.mobile || null,
+      details: 'Issued 5m password reset OTP'
+    });
 
     res.json({
       message: 'Password reset OTP generated (valid for 5 minutes)',
@@ -546,12 +659,29 @@ app.post('/api/auth/forgot-password/reset', async (req, res) => {
     if (!verifyOtpHash(otp, record.otpHash)) {
       await mongoDao.incrementOtpAttempts(key);
       const remaining = Math.max(0, MAX_OTP_ATTEMPTS - ((record.attempts || 0) + 1));
+      logAuditEvent(req, {
+        category: 'OTP',
+        action: 'RESET_OTP_FAILED',
+        status: 'FAILED',
+        email: user.email,
+        mobile: user.mobile || null,
+        details: `Invalid reset OTP (${remaining} attempts left)`
+      });
       return res.status(400).json({ error: `Invalid OTP. ${remaining} attempt(s) remaining.` });
     }
 
     const hashedPassword = await bcrypt.hash(newPassword, 12);
     await mongoDao.updateUserPassword(user.id, hashedPassword);
     await mongoDao.deleteOtpRecord(key);
+
+    logAuditEvent(req, {
+      category: 'OTP',
+      action: 'PASSWORD_RESET_SUCCESS',
+      status: 'SUCCESS',
+      email: user.email,
+      mobile: user.mobile || null,
+      details: 'Password reset verified via OTP'
+    });
 
     res.json({ message: 'Password updated successfully. Please sign in with your new password.' });
   } catch (err) {
@@ -926,23 +1056,6 @@ app.get('/api/stocks/bse-announcements', async (req, res) => {
   } catch (err) {
     res.status(500).json({ error: 'Failed to fetch BSE announcements' });
   }
-});
-
-// Provider status & configuration
-app.get('/api/config/providers', authenticateToken, requireAdmin, async (req, res) => {
-  const eodhdKey = await mongoDao.getSetting('eodhd_api_key', process.env.EODHD_API_KEY || '');
-  res.json({
-    bseAnnouncements: { active: true, source: 'Official BSE India Corporate API (Free)' },
-    zeroCostEngine: { active: true, source: 'Yahoo Finance 4-Yr Statements + BSE Bhavcopy Analytics (Free)' },
-    eodhd: { isConfigured: Boolean(eodhdKey && eodhdKey.length > 0), maskedKey: eodhdKey ? '••••••••' + eodhdKey.slice(-4) : null }
-  });
-});
-
-app.post('/api/config/eodhd', authenticateToken, requireAdmin, async (req, res) => {
-  const { eodhd_api_key } = req.body;
-  const clean = (eodhd_api_key || '').trim();
-  await mongoDao.setSetting('eodhd_api_key', clean);
-  res.json({ message: 'EODHD API Key saved successfully', isConfigured: Boolean(clean.length > 0) });
 });
 
 // -------------------------------------------------------------
@@ -1424,47 +1537,13 @@ app.delete('/api/user/orders', authenticateToken, async (req, res) => {
 });
 
 // -------------------------------------------------------------
-// SETTINGS (ANGEL ONE SMARTAPI & KITE PUBLISHER)
+// KITE PUBLISHER CONFIG (AUTHENTICATED)
 // -------------------------------------------------------------
-app.get('/api/config/angel', authenticateToken, requireAdmin, async (req, res) => {
-  const key = await mongoDao.getSetting('angel_api_key', process.env.ANGEL_API_KEY || 'o8RqGmQN');
-  res.json({
-    angel_api_key: key,
-    provider: 'Angel One SmartAPI',
-    isConfigured: Boolean(key && key.trim().length > 0)
-  });
-});
-
-app.post('/api/config/angel', authenticateToken, requireAdmin, async (req, res) => {
-  const { angel_api_key, jwt_token, feed_token } = req.body;
-  const cleanKey = (angel_api_key || '').trim();
-  if (cleanKey) await mongoDao.setSetting('angel_api_key', cleanKey);
-  if (jwt_token) setAngelSession(jwt_token, feed_token);
-
-  res.json({
-    message: 'Angel One SmartAPI Key & Session updated successfully',
-    angel_api_key: cleanKey,
-    isConfigured: true
-  });
-});
-
-app.get('/api/config/kite', async (req, res) => {
+app.get('/api/config/kite', authenticateToken, async (req, res) => {
   const key = await mongoDao.getSetting('kite_api_key', process.env.KITE_API_KEY || 'pplopxdr29w7pa6u');
   res.json({
     kite_api_key: key,
     isConfigured: Boolean(key && key.trim().length > 0)
-  });
-});
-
-app.post('/api/config/kite', authenticateToken, requireAdmin, async (req, res) => {
-  const { kite_api_key } = req.body;
-  const cleanKey = (kite_api_key || '').trim();
-  await mongoDao.setSetting('kite_api_key', cleanKey);
-
-  res.json({
-    message: 'Kite API Key updated successfully',
-    kite_api_key: cleanKey,
-    isConfigured: Boolean(cleanKey.length > 0)
   });
 });
 
@@ -1533,6 +1612,235 @@ app.post('/api/config/homepage', authenticateToken, requireAdmin, async (req, re
     });
   } catch (err) {
     res.status(500).json({ error: 'Failed to save homepage configuration' });
+  }
+});
+
+// -------------------------------------------------------------
+// ADMIN CONSOLE MANAGEMENT APIs
+// -------------------------------------------------------------
+app.get('/api/admin/overview', authenticateToken, requireAdmin, async (req, res) => {
+  try {
+    const [users, orders] = await Promise.all([
+      mongoDao.getAllUsers(),
+      mongoDao.getAllOrders(500)
+    ]);
+
+    const totalUsers = users.length;
+    const adminUsers = users.filter((u) => isAdminUser(u)).length;
+    const totalDemoCashPool = users.reduce((sum, u) => sum + Number(u.walletBalance ?? 500000), 0);
+
+    const totalOrders = orders.length;
+    const demoOrders = orders.filter((o) => String(o.broker || '').toLowerCase().includes('demo')).length;
+    const realOrders = totalOrders - demoOrders;
+    const completedOrders = orders.filter((o) => ['COMPLETE', 'EXECUTED'].includes(String(o.status || '').toUpperCase())).length;
+    const pendingOrders = orders.filter((o) => ['PENDING', 'OPEN'].includes(String(o.status || '').toUpperCase())).length;
+    const totalTradedVolume = orders
+      .filter((o) => ['COMPLETE', 'EXECUTED'].includes(String(o.status || '').toUpperCase()))
+      .reduce((sum, o) => sum + Number(o.total || 0), 0);
+
+    res.json({
+      stats: {
+        totalUsers,
+        adminUsers,
+        totalOrders,
+        demoOrders,
+        realOrders,
+        completedOrders,
+        pendingOrders,
+        totalTradedVolume,
+        totalDemoCashPool
+      },
+      mongoConnected: mongoDao.isConnected(),
+      uptimeSeconds: Math.floor(process.uptime()),
+      recentOrders: orders.slice(0, 8),
+      recentUsers: users.slice(0, 6).map(sanitizeUser)
+    });
+  } catch (err) {
+    console.error('Admin overview error:', err);
+    res.status(500).json({ error: 'Failed to load admin overview' });
+  }
+});
+
+app.get('/api/admin/users', authenticateToken, requireAdmin, async (req, res) => {
+  try {
+    const [users, orders] = await Promise.all([
+      mongoDao.getAllUsers(),
+      mongoDao.getAllOrders(1000)
+    ]);
+
+    const orderCountMap = new Map();
+    for (const o of orders) {
+      orderCountMap.set(o.userId, (orderCountMap.get(o.userId) || 0) + 1);
+    }
+
+    const enriched = users.map((u) => ({
+      ...sanitizeUser(u),
+      ordersCount: orderCountMap.get(u.id) || 0,
+      watchlistCount: Array.isArray(u.watchlist) ? u.watchlist.length : 0
+    }));
+
+    res.json({ users: enriched });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to load users list' });
+  }
+});
+
+app.patch('/api/admin/users/:id/role', authenticateToken, requireAdmin, async (req, res) => {
+  try {
+    const targetId = req.params.id;
+    const { role } = req.body || {};
+    if (!['user', 'admin'].includes(role)) {
+      return res.status(400).json({ error: 'Role must be "user" or "admin"' });
+    }
+    if (targetId === req.user.id && role !== 'admin') {
+      return res.status(400).json({ error: 'You cannot remove your own admin role' });
+    }
+    const updated = await mongoDao.updateUserRole(targetId, role);
+    if (!updated) return res.status(404).json({ error: 'User not found' });
+    logAuditEvent(req, {
+      category: 'ADMIN',
+      action: 'ROLE_UPDATED',
+      status: 'SUCCESS',
+      target: updated.email || targetId,
+      details: `Updated role to ${role}`
+    });
+    res.json({ message: 'User role updated', user: sanitizeUser(updated) });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to update user role' });
+  }
+});
+
+app.patch('/api/admin/users/:id/balance', authenticateToken, requireAdmin, async (req, res) => {
+  try {
+    const targetId = req.params.id;
+    const amount = Number(req.body?.walletBalance);
+    if (!Number.isFinite(amount) || amount < 0 || amount > 1000000000) {
+      return res.status(400).json({ error: 'Invalid wallet balance amount' });
+    }
+    const existing = await mongoDao.findUserById(targetId);
+    if (!existing) return res.status(404).json({ error: 'User not found' });
+    await mongoDao.updateUserBalance(targetId, amount);
+    logAuditEvent(req, {
+      category: 'ADMIN',
+      action: 'BALANCE_UPDATED',
+      status: 'SUCCESS',
+      target: existing.email || targetId,
+      details: `Set virtual cash balance to ₹${amount.toLocaleString('en-IN')}`
+    });
+    res.json({ message: 'Virtual cash balance updated', walletBalance: amount });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to update user balance' });
+  }
+});
+
+app.delete('/api/admin/users/:id', authenticateToken, requireAdmin, async (req, res) => {
+  try {
+    const targetId = req.params.id;
+    if (targetId === req.user.id) {
+      return res.status(400).json({ error: 'You cannot delete your own admin account' });
+    }
+    const existing = await mongoDao.findUserById(targetId);
+    if (!existing) return res.status(404).json({ error: 'User not found' });
+    if (isAdminUser(existing)) {
+      return res.status(400).json({ error: 'Demote admin role before deleting an administrator account' });
+    }
+    await mongoDao.deleteUserById(targetId);
+    logAuditEvent(req, {
+      category: 'ADMIN',
+      action: 'USER_DELETED',
+      status: 'SUCCESS',
+      target: existing.email || targetId,
+      details: `Deleted user account (${existing.name})`
+    });
+    res.json({ message: 'User account deleted' });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to delete user' });
+  }
+});
+
+app.patch('/api/admin/orders/:id/status', authenticateToken, requireAdmin, async (req, res) => {
+  try {
+    const orderId = req.params.id;
+    const cleanStatus = String(req.body?.status || '').toUpperCase();
+    if (!['COMPLETE', 'CANCELLED', 'REJECTED', 'PENDING'].includes(cleanStatus)) {
+      return res.status(400).json({ error: 'Invalid status' });
+    }
+    const updated = await mongoDao.updateOrder(orderId, {
+      status: cleanStatus,
+      statusMessage: `Updated by Admin (${req.adminUser?.email || 'admin'})`
+    });
+    if (!updated) return res.status(404).json({ error: 'Order not found' });
+    logAuditEvent(req, {
+      category: 'ADMIN',
+      action: 'ORDER_STATUS_UPDATED',
+      status: 'SUCCESS',
+      target: `${updated.symbol || ''} (${orderId})`,
+      details: `Changed order status to ${cleanStatus}`
+    });
+    res.json({ message: `Order marked ${cleanStatus}`, order: updated });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to update order status' });
+  }
+});
+
+app.get('/api/admin/otp-logs', authenticateToken, requireAdmin, async (req, res) => {
+  try {
+    const [activeOtps, otpLogs] = await Promise.all([
+      mongoDao.getActiveOtps(),
+      mongoDao.getAdminLogs({ category: 'OTP', limit: 150 })
+    ]);
+    res.json({ activeOtps, otpLogs });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to load OTP logs' });
+  }
+});
+
+app.delete('/api/admin/otps/:key', authenticateToken, requireAdmin, async (req, res) => {
+  try {
+    const key = decodeURIComponent(req.params.key || '');
+    if (!key) return res.status(400).json({ error: 'OTP key required' });
+    await mongoDao.deleteOtpRecord(key);
+    logAuditEvent(req, {
+      category: 'OTP',
+      action: 'OTP_REVOKED_BY_ADMIN',
+      status: 'INFO',
+      target: key,
+      details: 'Admin revoked active OTP record'
+    });
+    res.json({ message: 'Active OTP revoked' });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to revoke OTP' });
+  }
+});
+
+app.get('/api/admin/audit-logs', authenticateToken, requireAdmin, async (req, res) => {
+  try {
+    const category = String(req.query?.category || 'ALL').toUpperCase();
+    const logs = await mongoDao.getAdminLogs({ category, limit: 200 });
+    res.json({ logs });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to load audit logs' });
+  }
+});
+
+app.get('/api/admin/orders', authenticateToken, requireAdmin, async (req, res) => {
+  try {
+    const [orders, users] = await Promise.all([
+      mongoDao.getAllOrders(250),
+      mongoDao.getAllUsers()
+    ]);
+    const userMap = new Map(users.map((u) => [u.id, sanitizeUser(u)]));
+    const enriched = orders.map((o) => {
+      const u = userMap.get(o.userId);
+      return {
+        ...o,
+        userName: u?.name || 'Unknown',
+        userEmail: u?.email || o.userId
+      };
+    });
+    res.json({ orders: enriched });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to load platform orders' });
   }
 });
 

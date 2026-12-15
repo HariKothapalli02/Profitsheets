@@ -85,11 +85,26 @@ const OtpSchema = new mongoose.Schema({
   createdAt: { type: Date, default: Date.now }
 });
 
+const AdminLogSchema = new mongoose.Schema({
+  id: { type: String, required: true, unique: true },
+  category: { type: String, enum: ['OTP', 'AUTH', 'ADMIN', 'TRADING'], required: true, index: true },
+  action: { type: String, required: true, index: true },
+  status: { type: String, enum: ['SUCCESS', 'FAILED', 'INFO'], default: 'INFO' },
+  actorEmail: { type: String, default: null },
+  email: { type: String, default: null },
+  mobile: { type: String, default: null },
+  target: { type: String, default: null },
+  ip: { type: String, default: null },
+  details: { type: String, default: '' },
+  timestamp: { type: Date, default: Date.now, index: true }
+});
+
 export const UserModel = mongoose.models.User || mongoose.model('User', UserSchema);
 export const OrderModel = mongoose.models.Order || mongoose.model('Order', OrderSchema);
 export const SettingModel = mongoose.models.Setting || mongoose.model('Setting', SettingSchema);
 export const FinancialCacheModel = mongoose.models.FinancialCache || mongoose.model('FinancialCache', FinancialCacheSchema);
 export const OtpModel = mongoose.models.Otp || mongoose.model('Otp', OtpSchema);
+export const AdminLogModel = mongoose.models.AdminLog || mongoose.model('AdminLog', AdminLogSchema);
 
 let isMongoConnected = false;
 let mongoConnectPromise = null;
@@ -250,6 +265,88 @@ export const mongoDao = {
     otpMemoryStore.delete(key);
   },
 
+  getActiveOtps: async () => {
+    const now = Date.now();
+    if (!mongoDao.isConnected()) await initMongoDB();
+    if (mongoDao.isConnected()) {
+      const docs = await OtpModel.find({ expiresAt: { $gt: new Date(now) } })
+        .sort({ createdAt: -1 })
+        .limit(100)
+        .lean();
+      return docs.map((d) => ({
+        key: d.key,
+        purpose: d.purpose,
+        email: d.payload?.email || null,
+        mobile: d.payload?.mobile || null,
+        name: d.payload?.name || null,
+        attempts: d.attempts || 0,
+        expiresAt: d.expiresAt,
+        createdAt: d.createdAt
+      }));
+    }
+    const items = [];
+    for (const [k, v] of otpMemoryStore.entries()) {
+      if (v.expiresAt && new Date(v.expiresAt).getTime() > now) {
+        items.push({
+          key: k,
+          purpose: v.purpose,
+          email: v.payload?.email || null,
+          mobile: v.payload?.mobile || null,
+          name: v.payload?.name || null,
+          attempts: v.attempts || 0,
+          expiresAt: v.expiresAt,
+          createdAt: v.createdAt
+        });
+      }
+    }
+    return items.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+  },
+
+  recordAdminLog: async (entry) => {
+    const doc = {
+      id: `log_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      category: entry.category || 'ADMIN',
+      action: entry.action || 'EVENT',
+      status: entry.status || 'INFO',
+      actorEmail: entry.actorEmail || null,
+      email: entry.email || null,
+      mobile: entry.mobile || null,
+      target: entry.target || null,
+      ip: entry.ip || null,
+      details: entry.details || '',
+      timestamp: new Date()
+    };
+    if (!mongoDao.isConnected()) await initMongoDB();
+    if (mongoDao.isConnected()) {
+      try {
+        const m = new AdminLogModel(doc);
+        await m.save();
+        return doc;
+      } catch (e) {
+        console.warn('[AdminLog] MongoDB save error:', e.message);
+      }
+    }
+    const data = readLocal();
+    data.adminLogs = Array.isArray(data.adminLogs) ? data.adminLogs : [];
+    data.adminLogs.unshift(doc);
+    if (data.adminLogs.length > 500) data.adminLogs.length = 500;
+    writeLocal(data);
+    return doc;
+  },
+
+  getAdminLogs: async ({ category = 'ALL', limit = 150 } = {}) => {
+    const cleanCat = String(category || 'ALL').toUpperCase();
+    if (!mongoDao.isConnected()) await initMongoDB();
+    if (mongoDao.isConnected()) {
+      const query = cleanCat !== 'ALL' ? { category: cleanCat } : {};
+      return await AdminLogModel.find(query).sort({ timestamp: -1 }).limit(limit).lean();
+    }
+    const data = readLocal();
+    const logs = Array.isArray(data.adminLogs) ? data.adminLogs : [];
+    const filtered = cleanCat !== 'ALL' ? logs.filter((l) => l.category === cleanCat) : logs;
+    return filtered.slice(0, limit);
+  },
+
   createUser: async (userObj) => {
     if (userObj?.id) userByIdCache.set(userObj.id, { data: userObj, ts: Date.now() });
     if (!mongoDao.isConnected()) await initMongoDB();
@@ -259,9 +356,51 @@ export const mongoDao = {
     }
     const data = readLocal();
     data.users.push(userObj);
-    data.watchlists[userObj.id] = userObj.watchlist || ['RELIANCE', 'TCS', 'INFY', 'HDFCBANK', 'AAPL'];
+    data.watchlists[userObj.id] = userObj.watchlist || [];
     writeLocal(data);
     return userObj;
+  },
+
+  getAllUsers: async () => {
+    if (!mongoDao.isConnected()) await initMongoDB();
+    if (mongoDao.isConnected()) {
+      return await UserModel.find({}).sort({ createdAt: -1 }).lean();
+    }
+    const data = readLocal();
+    return [...(data.users || [])].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+  },
+
+  updateUserRole: async (userId, role) => {
+    userByIdCache.delete(userId);
+    const cleanRole = role === 'admin' ? 'admin' : 'user';
+    if (!mongoDao.isConnected()) await initMongoDB();
+    if (mongoDao.isConnected()) {
+      return await UserModel.findOneAndUpdate(
+        { id: userId },
+        { $set: { role: cleanRole } },
+        { new: true }
+      ).lean();
+    }
+    const data = readLocal();
+    const u = data.users.find(usr => usr.id === userId);
+    if (u) u.role = cleanRole;
+    writeLocal(data);
+    return u || null;
+  },
+
+  deleteUserById: async (userId) => {
+    userByIdCache.delete(userId);
+    if (!mongoDao.isConnected()) await initMongoDB();
+    if (mongoDao.isConnected()) {
+      const res = await UserModel.deleteOne({ id: userId });
+      return res.deletedCount > 0;
+    }
+    const data = readLocal();
+    const before = data.users.length;
+    data.users = data.users.filter((usr) => usr.id !== userId);
+    if (data.watchlists) delete data.watchlists[userId];
+    writeLocal(data);
+    return data.users.length < before;
   },
 
   updateUserBalance: async (userId, newBalance) => {
@@ -352,6 +491,17 @@ export const mongoDao = {
     }
     const data = readLocal();
     return (data.trades || []).find(t => t.id === id) || null;
+  },
+
+  getAllOrders: async (limit = 200) => {
+    if (!mongoDao.isConnected()) await initMongoDB();
+    if (mongoDao.isConnected()) {
+      return await OrderModel.find({}).sort({ timestamp: -1 }).limit(limit).lean();
+    }
+    const data = readLocal();
+    return [...(data.trades || [])]
+      .sort((a, b) => new Date(b.timestamp || 0) - new Date(a.timestamp || 0))
+      .slice(0, limit);
   },
 
   findOrderByTagOrKiteId: async (identifier) => {

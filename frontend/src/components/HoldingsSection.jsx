@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
-import { Briefcase, Search, RefreshCw, ArrowUpRight } from 'lucide-react';
+import { Briefcase, Search, RefreshCw, ArrowUpRight, PieChart as PieChartIcon, TrendingUp } from 'lucide-react';
 import { computeHoldingsFromOrders, enrichHoldingsWithQuotes } from '../utils/holdings';
+import { DonutChart, RankedBarChart } from './ui/AnalyticsCharts';
 
 export default function HoldingsSection({ orders = [], ordersLoading = false }) {
   const [holdings, setHoldings] = useState([]);
@@ -50,6 +51,31 @@ export default function HoldingsSection({ orders = [], ordersLoading = false }) 
       !holdingSearch.trim() ||
       h.symbol.toLowerCase().includes(holdingSearch.trim().toLowerCase()) ||
       (h.name && h.name.toLowerCase().includes(holdingSearch.trim().toLowerCase()))
+  );
+
+  const allocationData = useMemo(() => {
+    const sorted = [...holdings].sort((a, b) => (b.currentValue || 0) - (a.currentValue || 0));
+    const top = sorted.slice(0, 6);
+    const restVal = sorted.slice(6).reduce((s, h) => s + (h.currentValue || 0), 0);
+    const items = top.map((h) => ({
+      label: h.symbol,
+      value: Math.round(h.currentValue || 0),
+    }));
+    if (restVal > 0) items.push({ label: 'Others', value: Math.round(restVal), color: '#94a3b8' });
+    return items;
+  }, [holdings]);
+
+  const pnlRankedData = useMemo(
+    () =>
+      [...holdings]
+        .sort((a, b) => Math.abs(b.pnl || 0) - Math.abs(a.pnl || 0))
+        .slice(0, 6)
+        .map((h) => ({
+          label: h.symbol,
+          sublabel: `${h.qty} qty`,
+          value: Number((h.pnl || 0).toFixed(2)),
+        })),
+    [holdings]
   );
 
   return (
@@ -157,6 +183,45 @@ export default function HoldingsSection({ orders = [], ordersLoading = false }) 
           </div>
         </div>
       </div>
+
+      {/* Portfolio Visualization Charts */}
+      {holdings.length > 0 && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="rounded-xl border border-black/[0.08] bg-[#fafafa]/50 p-4 sm:p-5 space-y-3">
+            <div className="flex items-center justify-between border-b border-black/[0.06] pb-2.5">
+              <div>
+                <h4 className="text-sm font-bold text-neutral-900">Portfolio Allocation</h4>
+                <p className="text-[11px] text-neutral-500">Weight by current market value</p>
+              </div>
+              <PieChartIcon className="w-4 h-4 text-[#009973]" />
+            </div>
+            <DonutChart
+              data={allocationData}
+              centerLabel="Portfolio"
+              centerValue={`₹${Math.round(totalCurrent).toLocaleString('en-IN')}`}
+              valueFormatter={(v) => `₹${Math.round(v).toLocaleString('en-IN')}`}
+              size={164}
+              thickness={20}
+            />
+          </div>
+
+          <div className="rounded-xl border border-black/[0.08] bg-[#fafafa]/50 p-4 sm:p-5 space-y-3">
+            <div className="flex items-center justify-between border-b border-black/[0.06] pb-2.5">
+              <div>
+                <h4 className="text-sm font-bold text-neutral-900">Holdings P&amp;L Breakdown</h4>
+                <p className="text-[11px] text-neutral-500">Unrealized gain / loss per instrument</p>
+              </div>
+              <TrendingUp className="w-4 h-4 text-[#009973]" />
+            </div>
+            <RankedBarChart
+              data={pnlRankedData}
+              diverging
+              valueFormatter={(v) => `${v >= 0 ? '+' : '-'}₹${Math.abs(v).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`}
+              emptyText="No active positions to plot"
+            />
+          </div>
+        </div>
+      )}
 
       {/* Kite Holdings Table (Mobile & Desktop) */}
       {holdingsLoading && holdings.length === 0 ? (
