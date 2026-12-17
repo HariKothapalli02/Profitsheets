@@ -6,7 +6,9 @@ import './index.css';
 import { AuthProvider } from './context/AuthContext';
 import { KiteProvider } from './context/KiteContext';
 import { initPwaInstall } from './utils/pwaInstall';
+import { installApiFastCache } from './utils/apiCache';
 
+installApiFastCache();
 initPwaInstall();
 
 ReactDOM.createRoot(document.getElementById('root')).render(

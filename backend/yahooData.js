@@ -12,9 +12,13 @@ const cache = {
   search: new Map()
 };
 
-const QUOTE_TTL = 30 * 1000; // 30 seconds cache for fast multi-page navigation
-const CANDLE_TTL = 60 * 1000;
+const QUOTE_TTL = 45 * 1000; // 45 seconds fresh cache
+const STALE_TTL = 5 * 60 * 1000; // 5 minutes stale-while-revalidate window
+const CANDLE_TTL = 3 * 60 * 1000; // 3 minutes fresh candle cache
+const SEARCH_TTL = 5 * 60 * 1000; // 5 minutes search cache
 const inFlightQuotes = new Map();
+const inFlightCandles = new Map();
+const inFlightSearch = new Map();
 
 // Curated Indian Bluechips & Global Leaders
 export const POPULAR_SYMBOLS = [
@@ -203,13 +207,26 @@ export function generateSyntheticCandles(basePrice, timeframe = '1M') {
   return candles;
 }
 
-// Fetch 100% Genuine Live Stock Quote with Multi-Candidate & Fallback Resilience
+// Fetch 100% Genuine Live Stock Quote with Multi-Candidate, SWR & Fallback Resilience
 export async function fetchLiveQuote(symbol) {
   if (!symbol) symbol = 'RELIANCE';
   const cleanSym = symbol.trim().toUpperCase().replace('.NS', '').replace('.BO', '');
   const cached = cache.quotes.get(cleanSym) || cache.quotes.get(symbol);
-  if (cached && (Date.now() - cached.ts < QUOTE_TTL)) {
-    return cached.data;
+  if (cached) {
+    const age = Date.now() - cached.ts;
+    if (age < QUOTE_TTL) {
+      return cached.data;
+    }
+    if (age < STALE_TTL) {
+      // Stale-while-revalidate: return cached immediately and refresh in background
+      if (!inFlightQuotes.has(cleanSym)) {
+        const bg = _fetchLiveQuoteInternal(symbol, cleanSym)
+          .catch(() => {})
+          .finally(() => inFlightQuotes.delete(cleanSym));
+        inFlightQuotes.set(cleanSym, bg);
+      }
+      return cached.data;
+    }
   }
 
   if (inFlightQuotes.has(cleanSym)) {
@@ -337,15 +354,40 @@ async function _fetchLiveQuoteInternal(symbol, cleanSym) {
   return fallbackQuote;
 }
 
-// Fetch Candlestick Data (1D, 1W, 1M, 1Y, 5Y) with Candidates and Synthetic Fallback
+// Fetch Candlestick Data (1D, 1W, 1M, 1Y, 5Y) with Candidates, SWR, Coalescing and Synthetic Fallback
 export async function fetchLiveCandles(symbol, timeframe = '1M') {
   const cleanSym = (symbol || 'RELIANCE').trim().toUpperCase().replace('.NS', '').replace('.BO', '');
-  const primaryYahoo = resolveYahooSymbol(symbol);
   const cacheKey = `${cleanSym}_${timeframe}`;
   const cached = cache.candles.get(cacheKey);
-  if (cached && (Date.now() - cached.ts < CANDLE_TTL)) {
-    return cached.data;
+  if (cached) {
+    const age = Date.now() - cached.ts;
+    if (age < CANDLE_TTL) {
+      return cached.data;
+    }
+    if (age < STALE_TTL) {
+      if (!inFlightCandles.has(cacheKey)) {
+        const bg = _fetchLiveCandlesInternal(symbol, cleanSym, timeframe, cacheKey)
+          .catch(() => {})
+          .finally(() => inFlightCandles.delete(cacheKey));
+        inFlightCandles.set(cacheKey, bg);
+      }
+      return cached.data;
+    }
   }
+
+  if (inFlightCandles.has(cacheKey)) {
+    return inFlightCandles.get(cacheKey);
+  }
+
+  const task = _fetchLiveCandlesInternal(symbol, cleanSym, timeframe, cacheKey).finally(() => {
+    inFlightCandles.delete(cacheKey);
+  });
+  inFlightCandles.set(cacheKey, task);
+  return task;
+}
+
+async function _fetchLiveCandlesInternal(symbol, cleanSym, timeframe, cacheKey) {
+  const primaryYahoo = resolveYahooSymbol(symbol);
 
   let interval = '1d';
   let range = '3y';
@@ -438,59 +480,76 @@ export async function fetchLiveCandles(symbol, timeframe = '1M') {
   return synthCandles;
 }
 
-// Global Live Stock Search (Searches curated list + online query)
+// Global Live Stock Search (Searches curated list + online query with caching & coalescing)
 export async function searchStocks(query) {
   if (!query || query.trim().length === 0) return [];
   const q = query.trim().toLowerCase();
 
-  // 1. First search our rich local list
-  const localMatches = POPULAR_SYMBOLS.filter(s => 
-    s.symbol.toLowerCase().includes(q) || 
-    s.name.toLowerCase().includes(q) ||
-    s.sector.toLowerCase().includes(q)
-  ).map(s => {
-    const isIndian = s.exchange.includes('NSE') || s.exchange.includes('BSE') || s.yahoo.endsWith('.NS');
-    return {
-      symbol: s.symbol,
-      yahooSymbol: s.yahoo,
-      name: s.name,
-      exchange: s.exchange,
-      sector: s.sector,
-      currency: isIndian ? 'INR' : 'USD',
-      currencySymbol: isIndian ? '₹' : '$'
-    };
-  });
+  const cached = cache.search.get(q);
+  if (cached && (Date.now() - cached.ts < SEARCH_TTL)) {
+    return cached.data;
+  }
+  if (inFlightSearch.has(q)) {
+    return inFlightSearch.get(q);
+  }
 
-  try {
-    const url = `https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(q)}&quotesCount=8&newsCount=0`;
-    const res = await axios.get(url, { headers: HEADERS, timeout: 5000 });
-    const quotes = res.data?.quotes || [];
-
-    const onlineMatches = quotes
-      .filter(item => item.quoteType === 'EQUITY' || item.quoteType === 'ETF')
-      .map(item => {
-        const isIndian = item.symbol.endsWith('.NS') || item.symbol.endsWith('.BO');
-        const cleanSymbol = item.symbol.replace('.NS', '').replace('.BO', '');
-        return {
-          symbol: cleanSymbol,
-          yahooSymbol: item.symbol,
-          name: item.shortname || item.longname || cleanSymbol,
-          exchange: isIndian ? (item.symbol.endsWith('.BO') ? 'BSE' : 'NSE') : (item.exchDisp || item.exchange || 'US'),
-          currency: isIndian ? 'INR' : 'USD',
-          currencySymbol: isIndian ? '₹' : '$'
-        };
-      });
-
-    // Merge and deduplicate
-    const seen = new Set();
-    const combined = [...localMatches, ...onlineMatches].filter(item => {
-      if (seen.has(item.symbol)) return false;
-      seen.add(item.symbol);
-      return true;
+  const task = (async () => {
+    // 1. First search our rich local list
+    const localMatches = POPULAR_SYMBOLS.filter(s => 
+      s.symbol.toLowerCase().includes(q) || 
+      s.name.toLowerCase().includes(q) ||
+      s.sector.toLowerCase().includes(q)
+    ).map(s => {
+      const isIndian = s.exchange.includes('NSE') || s.exchange.includes('BSE') || s.yahoo.endsWith('.NS');
+      return {
+        symbol: s.symbol,
+        yahooSymbol: s.yahoo,
+        name: s.name,
+        exchange: s.exchange,
+        sector: s.sector,
+        currency: isIndian ? 'INR' : 'USD',
+        currencySymbol: isIndian ? '₹' : '$'
+      };
     });
 
-    return combined.slice(0, 10);
-  } catch (err) {
-    return localMatches;
-  }
+    try {
+      const url = `https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(q)}&quotesCount=8&newsCount=0`;
+      const res = await axios.get(url, { headers: HEADERS, timeout: 3500 });
+      const quotes = res.data?.quotes || [];
+
+      const onlineMatches = quotes
+        .filter(item => item.quoteType === 'EQUITY' || item.quoteType === 'ETF')
+        .map(item => {
+          const isIndian = item.symbol.endsWith('.NS') || item.symbol.endsWith('.BO');
+          const cleanSymbol = item.symbol.replace('.NS', '').replace('.BO', '');
+          return {
+            symbol: cleanSymbol,
+            yahooSymbol: item.symbol,
+            name: item.shortname || item.longname || cleanSymbol,
+            exchange: isIndian ? (item.symbol.endsWith('.BO') ? 'BSE' : 'NSE') : (item.exchDisp || item.exchange || 'US'),
+            currency: isIndian ? 'INR' : 'USD',
+            currencySymbol: isIndian ? '₹' : '$'
+          };
+        });
+
+      // Merge and deduplicate
+      const seen = new Set();
+      const combined = [...localMatches, ...onlineMatches].filter(item => {
+        if (seen.has(item.symbol)) return false;
+        seen.add(item.symbol);
+        return true;
+      });
+
+      const finalResults = combined.slice(0, 10);
+      cache.search.set(q, { data: finalResults, ts: Date.now() });
+      return finalResults;
+    } catch (err) {
+      return localMatches;
+    }
+  })().finally(() => {
+    inFlightSearch.delete(q);
+  });
+
+  inFlightSearch.set(q, task);
+  return task;
 }

@@ -63,6 +63,7 @@ const OrderSchema = new mongoose.Schema({
   updatedAt: { type: Date, default: Date.now }
 });
 OrderSchema.index({ userId: 1, timestamp: -1 });
+OrderSchema.index({ userId: 1, status: 1, timestamp: -1 });
 
 const SettingSchema = new mongoose.Schema({
   key: { type: String, required: true, unique: true },
@@ -98,6 +99,7 @@ const AdminLogSchema = new mongoose.Schema({
   details: { type: String, default: '' },
   timestamp: { type: Date, default: Date.now, index: true }
 });
+AdminLogSchema.index({ category: 1, timestamp: -1 });
 
 export const UserModel = mongoose.models.User || mongoose.model('User', UserSchema);
 export const OrderModel = mongoose.models.Order || mongoose.model('Order', OrderSchema);
@@ -147,11 +149,14 @@ const userByIdCache = new Map(); // userId -> { data, ts }
 const ordersCache = new Map();   // userId -> { data, ts }
 const settingsCache = new Map(); // key -> { value, ts }
 const financialMemCache = new Map(); // symbol -> { data, updatedAt, source, ts }
+let allUsersCache = null;        // { data, ts }
+const allOrdersCache = new Map(); // limit -> { data, ts }
 
-const USER_CACHE_TTL = 20 * 1000;
-const ORDERS_CACHE_TTL = 15 * 1000;
-const SETTINGS_CACHE_TTL = 60 * 1000;
-const FINANCIAL_MEM_TTL = 15 * 60 * 1000;
+const USER_CACHE_TTL = 30 * 1000;
+const ORDERS_CACHE_TTL = 30 * 1000;
+const SETTINGS_CACHE_TTL = 5 * 60 * 1000;
+const ADMIN_LIST_CACHE_TTL = 15 * 1000;
+const FINANCIAL_MEM_TTL = 30 * 60 * 1000;
 
 // Resilient DAO that uses MongoDB if connected, or Local DB
 export const mongoDao = {
@@ -362,16 +367,24 @@ export const mongoDao = {
   },
 
   getAllUsers: async () => {
-    if (!mongoDao.isConnected()) await initMongoDB();
-    if (mongoDao.isConnected()) {
-      return await UserModel.find({}).sort({ createdAt: -1 }).lean();
+    if (allUsersCache && (Date.now() - allUsersCache.ts < ADMIN_LIST_CACHE_TTL)) {
+      return allUsersCache.data;
     }
-    const data = readLocal();
-    return [...(data.users || [])].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+    if (!mongoDao.isConnected()) await initMongoDB();
+    let list = [];
+    if (mongoDao.isConnected()) {
+      list = await UserModel.find({}, { password: 0 }).sort({ createdAt: -1 }).lean();
+    } else {
+      const data = readLocal();
+      list = [...(data.users || [])].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+    }
+    allUsersCache = { data: list, ts: Date.now() };
+    return list;
   },
 
   updateUserRole: async (userId, role) => {
     userByIdCache.delete(userId);
+    allUsersCache = null;
     const cleanRole = role === 'admin' ? 'admin' : 'user';
     if (!mongoDao.isConnected()) await initMongoDB();
     if (mongoDao.isConnected()) {
@@ -390,6 +403,7 @@ export const mongoDao = {
 
   deleteUserById: async (userId) => {
     userByIdCache.delete(userId);
+    allUsersCache = null;
     if (!mongoDao.isConnected()) await initMongoDB();
     if (mongoDao.isConnected()) {
       const res = await UserModel.deleteOne({ id: userId });
@@ -405,6 +419,7 @@ export const mongoDao = {
 
   updateUserBalance: async (userId, newBalance) => {
     userByIdCache.delete(userId);
+    allUsersCache = null;
     if (!mongoDao.isConnected()) await initMongoDB();
     if (mongoDao.isConnected()) {
       return await UserModel.updateOne({ id: userId }, { $set: { walletBalance: newBalance } });
@@ -472,6 +487,7 @@ export const mongoDao = {
 
   createOrder: async (orderObj) => {
     if (orderObj?.userId) ordersCache.delete(orderObj.userId);
+    allOrdersCache.clear();
     if (!mongoDao.isConnected()) await initMongoDB();
     if (mongoDao.isConnected()) {
       const o = new OrderModel(orderObj);
@@ -494,14 +510,22 @@ export const mongoDao = {
   },
 
   getAllOrders: async (limit = 200) => {
-    if (!mongoDao.isConnected()) await initMongoDB();
-    if (mongoDao.isConnected()) {
-      return await OrderModel.find({}).sort({ timestamp: -1 }).limit(limit).lean();
+    const cached = allOrdersCache.get(limit);
+    if (cached && (Date.now() - cached.ts < ADMIN_LIST_CACHE_TTL)) {
+      return cached.data;
     }
-    const data = readLocal();
-    return [...(data.trades || [])]
-      .sort((a, b) => new Date(b.timestamp || 0) - new Date(a.timestamp || 0))
-      .slice(0, limit);
+    if (!mongoDao.isConnected()) await initMongoDB();
+    let list = [];
+    if (mongoDao.isConnected()) {
+      list = await OrderModel.find({}).sort({ timestamp: -1 }).limit(limit).lean();
+    } else {
+      const data = readLocal();
+      list = [...(data.trades || [])]
+        .sort((a, b) => new Date(b.timestamp || 0) - new Date(a.timestamp || 0))
+        .slice(0, limit);
+    }
+    allOrdersCache.set(limit, { data: list, ts: Date.now() });
+    return list;
   },
 
   findOrderByTagOrKiteId: async (identifier) => {
@@ -526,6 +550,7 @@ export const mongoDao = {
 
   updateOrder: async (id, updates) => {
     ordersCache.clear();
+    allOrdersCache.clear();
     const cleanUpdates = { ...updates, updatedAt: new Date() };
     if (!mongoDao.isConnected()) await initMongoDB();
     if (mongoDao.isConnected()) {
@@ -638,17 +663,15 @@ export const mongoDao = {
     });
 
     if (isMongoConnected) {
-      try {
-        await FinancialCacheModel.findOneAndUpdate(
-          { symbol: cleanSym },
-          { data: financialsData, updatedAt: new Date() },
-          { upsert: true, new: true }
-        );
-        console.log(`[MongoDB] Cached financials for ${cleanSym} to MongoDB Atlas (TTL: 24h)`);
-        return;
-      } catch (err) {
-        console.warn(`[MongoDB] Error saving financials cache for ${cleanSym}:`, err.message);
-      }
+      // Persist to MongoDB Atlas in background so API response returns immediately
+      FinancialCacheModel.findOneAndUpdate(
+        { symbol: cleanSym },
+        { data: financialsData, updatedAt: new Date() },
+        { upsert: true, new: true }
+      )
+        .then(() => console.log(`[MongoDB] Cached financials for ${cleanSym} to MongoDB Atlas (TTL: 24h)`))
+        .catch((err) => console.warn(`[MongoDB] Error saving financials cache for ${cleanSym}:`, err.message));
+      return;
     }
 
     const local = readLocal();
@@ -679,14 +702,16 @@ function readLocal() {
   return memoryFallback;
 }
 
+let localWriteQueue = Promise.resolve();
 function writeLocal(d) {
   memoryFallback = d;
-  try {
-    const dir = path.dirname(FALLBACK_DB_PATH);
-    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(FALLBACK_DB_PATH, JSON.stringify(d, null, 2));
-  } catch (e) {
-    // In serverless read-only environments, memoryFallback holds the data
-    console.warn('writeLocal note (in-memory preserved):', e.message);
-  }
+  localWriteQueue = localWriteQueue
+    .then(async () => {
+      const dir = path.dirname(FALLBACK_DB_PATH);
+      await fs.promises.mkdir(dir, { recursive: true });
+      await fs.promises.writeFile(FALLBACK_DB_PATH, JSON.stringify(d, null, 2));
+    })
+    .catch((e) => {
+      console.warn('writeLocal note (in-memory preserved):', e.message);
+    });
 }

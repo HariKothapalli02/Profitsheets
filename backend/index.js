@@ -7,6 +7,7 @@ import axios from 'axios';
 import path from 'path';
 import fs from 'fs';
 import crypto from 'crypto';
+import zlib from 'zlib';
 import { fileURLToPath } from 'url';
 
 import { initMongoDB, mongoDao } from './mongo.js';
@@ -48,6 +49,50 @@ app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+// Built-in gzip compression for API JSON responses > 1KB (cuts payload size by 70-85%)
+app.use((req, res, next) => {
+  const acceptEnc = String(req.headers['accept-encoding'] || '');
+  if (!acceptEnc.includes('gzip') || !req.path.startsWith('/api')) {
+    return next();
+  }
+  const origJson = res.json.bind(res);
+  res.json = (body) => {
+    try {
+      const jsonStr = JSON.stringify(body);
+      if (jsonStr.length < 1024) {
+        return origJson(body);
+      }
+      zlib.gzip(Buffer.from(jsonStr, 'utf8'), (err, compressed) => {
+        if (err || res.headersSent) {
+          return origJson(body);
+        }
+        res.setHeader('Content-Encoding', 'gzip');
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.setHeader('Vary', 'Accept-Encoding');
+        res.send(compressed);
+      });
+    } catch (_) {
+      return origJson(body);
+    }
+  };
+  next();
+});
+
+// Public market & config endpoints: enable short browser SWR caching
+app.use((req, res, next) => {
+  if (
+    req.method === 'GET' &&
+    (req.path.startsWith('/api/stocks/') ||
+      req.path.startsWith('/api/news/') ||
+      req.path === '/api/config/homepage' ||
+      req.path === '/api/config/categories' ||
+      req.path === '/api/config/paper-suggestions')
+  ) {
+    res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=60');
+  }
+  next();
+});
+
 // Ensure MongoDB is connected on cold starts in serverless environments
 app.use(async (req, res, next) => {
   if (!mongoDao.isConnected()) {
@@ -70,8 +115,21 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-// Initialize MongoDB on startup
-initMongoDB();
+// Initialize MongoDB on startup & warm core caches in background
+initMongoDB().then(() => {
+  // Warm settings & top market quotes in background for instant first-byte page loads
+  Promise.allSettled([
+    mongoDao.getSetting('homepage_ticker', null),
+    mongoDao.getSetting('homepage_categories', null),
+    mongoDao.getSetting('paper_suggestions', []),
+    mongoDao.getSetting('manual_news', []),
+    fetchLiveQuote('^NSEI'),
+    fetchLiveQuote('^BSESN'),
+    fetchLiveQuote('^NSEBANK'),
+    fetchLiveQuote('^CNXIT'),
+    ...POPULAR_SYMBOLS.slice(0, 10).map((s) => fetchLiveQuote(s.symbol))
+  ]).catch(() => {});
+});
 
 function sanitizeUser(user) {
   if (!user) return null;
@@ -1304,12 +1362,25 @@ app.get('/api/stocks/fundamentals', async (req, res) => {
 // -------------------------------------------------------------
 // COMPANY FINANCIAL STATEMENTS (QUARTERS, P&L, BALANCE SHEET, RATIOS)
 // -------------------------------------------------------------
+const inFlightFinancials = new Map();
 app.get('/api/stocks/financials', async (req, res) => {
   try {
     const { symbol } = req.query;
     if (!symbol) return res.status(400).json({ error: 'Symbol is required' });
-    const eodhdKey = await mongoDao.getSetting('eodhd_api_key', process.env.EODHD_API_KEY || '');
-    const financials = await getCompanyFinancials(symbol, eodhdKey);
+    const cleanSym = String(symbol).trim().toUpperCase().replace('.NS', '').replace('.BO', '');
+
+    let task = inFlightFinancials.get(cleanSym);
+    if (!task) {
+      task = (async () => {
+        const eodhdKey = await mongoDao.getSetting('eodhd_api_key', process.env.EODHD_API_KEY || '');
+        return await getCompanyFinancials(symbol, eodhdKey);
+      })().finally(() => {
+        inFlightFinancials.delete(cleanSym);
+      });
+      inFlightFinancials.set(cleanSym, task);
+    }
+
+    const financials = await task;
     res.json(financials);
   } catch (err) {
     console.error('Financials fetch error, executing resilient fallback:', err.message);
@@ -1387,13 +1458,35 @@ app.get('/api/news/:id', async (req, res) => {
   }
 });
 
-// Company-Specific Real Financial News (Google News Live Indian Exchange Feed)
+// Company-Specific Real Financial News (with 5-min memory cache & in-flight coalescing)
+const companyNewsCache = new Map();
+const inFlightCompanyNews = new Map();
+const COMPANY_NEWS_TTL = 5 * 60 * 1000;
+
 app.get('/api/stocks/news', async (req, res) => {
   const { symbol, name } = req.query;
   if (!symbol) return res.status(400).json({ error: 'Symbol is required' });
 
+  const key = `${String(symbol).trim().toUpperCase()}_${String(name || '').trim().toUpperCase()}`;
+  const cached = companyNewsCache.get(key);
+  if (cached && (Date.now() - cached.ts < COMPANY_NEWS_TTL)) {
+    return res.json(cached.data);
+  }
+
   try {
-    const articles = await fetchCompanySpecificNews(symbol, name);
+    let task = inFlightCompanyNews.get(key);
+    if (!task) {
+      task = fetchCompanySpecificNews(symbol, name)
+        .then((articles) => {
+          companyNewsCache.set(key, { data: articles, ts: Date.now() });
+          return articles;
+        })
+        .finally(() => {
+          inFlightCompanyNews.delete(key);
+        });
+      inFlightCompanyNews.set(key, task);
+    }
+    const articles = await task;
     res.json(articles);
   } catch (err) {
     console.error('Company news error:', err.message);
