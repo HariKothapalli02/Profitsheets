@@ -36,20 +36,23 @@ export default function MobileBottomNav() {
               )
             },
             {
-              label: 'Holdings',
-              to: '/holdings',
+              label: 'Dashboard',
+              to: '/dashboard',
+              matchPrefixes: ['/dashboard', '/holdings', '/orders', '/watchlist'],
               accent: '#2dd4bf',
               icon: (
                 <>
-                  <path d="M3 3v18h18" />
-                  <path d="m7 14 4-4 3 3 5-6" />
+                  <rect x="3" y="3" width="7" height="9" rx="1.5" />
+                  <rect x="14" y="3" width="7" height="5" rx="1.5" />
+                  <rect x="14" y="12" width="7" height="9" rx="1.5" />
+                  <rect x="3" y="16" width="7" height="5" rx="1.5" />
                 </>
               )
             },
             {
               label: 'Screen',
               to: `/company/${lastScreen}`,
-              matchPrefix: '/company',
+              matchPrefixes: ['/company'],
               accent: '#10b981',
               icon: (
                 <>
@@ -61,8 +64,20 @@ export default function MobileBottomNav() {
               )
             },
             {
+              label: 'Paper',
+              to: '/paper-trading',
+              matchPrefixes: ['/paper-trading'],
+              accent: '#f59e0b',
+              icon: (
+                <>
+                  <path d="M13 2 4 14h7l-1 8 10-12h-7l0-8z" />
+                </>
+              )
+            },
+            {
               label: 'News',
               to: '/news',
+              matchPrefixes: ['/news'],
               accent: '#38bdf8',
               icon: (
                 <>
@@ -71,17 +86,6 @@ export default function MobileBottomNav() {
                   <path d="M8 8h6" />
                   <path d="M8 12h6" />
                   <path d="M8 16h4" />
-                </>
-              )
-            },
-            {
-              label: 'Orders',
-              to: '/orders',
-              accent: '#a78bfa',
-              icon: (
-                <>
-                  <rect x="3" y="5" width="18" height="14" rx="2" />
-                  <path d="M3 10h18" />
                 </>
               )
             }
@@ -102,7 +106,7 @@ export default function MobileBottomNav() {
             {
               label: 'Screen',
               to: `/company/${lastScreen}`,
-              matchPrefix: '/company',
+              matchPrefixes: ['/company'],
               accent: '#10b981',
               icon: (
                 <>
@@ -114,8 +118,20 @@ export default function MobileBottomNav() {
               )
             },
             {
+              label: 'Paper',
+              to: '/paper-trading',
+              matchPrefixes: ['/paper-trading'],
+              accent: '#f59e0b',
+              icon: (
+                <>
+                  <path d="M13 2 4 14h7l-1 8 10-12h-7l0-8z" />
+                </>
+              )
+            },
+            {
               label: 'News',
               to: '/news',
+              matchPrefixes: ['/news'],
               accent: '#38bdf8',
               icon: (
                 <>
@@ -145,6 +161,7 @@ export default function MobileBottomNav() {
   const getIndexForPath = useCallback(() => {
     if (location.pathname === '/' || location.pathname === '/markets') return 0;
     const matchIdx = items.findIndex((item) => {
+      if (item.matchPrefixes?.some((p) => location.pathname.startsWith(p))) return true;
       if (item.matchPrefix && location.pathname.startsWith(item.matchPrefix)) return true;
       return item.to !== '/' && location.pathname.startsWith(item.to);
     });
