@@ -123,14 +123,19 @@ export default function OrderExecutionModal({
         stock.exchange === 'BSE' ||
         (!['USD'].includes(stock.currency) && !['NMS', 'NYQ', 'NGM', 'NASDAQ', 'NYSE'].includes(stock.exchange?.toUpperCase()) && !['AAPL', 'NVDA', 'MSFT', 'TSLA', 'GOOGL', 'AMZN', 'META'].includes(stock.symbol?.toUpperCase()))
       );
+      const symUpper = String(stock.symbol || '').toUpperCase();
+      const isEtf =
+        stock.quoteType === 'ETF' ||
+        /(BEES|GOLD|SILVER|ETF|LIQUID)$/i.test(symUpper);
+      const nextMode = paperOnly ? 'DEMO' : kiteOnly ? 'ZERODHA' : (!stockIsIndian ? 'DEMO' : 'ZERODHA');
       setAction(initialAction || 'BUY');
-      setExecutionMode(paperOnly ? 'DEMO' : kiteOnly ? 'ZERODHA' : (!stockIsIndian ? 'DEMO' : 'ZERODHA'));
+      setExecutionMode(nextMode);
       setConfirmingDemo(false);
       setProduct('CNC');
       setExchange(stockIsIndian ? (stock.exchange === 'BSE' ? 'BSE' : 'NSE') : (stock.exchange || 'NASDAQ'));
-      setOrderType('MARKET');
+      setOrderType(nextMode === 'ZERODHA' && isEtf ? 'LIMIT' : 'MARKET');
       setQuantity(1);
-      setCustomPrice(freshPrice);
+      setCustomPrice(Number(freshPrice.toFixed(2)));
       setFeedback(null);
       setTrackedOrder(null);
       setManualKiteOrderId('');
