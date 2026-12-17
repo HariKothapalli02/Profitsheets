@@ -301,6 +301,9 @@ export default function OrderExecutionModal({
         tag: orderTag
       };
 
+      if (orderType === 'MARKET' || orderType === 'SL-M') {
+        basketItem.market_protection = -1;
+      }
       if (orderType === 'LIMIT' || orderType === 'SL') {
         basketItem.price = Number(priceToUse);
       }
