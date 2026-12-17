@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { DonutChart, AreaTrendChart } from '../components/ui/AnalyticsCharts';
 import { 
@@ -39,6 +39,7 @@ export default function OrdersPage({ onGoToMarkets, modeLock = null }) {
   const [confirming, setConfirming] = useState(false);
   const [copiedId, setCopiedId] = useState(null);
   const [kiteStatusNotice, setKiteStatusNotice] = useState(null);
+  const kiteCallbackRef = useRef(null);
 
   // Check URL query params for Kite Publisher callback (?status=cancelled or ?status=success)
   useEffect(() => {
@@ -51,14 +52,15 @@ export default function OrdersPage({ onGoToMarkets, modeLock = null }) {
         title: 'Zerodha Kite Order Cancelled',
         message: 'The basket order was cancelled on Zerodha Kite. No trades were executed and no funds were debited.'
       });
-      autoCancelPendingOrder();
+      kiteCallbackRef.current = 'cancelled';
       window.history.replaceState({}, document.title, window.location.pathname);
-    } else if (statusParam === 'success') {
+    } else if (statusParam === 'success' || statusParam === 'complete' || statusParam === 'completed') {
       setKiteStatusNotice({
         type: 'success',
-        title: 'Zerodha Kite Order Submitted',
-        message: 'Basket order placed on Zerodha Kite! Verify your execution status in the journal below.'
+        title: 'Zerodha Kite Order Completed',
+        message: 'Your order was placed on Zerodha Kite and automatically marked as COMPLETE.'
       });
+      kiteCallbackRef.current = 'success';
       window.history.replaceState({}, document.title, window.location.pathname);
     }
   }, []);
@@ -77,7 +79,7 @@ export default function OrdersPage({ onGoToMarkets, modeLock = null }) {
 
   const autoCancelPendingOrder = async () => {
     try {
-      const res = await axios.get('/api/user/orders');
+      const res = await axios.get('/api/user/orders', { skipCache: true });
       const orderList = res.data.orders || [];
       const pendingOrder = orderList.find(
         (o) => !isOrderVirtual(o) && (o.status === 'PENDING' || o.status === 'OPEN')
@@ -95,9 +97,39 @@ export default function OrdersPage({ onGoToMarkets, modeLock = null }) {
     }
   };
 
+  const autoCompletePendingOrder = async () => {
+    try {
+      const res = await axios.get('/api/user/orders', { skipCache: true });
+      const orderList = res.data.orders || [];
+      const pendingOrder = orderList.find(
+        (o) => !isOrderVirtual(o) && (o.status === 'PENDING' || o.status === 'OPEN')
+      );
+      if (pendingOrder) {
+        const patchRes = await axios.patch(`/api/user/orders/${pendingOrder.id}/status`, {
+          status: 'COMPLETE',
+          executedPrice: Number(pendingOrder.price || 0) || undefined,
+          statusMessage: 'Order placed and completed via Zerodha Kite'
+        });
+        broadcastOrderUpdate(patchRes.data.order);
+        await fetchCurrentUser();
+        await fetchOrders();
+      }
+    } catch (e) {
+      console.warn('Auto complete error:', e);
+    }
+  };
+
   useEffect(() => {
     if (user) {
-      fetchOrders();
+      const cb = kiteCallbackRef.current;
+      kiteCallbackRef.current = null;
+      if (cb === 'cancelled') {
+        autoCancelPendingOrder();
+      } else if (cb === 'success') {
+        autoCompletePendingOrder();
+      } else {
+        fetchOrders();
+      }
     } else {
       setLoading(false);
     }
@@ -106,7 +138,7 @@ export default function OrdersPage({ onGoToMarkets, modeLock = null }) {
   const fetchOrders = async () => {
     setLoading(true);
     try {
-      const res = await axios.get('/api/user/orders');
+      const res = await axios.get('/api/user/orders', { skipCache: true });
       setOrders(res.data.orders || []);
     } catch (err) {
       console.warn('Orders fetch error:', err);
