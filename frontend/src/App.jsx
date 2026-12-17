@@ -28,13 +28,7 @@ export default function App() {
   const isAuthRoute = location.pathname === '/login' || location.pathname === '/signup';
   const isAdminRoute = location.pathname.startsWith(ADMIN_PORTAL_PATH);
   const isStandaloneRoute = isAuthRoute || isAdminRoute;
-  const [showIntro, setShowIntro] = useState(() => {
-    try {
-      return typeof window !== 'undefined' && !window.sessionStorage.getItem('ps_intro_v2');
-    } catch (_) {
-      return false;
-    }
-  });
+  const [showIntro, setShowIntro] = useState(() => !isStandaloneRoute);
   const [orderReceipt, setOrderReceipt] = useState(null);
 
   useEffect(() => {
@@ -105,11 +99,10 @@ export default function App() {
 
   return (
     <div className="min-h-[100dvh] flex flex-col bg-[#fafafa] text-[#171717] font-sans antialiased">
-      {showIntro && (
+      {showIntro && !isStandaloneRoute && (
         <HeroText
           text="PROFITSHEETS"
           onComplete={() => {
-            try { window.sessionStorage.setItem('ps_intro_v2', '1'); } catch (_) {}
             setShowIntro(false);
           }}
         />
