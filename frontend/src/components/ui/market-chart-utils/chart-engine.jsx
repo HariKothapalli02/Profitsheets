@@ -355,8 +355,8 @@ export function Keyframes() {
         to { stroke-dashoffset: 0; }
       }
       @keyframes spectrum-mc-rise {
-        from { opacity: 0; transform: scaleY(0.2); }
-        to { opacity: 1; transform: scaleY(1); }
+        from { opacity: 0; }
+        to { opacity: 1; }
       }
       @keyframes spectrum-mc-ping {
         0% { transform: scale(1); opacity: 0.75; }

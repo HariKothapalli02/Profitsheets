@@ -422,7 +422,7 @@ export function MarketChart({
               width={w}
               height={h}
               viewBox={`0 0 ${w} ${h}`}
-              className="block w-full touch-pan-y select-none overflow-visible"
+              className="block w-full touch-pan-y select-none overflow-hidden"
               role="img"
               aria-label={`${symbol} ${name} price chart, ${rangeLabel} range. ${formatMoney(
                 last?.close ?? 0,
@@ -555,6 +555,13 @@ export function MarketChart({
                   <path
                     d={areaPath}
                     fill={`url(#${uid}-area)`}
+                    style={
+                      reduce
+                        ? undefined
+                        : {
+                            animation: 'spectrum-mc-rise 420ms ease-out both'
+                          }
+                    }
                   />
                   <path
                     d={linePath}
