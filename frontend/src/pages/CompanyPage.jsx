@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, useLocation, Link } from 'react-router-dom';
 import axios from 'axios';
 import {
   ArrowUpRight,
@@ -39,6 +39,8 @@ import GoogleAdSlot from '../components/GoogleAdSlot';
 
 export default function CompanyPage() {
   const { symbol } = useParams();
+  const location = useLocation();
+  const isPaperMode = new URLSearchParams(location.search).get('mode') === 'paper';
   const currentSymbol = (symbol || 'LALITHAA').trim().toUpperCase();
   const { user, token, fetchCurrentUser } = useAuth();
 
@@ -101,10 +103,12 @@ export default function CompanyPage() {
     return () => window.removeEventListener('watchlist_updated', handleWatchlistUpdated);
   }, [currentSymbol, user, token]);
 
-  const fetchCompanyCandles = async () => {
+  const fetchCompanyCandles = async (tf = '3Y') => {
+    const cleanTf = String(tf || '3Y').toUpperCase();
+    const apiTf = ['5M', '1H', '1D'].includes(cleanTf) ? cleanTf : '3Y';
     setChartStatus('loading');
     try {
-      const res = await axios.get(`/api/stocks/candles?symbol=${encodeURIComponent(currentSymbol)}&timeframe=3Y`, { timeout: 12000 });
+      const res = await axios.get(`/api/stocks/candles?symbol=${encodeURIComponent(currentSymbol)}&timeframe=${apiTf}`, { timeout: 12000 });
       const raw = res.data?.candles || [];
       if (raw.length > 0) {
         const normalized = raw.map((c) => ({
@@ -866,9 +870,10 @@ export default function CompanyPage() {
                 name={data.name}
                 currencySymbol={currencySymbol}
                 defaultRange="3M"
+                onRangeChange={(nextTf) => fetchCompanyCandles(nextTf)}
                 live={true}
                 status={chartStatus}
-                onRetry={fetchCompanyCandles}
+                onRetry={() => fetchCompanyCandles()}
               />
             </div>
           </div>
@@ -1507,12 +1512,14 @@ export default function CompanyPage() {
         action={authAction}
       />
 
-      {/* Order Execution Modal */}
+      {/* Order Execution Modal (Paper Trading Only from Paper Trade, otherwise Zerodha Kite Only) */}
       <OrderExecutionModal
         isOpen={isOrderModalOpen}
         onClose={() => setIsOrderModalOpen(false)}
         stock={data}
         initialAction={orderModalAction}
+        paperOnly={isPaperMode}
+        kiteOnly={!isPaperMode}
         onTradeComplete={() => {
           fetchCurrentUser();
         }}

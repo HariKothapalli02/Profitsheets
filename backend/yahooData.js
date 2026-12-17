@@ -351,9 +351,15 @@ export async function fetchLiveCandles(symbol, timeframe = '1M') {
   let range = '3y';
 
   const tf = (timeframe || '').toUpperCase();
-  if (tf === '1D') {
+  if (tf === '5M') {
     interval = '5m';
     range = '1d';
+  } else if (tf === '1H') {
+    interval = '60m';
+    range = '1mo';
+  } else if (tf === '1D') {
+    interval = '15m';
+    range = '5d';
   } else if (tf === '1W') {
     interval = '15m';
     range = '5d';

@@ -740,6 +740,38 @@ const INDICES_CONFIG = [
   { name: 'NIFTY IT', displaySymbol: 'NIFTY IT', yahoo: '^CNXIT', exchange: 'NSE' }
 ];
 
+const INDEX_YAHOO_ALIASES = {
+  'NIFTY 50': '^NSEI',
+  'NIFTY50': '^NSEI',
+  'SENSEX': '^BSESN',
+  'BANK NIFTY': '^NSEBANK',
+  'NIFTY BANK': '^NSEBANK',
+  'NIFTY IT': '^CNXIT',
+  'NIFTY AUTO': '^CNXAUTO',
+  'NIFTY PHARMA': '^CNXPHARMA',
+  'NIFTY FMCG': '^CNXFMCG',
+  'NIFTY METAL': '^CNXMETAL',
+  'NIFTY ENERGY': '^CNXENERGY',
+  'NIFTY REALTY': '^CNXREALTY',
+  'INDIA VIX': '^INDIAVIX',
+  'S&P 500': '^GSPC',
+  'NASDAQ': '^IXIC'
+};
+
+function resolveTickerYahooSymbol(rawSymbol, label) {
+  const sym = String(rawSymbol || '').trim().toUpperCase();
+  const lbl = String(label || '').trim().toUpperCase();
+  if (INDEX_YAHOO_ALIASES[sym]) return { yahoo: INDEX_YAHOO_ALIASES[sym], isIndex: true };
+  if (INDEX_YAHOO_ALIASES[lbl]) return { yahoo: INDEX_YAHOO_ALIASES[lbl], isIndex: true };
+  if (sym.startsWith('^')) return { yahoo: sym, isIndex: true };
+  if (sym.includes('=') || sym.endsWith('.NS') || sym.endsWith('.BO')) {
+    return { yahoo: sym, isIndex: sym.includes('=') };
+  }
+  const usTickers = new Set(['AAPL', 'NVDA', 'MSFT', 'TSLA', 'GOOGL', 'AMZN', 'META', 'NFLX', 'AMD']);
+  if (usTickers.has(sym)) return { yahoo: sym, isIndex: false };
+  return { yahoo: `${sym}.NS`, isIndex: false };
+}
+
 app.get('/api/stocks/indices', async (req, res) => {
   try {
     const now = Date.now();
@@ -747,26 +779,40 @@ app.get('/api/stocks/indices', async (req, res) => {
       return res.json(indicesCache.data);
     }
 
+    const saved = await mongoDao.getSetting('homepage_config', DEFAULT_HOMEPAGE_CONFIG);
+    const configured = Array.isArray(saved?.marqueeItems) && saved.marqueeItems.length > 0
+      ? saved.marqueeItems
+      : DEFAULT_HOMEPAGE_CONFIG.marqueeItems;
+
     const data = await Promise.all(
-      INDICES_CONFIG.map(async (idx) => {
+      configured.map(async (item) => {
+        const displaySymbol = String(item.label || item.symbol || '').trim().toUpperCase();
+        const rawSym = String(item.symbol || item.label || '').trim().toUpperCase();
+        const { yahoo, isIndex } = resolveTickerYahooSymbol(rawSym, displaySymbol);
         try {
-          const q = await fetchLiveQuote(idx.yahoo);
+          const q = await fetchLiveQuote(yahoo);
           return {
-            name: idx.name,
-            symbol: idx.displaySymbol,
-            exchange: idx.exchange,
-            price: q.price,
-            change: q.change,
-            changePercent: q.changePercent,
-            high: q.high,
-            low: q.low,
-            previousClose: q.previousClose
+            name: q?.name || displaySymbol,
+            symbol: displaySymbol,
+            navSymbol: isIndex ? null : rawSym.replace(/\.(NS|BO)$/i, ''),
+            isIndex,
+            exchange: yahoo.endsWith('.BO') || displaySymbol === 'SENSEX' ? 'BSE' : isIndex ? 'NSE' : (q?.exchange || 'NSE'),
+            currency: q?.currency || (yahoo.startsWith('^GSPC') || yahoo.startsWith('^IXIC') ? 'USD' : 'INR'),
+            price: q?.price ?? 0,
+            change: q?.change ?? 0,
+            changePercent: q?.changePercent ?? 0,
+            high: q?.high ?? 0,
+            low: q?.low ?? 0,
+            previousClose: q?.previousClose ?? 0
           };
         } catch (e) {
           return {
-            name: idx.name,
-            symbol: idx.displaySymbol,
-            exchange: idx.exchange,
+            name: displaySymbol,
+            symbol: displaySymbol,
+            navSymbol: isIndex ? null : rawSym.replace(/\.(NS|BO)$/i, ''),
+            isIndex,
+            exchange: 'NSE',
+            currency: 'INR',
             price: 0,
             change: 0,
             changePercent: 0
@@ -949,6 +995,257 @@ app.get('/api/stocks/market-pulse', async (req, res) => {
   }
 });
 
+const SECTOR_CONSTITUENTS = {
+  'NIFTY 50': [
+    { symbol: 'ADANIENT', name: 'Adani Enterprises Ltd' },
+    { symbol: 'ADANIPORTS', name: 'Adani Ports & SEZ Ltd' },
+    { symbol: 'APOLLOHOSP', name: 'Apollo Hospitals Enterprise Ltd' },
+    { symbol: 'ASIANPAINT', name: 'Asian Paints Ltd' },
+    { symbol: 'AXISBANK', name: 'Axis Bank Ltd' },
+    { symbol: 'BAJAJ-AUTO', name: 'Bajaj Auto Ltd' },
+    { symbol: 'BAJFINANCE', name: 'Bajaj Finance Ltd' },
+    { symbol: 'BAJAJFINSV', name: 'Bajaj Finserv Ltd' },
+    { symbol: 'BEL', name: 'Bharat Electronics Ltd' },
+    { symbol: 'BHARTIARTL', name: 'Bharti Airtel Ltd' },
+    { symbol: 'BRITANNIA', name: 'Britannia Industries Ltd' },
+    { symbol: 'CIPLA', name: 'Cipla Ltd' },
+    { symbol: 'COALINDIA', name: 'Coal India Ltd' },
+    { symbol: 'DRREDDY', name: "Dr. Reddy's Laboratories Ltd" },
+    { symbol: 'EICHERMOT', name: 'Eicher Motors Ltd' },
+    { symbol: 'ETERNAL', name: 'Eternal Ltd (Zomato)' },
+    { symbol: 'GRASIM', name: 'Grasim Industries Ltd' },
+    { symbol: 'HCLTECH', name: 'HCL Technologies Ltd' },
+    { symbol: 'HDFCBANK', name: 'HDFC Bank Ltd' },
+    { symbol: 'HDFCLIFE', name: 'HDFC Life Insurance Co Ltd' },
+    { symbol: 'HEROMOTOCO', name: 'Hero MotoCorp Ltd' },
+    { symbol: 'HINDALCO', name: 'Hindalco Industries Ltd' },
+    { symbol: 'HINDUNILVR', name: 'Hindustan Unilever Ltd' },
+    { symbol: 'ICICIBANK', name: 'ICICI Bank Ltd' },
+    { symbol: 'INDUSINDBK', name: 'IndusInd Bank Ltd' },
+    { symbol: 'INFY', name: 'Infosys Ltd' },
+    { symbol: 'ITC', name: 'ITC Ltd' },
+    { symbol: 'JSWSTEEL', name: 'JSW Steel Ltd' },
+    { symbol: 'KOTAKBANK', name: 'Kotak Mahindra Bank Ltd' },
+    { symbol: 'LT', name: 'Larsen & Toubro Ltd' },
+    { symbol: 'M&M', name: 'Mahindra & Mahindra Ltd' },
+    { symbol: 'MARUTI', name: 'Maruti Suzuki India Ltd' },
+    { symbol: 'NESTLEIND', name: 'Nestle India Ltd' },
+    { symbol: 'NTPC', name: 'NTPC Ltd' },
+    { symbol: 'ONGC', name: 'Oil & Natural Gas Corp Ltd' },
+    { symbol: 'POWERGRID', name: 'Power Grid Corp of India Ltd' },
+    { symbol: 'RELIANCE', name: 'Reliance Industries Ltd' },
+    { symbol: 'SBILIFE', name: 'SBI Life Insurance Co Ltd' },
+    { symbol: 'SBIN', name: 'State Bank of India' },
+    { symbol: 'SHRIRAMFIN', name: 'Shriram Finance Ltd' },
+    { symbol: 'SUNPHARMA', name: 'Sun Pharmaceutical Ind Ltd' },
+    { symbol: 'TATACONSUM', name: 'Tata Consumer Products Ltd' },
+    { symbol: 'TATAMOTORS', name: 'Tata Motors Ltd' },
+    { symbol: 'TATASTEEL', name: 'Tata Steel Ltd' },
+    { symbol: 'TCS', name: 'Tata Consultancy Services Ltd' },
+    { symbol: 'TECHM', name: 'Tech Mahindra Ltd' },
+    { symbol: 'TITAN', name: 'Titan Company Ltd' },
+    { symbol: 'TRENT', name: 'Trent Ltd' },
+    { symbol: 'ULTRACEMCO', name: 'UltraTech Cement Ltd' },
+    { symbol: 'WIPRO', name: 'Wipro Ltd' }
+  ],
+  'NIFTY NEXT 50': [
+    { symbol: 'HAL', name: 'Hindustan Aeronautics Ltd' },
+    { symbol: 'DLF', name: 'DLF Ltd' },
+    { symbol: 'VBL', name: 'Varun Beverages Ltd' },
+    { symbol: 'DIVISLAB', name: "Divi's Laboratories Ltd" },
+    { symbol: 'PIDILITIND', name: 'Pidilite Industries Ltd' },
+    { symbol: 'SIEMENS', name: 'Siemens Ltd' },
+    { symbol: 'ABB', name: 'ABB India Ltd' },
+    { symbol: 'INDIGO', name: 'InterGlobe Aviation Ltd' },
+    { symbol: 'DMART', name: 'Avenue Supermarts Ltd' },
+    { symbol: 'AMBUJACEM', name: 'Ambuja Cements Ltd' },
+    { symbol: 'GAIL', name: 'GAIL (India) Ltd' },
+    { symbol: 'BANKBARODA', name: 'Bank of Baroda' },
+    { symbol: 'PNB', name: 'Punjab National Bank' },
+    { symbol: 'TATAPOWER', name: 'Tata Power Company Ltd' },
+    { symbol: 'TVSMOTOR', name: 'TVS Motor Company Ltd' }
+  ],
+  'NIFTY BANK': [
+    { symbol: 'HDFCBANK', name: 'HDFC Bank Ltd' },
+    { symbol: 'ICICIBANK', name: 'ICICI Bank Ltd' },
+    { symbol: 'SBIN', name: 'State Bank of India' },
+    { symbol: 'KOTAKBANK', name: 'Kotak Mahindra Bank Ltd' },
+    { symbol: 'AXISBANK', name: 'Axis Bank Ltd' },
+    { symbol: 'INDUSINDBK', name: 'IndusInd Bank Ltd' },
+    { symbol: 'BANKBARODA', name: 'Bank of Baroda' },
+    { symbol: 'PNB', name: 'Punjab National Bank' },
+    { symbol: 'IDFCFIRSTB', name: 'IDFC First Bank Ltd' },
+    { symbol: 'FEDERALBNK', name: 'The Federal Bank Ltd' },
+    { symbol: 'AUBANK', name: 'AU Small Finance Bank Ltd' },
+    { symbol: 'CANBK', name: 'Canara Bank' }
+  ],
+  'Nifty IT': [
+    { symbol: 'TCS', name: 'Tata Consultancy Services Ltd' },
+    { symbol: 'INFY', name: 'Infosys Ltd' },
+    { symbol: 'HCLTECH', name: 'HCL Technologies Ltd' },
+    { symbol: 'WIPRO', name: 'Wipro Ltd' },
+    { symbol: 'TECHM', name: 'Tech Mahindra Ltd' },
+    { symbol: 'LTIM', name: 'LTIMindtree Ltd' },
+    { symbol: 'PERSISTENT', name: 'Persistent Systems Ltd' },
+    { symbol: 'COFORGE', name: 'Coforge Ltd' },
+    { symbol: 'MPHASIS', name: 'Mphasis Ltd' },
+    { symbol: 'LTTS', name: 'L&T Technology Services Ltd' }
+  ],
+  'Nifty Bank': [
+    { symbol: 'HDFCBANK', name: 'HDFC Bank Ltd' },
+    { symbol: 'ICICIBANK', name: 'ICICI Bank Ltd' },
+    { symbol: 'SBIN', name: 'State Bank of India' },
+    { symbol: 'KOTAKBANK', name: 'Kotak Mahindra Bank Ltd' },
+    { symbol: 'AXISBANK', name: 'Axis Bank Ltd' },
+    { symbol: 'INDUSINDBK', name: 'IndusInd Bank Ltd' },
+    { symbol: 'BANKBARODA', name: 'Bank of Baroda' },
+    { symbol: 'PNB', name: 'Punjab National Bank' },
+    { symbol: 'IDFCFIRSTB', name: 'IDFC First Bank Ltd' },
+    { symbol: 'FEDERALBNK', name: 'The Federal Bank Ltd' }
+  ],
+  'Nifty Energy': [
+    { symbol: 'RELIANCE', name: 'Reliance Industries Ltd' },
+    { symbol: 'NTPC', name: 'NTPC Ltd' },
+    { symbol: 'ONGC', name: 'Oil & Natural Gas Corporation Ltd' },
+    { symbol: 'POWERGRID', name: 'Power Grid Corporation of India Ltd' },
+    { symbol: 'BPCL', name: 'Bharat Petroleum Corporation Ltd' },
+    { symbol: 'IOC', name: 'Indian Oil Corporation Ltd' },
+    { symbol: 'COALINDIA', name: 'Coal India Ltd' },
+    { symbol: 'GAIL', name: 'GAIL (India) Ltd' },
+    { symbol: 'TATAPOWER', name: 'Tata Power Company Ltd' },
+    { symbol: 'ADANIGREEN', name: 'Adani Green Energy Ltd' }
+  ],
+  'Nifty Auto': [
+    { symbol: 'TATAMOTORS', name: 'Tata Motors Ltd' },
+    { symbol: 'M&M', name: 'Mahindra & Mahindra Ltd' },
+    { symbol: 'MARUTI', name: 'Maruti Suzuki India Ltd' },
+    { symbol: 'BAJAJ-AUTO', name: 'Bajaj Auto Ltd' },
+    { symbol: 'EICHERMOT', name: 'Eicher Motors Ltd' },
+    { symbol: 'HEROMOTOCO', name: 'Hero MotoCorp Ltd' },
+    { symbol: 'TVSMOTOR', name: 'TVS Motor Company Ltd' },
+    { symbol: 'ASHOKLEY', name: 'Ashok Leyland Ltd' },
+    { symbol: 'MOTHERSON', name: 'Samvardhana Motherson International Ltd' },
+    { symbol: 'BHARATFORG', name: 'Bharat Forge Ltd' }
+  ],
+  'Nifty FMCG': [
+    { symbol: 'HINDUNILVR', name: 'Hindustan Unilever Ltd' },
+    { symbol: 'ITC', name: 'ITC Ltd' },
+    { symbol: 'NESTLEIND', name: 'Nestle India Ltd' },
+    { symbol: 'BRITANNIA', name: 'Britannia Industries Ltd' },
+    { symbol: 'TATACONSUM', name: 'Tata Consumer Products Ltd' },
+    { symbol: 'VBL', name: 'Varun Beverages Ltd' },
+    { symbol: 'GODREJCP', name: 'Godrej Consumer Products Ltd' },
+    { symbol: 'DABUR', name: 'Dabur India Ltd' },
+    { symbol: 'MARICO', name: 'Marico Ltd' },
+    { symbol: 'COLPAL', name: 'Colgate-Palmolive (India) Ltd' }
+  ],
+  'Nifty Metal': [
+    { symbol: 'TATASTEEL', name: 'Tata Steel Ltd' },
+    { symbol: 'JSWSTEEL', name: 'JSW Steel Ltd' },
+    { symbol: 'HINDALCO', name: 'Hindalco Industries Ltd' },
+    { symbol: 'VEDL', name: 'Vedanta Ltd' },
+    { symbol: 'JINDALSTEL', name: 'Jindal Steel & Power Ltd' },
+    { symbol: 'SAIL', name: 'Steel Authority of India Ltd' },
+    { symbol: 'NMDC', name: 'NMDC Ltd' },
+    { symbol: 'HINDZINC', name: 'Hindustan Zinc Ltd' },
+    { symbol: 'NATIONALUM', name: 'National Aluminium Company Ltd' }
+  ],
+  'Nifty Pharma': [
+    { symbol: 'SUNPHARMA', name: 'Sun Pharmaceutical Industries Ltd' },
+    { symbol: 'CIPLA', name: 'Cipla Ltd' },
+    { symbol: 'DRREDDY', name: "Dr. Reddy's Laboratories Ltd" },
+    { symbol: 'DIVISLAB', name: "Divi's Laboratories Ltd" },
+    { symbol: 'LUPIN', name: 'Lupin Ltd' },
+    { symbol: 'AUROPHARMA', name: 'Aurobindo Pharma Ltd' },
+    { symbol: 'TORNTPHARM', name: 'Torrent Pharmaceuticals Ltd' },
+    { symbol: 'ZYDUSLIFE', name: 'Zydus Lifesciences Ltd' },
+    { symbol: 'ALKEM', name: 'Alkem Laboratories Ltd' },
+    { symbol: 'BIOCON', name: 'Biocon Ltd' }
+  ],
+  'Nifty Realty': [
+    { symbol: 'DLF', name: 'DLF Ltd' },
+    { symbol: 'LODHA', name: 'Macrotech Developers Ltd' },
+    { symbol: 'GODREJPROP', name: 'Godrej Properties Ltd' },
+    { symbol: 'OBEROIRLTY', name: 'Oberoi Realty Ltd' },
+    { symbol: 'PHOENIXLTD', name: 'The Phoenix Mills Ltd' },
+    { symbol: 'PRESTIGE', name: 'Prestige Estates Projects Ltd' },
+    { symbol: 'BRIGADE', name: 'Brigade Enterprises Ltd' },
+    { symbol: 'SOBHA', name: 'Sobha Ltd' }
+  ]
+};
+
+const sectorStocksCache = new Map();
+
+app.get('/api/stocks/sector/:sectorName', async (req, res) => {
+  try {
+    const rawName = decodeURIComponent(req.params.sectorName || '').trim();
+    const matchedKey = Object.keys(SECTOR_CONSTITUENTS).find(
+      (k) => k.toLowerCase() === rawName.toLowerCase()
+    );
+    if (!matchedKey) {
+      return res.status(404).json({ error: 'Index or sector not found' });
+    }
+
+    const cached = sectorStocksCache.get(matchedKey);
+    if (cached && Date.now() - cached.ts < 60 * 1000) {
+      return res.json(cached.data);
+    }
+
+    const list = SECTOR_CONSTITUENTS[matchedKey];
+    const companies = [];
+    const CHUNK_SIZE = 12;
+    for (let i = 0; i < list.length; i += CHUNK_SIZE) {
+      const batch = list.slice(i, i + CHUNK_SIZE);
+      const batchResults = await Promise.all(
+        batch.map(async (item) => {
+          try {
+            const q = await fetchLiveQuote(`${item.symbol}.NS`);
+            return {
+              symbol: item.symbol,
+              name: q?.name || item.name,
+              price: q?.price ?? 0,
+              change: q?.change ?? 0,
+              changePercent: q?.changePercent ?? 0,
+              high: q?.high ?? 0,
+              low: q?.low ?? 0,
+              previousClose: q?.previousClose ?? 0,
+              volume: q?.volume ?? 0,
+              currency: 'INR',
+              exchange: 'NSE'
+            };
+          } catch (_) {
+            return {
+              symbol: item.symbol,
+              name: item.name,
+              price: 0,
+              change: 0,
+              changePercent: 0,
+              high: 0,
+              low: 0,
+              previousClose: 0,
+              volume: 0,
+              currency: 'INR',
+              exchange: 'NSE'
+            };
+          }
+        })
+      );
+      companies.push(...batchResults);
+    }
+
+    const payload = {
+      sector: matchedKey,
+      count: companies.length,
+      companies
+    };
+    sectorStocksCache.set(matchedKey, { data: payload, ts: Date.now() });
+    res.json(payload);
+  } catch (err) {
+    console.error('Sector companies error:', err.message);
+    res.status(500).json({ error: 'Failed to load sector companies' });
+  }
+});
+
 // Single Live Quote
 app.get('/api/stocks/quote', async (req, res) => {
   const { symbol } = req.query;
@@ -1064,43 +1361,29 @@ app.get('/api/stocks/bse-announcements', async (req, res) => {
 let cachedMarketNews = null;
 let lastNewsFetch = 0;
 
+async function getManualNewsList() {
+  const list = await mongoDao.getSetting('manual_news', []);
+  return Array.isArray(list) ? list : [];
+}
+
 app.get('/api/news/market', async (req, res) => {
-  if (cachedMarketNews && (Date.now() - lastNewsFetch < 2 * 60 * 1000)) {
-    return res.json(cachedMarketNews);
-  }
-
   try {
-    const resp = await axios.get(`https://finnhub.io/api/v1/news`, {
-      params: { category: 'general', token: FINNHUB_KEY },
-      timeout: 5000
-    });
-
-    const articles = (resp.data || []).slice(0, 30).map(item => {
-      let safeUrl = item.url || '';
-      // Replace any Google News redirect token (which triggers automated query block) with a clean Google search link
-      if (!safeUrl || safeUrl.includes('news.google.com')) {
-        safeUrl = `https://www.google.com/search?q=${encodeURIComponent((item.headline || '') + ' ' + (item.source || ''))}`;
-      }
-
-      return {
-        id: item.id,
-        category: item.category || 'Market Pulse',
-        datetime: item.datetime * 1000,
-        headline: item.headline,
-        title: item.headline,
-        image: item.image || 'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=600&q=80',
-        source: item.source || 'Financial Press',
-        summary: item.summary,
-        url: safeUrl
-      };
-    });
-
-    cachedMarketNews = articles;
-    lastNewsFetch = Date.now();
-    res.json(articles);
+    const manualNews = await getManualNewsList();
+    res.json(manualNews);
   } catch (err) {
     console.error('Market news error:', err.message);
-    res.json(cachedMarketNews || []);
+    res.json([]);
+  }
+});
+
+app.get('/api/news/:id', async (req, res) => {
+  try {
+    const manualNews = await getManualNewsList();
+    const article = manualNews.find((n) => String(n.id) === String(req.params.id));
+    if (!article) return res.status(404).json({ error: 'News article not found' });
+    res.json(article);
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to load news article' });
   }
 });
 
@@ -1548,6 +1831,16 @@ app.get('/api/config/kite', authenticateToken, async (req, res) => {
 });
 
 const DEFAULT_HOMEPAGE_CONFIG = {
+  marqueeItems: [
+    { label: 'NIFTY 50', symbol: '^NSEI' },
+    { label: 'SENSEX', symbol: '^BSESN' },
+    { label: 'BANK NIFTY', symbol: '^NSEBANK' },
+    { label: 'NIFTY IT', symbol: '^CNXIT' },
+    { label: 'RELIANCE', symbol: 'RELIANCE' },
+    { label: 'TCS', symbol: 'TCS' },
+    { label: 'HDFCBANK', symbol: 'HDFCBANK' },
+    { label: 'INFY', symbol: 'INFY' }
+  ],
   horizonSymbols: ['RELIANCE', 'TCS', 'HDFCBANK', 'INFY'],
   trendingChips: [
     { label: 'Reliance', sym: 'RELIANCE' },
@@ -1564,6 +1857,14 @@ const DEFAULT_HOMEPAGE_CONFIG = {
 app.get('/api/config/homepage', async (req, res) => {
   try {
     const saved = await mongoDao.getSetting('homepage_config', DEFAULT_HOMEPAGE_CONFIG);
+    const marqueeItems = Array.isArray(saved?.marqueeItems) && saved.marqueeItems.length > 0
+      ? saved.marqueeItems
+          .filter((m) => m && (m.symbol || m.label))
+          .map((m) => ({
+            label: String(m.label || m.symbol).trim().toUpperCase(),
+            symbol: String(m.symbol || m.label).trim().toUpperCase()
+          }))
+      : DEFAULT_HOMEPAGE_CONFIG.marqueeItems;
     const horizonSymbols = Array.isArray(saved?.horizonSymbols)
       ? saved.horizonSymbols.map((s) => String(s).trim().toUpperCase()).filter(Boolean)
       : DEFAULT_HOMEPAGE_CONFIG.horizonSymbols;
@@ -1576,7 +1877,7 @@ app.get('/api/config/homepage', async (req, res) => {
           }))
       : DEFAULT_HOMEPAGE_CONFIG.trendingChips;
 
-    res.json({ horizonSymbols, trendingChips });
+    res.json({ marqueeItems, horizonSymbols, trendingChips });
   } catch (err) {
     res.json(DEFAULT_HOMEPAGE_CONFIG);
   }
@@ -1584,7 +1885,17 @@ app.get('/api/config/homepage', async (req, res) => {
 
 app.post('/api/config/homepage', authenticateToken, requireAdmin, async (req, res) => {
   try {
-    const { horizonSymbols, trendingChips } = req.body || {};
+    const { marqueeItems, horizonSymbols, trendingChips } = req.body || {};
+
+    const cleanMarquee = Array.isArray(marqueeItems)
+      ? marqueeItems
+          .filter((m) => m && (m.symbol || m.label))
+          .map((m) => ({
+            label: String(m.label || m.symbol).trim().toUpperCase().slice(0, 24),
+            symbol: String(m.symbol || m.label).trim().toUpperCase().slice(0, 24)
+          }))
+          .slice(0, 20)
+      : DEFAULT_HOMEPAGE_CONFIG.marqueeItems;
 
     const cleanHorizon = Array.isArray(horizonSymbols)
       ? [...new Set(horizonSymbols.map((s) => String(s).trim().toUpperCase()).filter(Boolean))].slice(0, 12)
@@ -1601,13 +1912,15 @@ app.post('/api/config/homepage', authenticateToken, requireAdmin, async (req, re
       : DEFAULT_HOMEPAGE_CONFIG.trendingChips;
 
     const payload = {
+      marqueeItems: cleanMarquee,
       horizonSymbols: cleanHorizon,
       trendingChips: cleanTrending
     };
 
     await mongoDao.setSetting('homepage_config', payload);
+    indicesCache = { data: null, timestamp: 0 };
     res.json({
-      message: 'Homepage stock cards & trending chips updated',
+      message: 'Homepage marquee, stock cards & trending chips updated',
       ...payload
     });
   } catch (err) {
@@ -1820,6 +2133,130 @@ app.get('/api/admin/audit-logs', authenticateToken, requireAdmin, async (req, re
     res.json({ logs });
   } catch (err) {
     res.status(500).json({ error: 'Failed to load audit logs' });
+  }
+});
+
+// Admin Manual News Management (pinned at top of /news)
+app.get('/api/admin/news', authenticateToken, requireAdmin, async (req, res) => {
+  try {
+    const news = await getManualNewsList();
+    res.json({ news });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to load manual news' });
+  }
+});
+
+app.post('/api/admin/news', authenticateToken, requireAdmin, async (req, res) => {
+  try {
+    const headline = String(req.body?.headline || '').trim();
+    const image = String(req.body?.image || req.body?.photoUrl || '').trim();
+    const summary = String(req.body?.summary || '').trim();
+    const url = String(req.body?.url || '').trim();
+    const source = String(req.body?.source || 'ProfitSheets Desk').trim();
+    const category = String(req.body?.category || 'Featured').trim();
+
+    if (!headline || headline.length < 4) {
+      return res.status(400).json({ error: 'Headline is required (at least 4 characters)' });
+    }
+    if (!image || !/^https?:\/\/.+/i.test(image)) {
+      return res.status(400).json({ error: 'Valid http(s) photo link is required' });
+    }
+
+    const item = {
+      id: `mnews_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      isManual: true,
+      headline,
+      title: headline,
+      image,
+      summary: summary || headline,
+      url: url && /^https?:\/\/.+/i.test(url) ? url : '',
+      source: source || 'ProfitSheets Desk',
+      category: category || 'Featured',
+      datetime: Date.now(),
+      postedBy: req.adminUser?.email || 'admin'
+    };
+
+    const existing = await getManualNewsList();
+    const updated = [item, ...existing].slice(0, 50);
+    await mongoDao.setSetting('manual_news', updated);
+
+    logAuditEvent(req, {
+      category: 'ADMIN',
+      action: 'MANUAL_NEWS_POSTED',
+      status: 'SUCCESS',
+      target: headline.slice(0, 80),
+      details: `Posted pinned news (${source})`
+    });
+
+    res.json({ message: 'News published to top of News feed', item, news: updated });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to publish manual news' });
+  }
+});
+
+app.delete('/api/admin/news/:id', authenticateToken, requireAdmin, async (req, res) => {
+  try {
+    const id = req.params.id;
+    const existing = await getManualNewsList();
+    const updated = existing.filter((n) => String(n.id) !== String(id));
+    await mongoDao.setSetting('manual_news', updated);
+
+    logAuditEvent(req, {
+      category: 'ADMIN',
+      action: 'MANUAL_NEWS_DELETED',
+      status: 'INFO',
+      target: id,
+      details: 'Removed manual news article'
+    });
+
+    res.json({ message: 'Manual news removed', news: updated });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to delete manual news' });
+  }
+});
+
+const DEFAULT_PAPER_SUGGESTIONS = [
+  { symbol: 'RELIANCE', tag: 'Large Cap', note: 'Core index heavyweight for paper swing setups' },
+  { symbol: 'TCS', tag: 'IT Leader', note: 'High-liquidity IT bellwether' },
+  { symbol: 'HDFCBANK', tag: 'Banking', note: 'Benchmark private banking stock' },
+  { symbol: 'TATAMOTORS', tag: 'Momentum', note: 'Active intraday & EV auto play' },
+  { symbol: 'INFY', tag: 'IT Leader', note: 'Strong institutional volume' }
+];
+
+app.get('/api/config/paper-suggestions', async (req, res) => {
+  try {
+    const list = await mongoDao.getSetting('paper_suggestions', DEFAULT_PAPER_SUGGESTIONS);
+    res.json({ suggestions: Array.isArray(list) ? list : DEFAULT_PAPER_SUGGESTIONS });
+  } catch (err) {
+    res.json({ suggestions: DEFAULT_PAPER_SUGGESTIONS });
+  }
+});
+
+app.post('/api/config/paper-suggestions', authenticateToken, requireAdmin, async (req, res) => {
+  try {
+    const incoming = Array.isArray(req.body?.suggestions) ? req.body.suggestions : [];
+    const cleaned = incoming
+      .map((item) => ({
+        symbol: String(item?.symbol || '').trim().toUpperCase(),
+        tag: String(item?.tag || 'Paper Pick').trim().slice(0, 28),
+        note: String(item?.note || '').trim().slice(0, 140)
+      }))
+      .filter((item) => item.symbol.length > 0)
+      .slice(0, 20);
+
+    await mongoDao.setSetting('paper_suggestions', cleaned);
+
+    logAuditEvent(req, {
+      category: 'ADMIN',
+      action: 'PAPER_SUGGESTIONS_UPDATED',
+      status: 'SUCCESS',
+      target: `${cleaned.length} symbols`,
+      details: cleaned.map((c) => c.symbol).join(', ')
+    });
+
+    res.json({ message: 'Paper trading suggestions saved', suggestions: cleaned });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to save paper trading suggestions' });
   }
 });
 

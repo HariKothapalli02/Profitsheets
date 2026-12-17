@@ -21,12 +21,16 @@ import {
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 
-export default function OrdersPage({ onGoToMarkets }) {
+export default function OrdersPage({ onGoToMarkets, modeLock = null }) {
   const { user, fetchCurrentUser } = useAuth();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filterTab, setFilterTab] = useState('ALL'); // 'ALL' | 'COMPLETE' | 'PENDING' | 'CANCELLED'
-  const [modeFilter, setModeFilter] = useState('ALL'); // 'ALL' | 'REAL' | 'VIRTUAL'
+  const [modeFilter, setModeFilter] = useState(modeLock || 'ALL'); // 'ALL' | 'REAL' | 'VIRTUAL'
+
+  useEffect(() => {
+    if (modeLock) setModeFilter(modeLock);
+  }, [modeLock]);
 
   // Modal / prompt for confirming execution of a pending order
   const [selectedOrderToConfirm, setSelectedOrderToConfirm] = useState(null);
@@ -300,7 +304,11 @@ export default function OrdersPage({ onGoToMarkets }) {
             Order Execution &amp; Trade Journal
           </h1>
           <p className="text-sm sm:text-base text-neutral-500 mt-1.5">
-            Real-time tracking of order lifecycles (Pending → Executed) for Zerodha Kite and Demo paper trading.
+            {modeLock === 'REAL'
+              ? 'Real-time tracking of Zerodha Kite order lifecycles (Pending → Executed).'
+              : modeLock === 'VIRTUAL'
+              ? 'Real-time tracking of Demo paper-trading order lifecycles.'
+              : 'Real-time tracking of order lifecycles (Pending → Executed) for Zerodha Kite and Demo paper trading.'}
           </p>
         </div>
 
@@ -325,7 +333,7 @@ export default function OrdersPage({ onGoToMarkets }) {
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 sm:gap-4">
         <div className="bg-white rounded-2xl p-4 sm:p-6 border border-black/[0.08]">
           <span className="text-xs sm:text-[13px] text-neutral-500 font-medium block">Total orders</span>
-          <p className="text-2xl sm:text-3xl font-semibold font-mono text-neutral-900 mt-1.5">{orders.length}</p>
+          <p className="text-2xl sm:text-3xl font-semibold font-mono text-neutral-900 mt-1.5">{ordersInSelectedMode.length}</p>
           <span className="text-xs text-[#009973] font-medium block truncate mt-1">{completedOrders.length} completed</span>
         </div>
 
@@ -354,8 +362,9 @@ export default function OrdersPage({ onGoToMarkets }) {
 
       {/* Execution Mode (Real vs Virtual) & Status Filter Controls */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-black/[0.08] pb-3.5">
-        {/* Real vs Virtual Segmented Control */}
-        <div className="w-full sm:w-auto grid grid-cols-3 sm:flex items-center gap-1 bg-neutral-100 p-1 rounded-xl shrink-0 sm:self-start">
+        {/* Real vs Virtual Segmented Control (hidden when locked to Paper or Real mode) */}
+        {!modeLock && (
+          <div className="w-full sm:w-auto grid grid-cols-3 sm:flex items-center gap-1 bg-neutral-100 p-1 rounded-xl shrink-0 sm:self-start">
           <button
             onClick={() => setModeFilter('ALL')}
             className={`px-2 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors cursor-pointer text-center whitespace-nowrap ${
@@ -389,6 +398,7 @@ export default function OrdersPage({ onGoToMarkets }) {
             <span>Virtual ({virtualOrdersCount})</span>
           </button>
         </div>
+        )}
 
         {/* Status Filter Tabs */}
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">

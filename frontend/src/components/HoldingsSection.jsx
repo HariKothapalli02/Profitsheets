@@ -1,18 +1,45 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
-import { Briefcase, Search, RefreshCw, ArrowUpRight, PieChart as PieChartIcon, TrendingUp } from 'lucide-react';
+import { Briefcase, Search, RefreshCw, ArrowUpRight, PieChart as PieChartIcon, TrendingUp, X } from 'lucide-react';
 import { computeHoldingsFromOrders, enrichHoldingsWithQuotes } from '../utils/holdings';
 import { DonutChart, RankedBarChart } from './ui/AnalyticsCharts';
+import OrderExecutionModal from './OrderExecutionModal';
+import { useAuth } from '../context/AuthContext';
 
-export default function HoldingsSection({ orders = [], ordersLoading = false }) {
+export default function HoldingsSection({ orders = [], ordersLoading = false, paperOnlyLocked = false, realOnlyLocked = false, onTradeComplete }) {
+  const { fetchCurrentUser } = useAuth();
   const [holdings, setHoldings] = useState([]);
   const [holdingsLoading, setHoldingsLoading] = useState(true);
   const [holdingSearch, setHoldingSearch] = useState('');
-  const [portfolioScope, setPortfolioScope] = useState('PAPER'); // 'PAPER' | 'ALL'
+  const [portfolioScope, setPortfolioScope] = useState('PAPER'); // 'PAPER' | 'REAL' | 'ALL'
+  const [openTradeSymbol, setOpenTradeSymbol] = useState(null);
+  const [tradeModalOpen, setTradeModalOpen] = useState(false);
+  const [tradeStock, setTradeStock] = useState(null);
+  const [tradeAction, setTradeAction] = useState('BUY');
 
-  const refreshHoldingsQuotes = async (orderList = orders, scope = portfolioScope) => {
-    const baseHoldings = computeHoldingsFromOrders(orderList, { paperOnly: scope === 'PAPER' });
+  const effectiveScope = paperOnlyLocked ? 'PAPER' : realOnlyLocked ? 'REAL' : portfolioScope;
+
+  const handleOpenHoldingTrade = (h, action) => {
+    setTradeStock({
+      symbol: h.symbol,
+      name: h.name || h.symbol,
+      currentPrice: h.ltp,
+      price: h.ltp,
+      exchange: h.exchange || 'NSE',
+      currency: h.currencySymbol === '$' ? 'USD' : 'INR',
+      currencySymbol: h.currencySymbol || '₹',
+    });
+    setTradeAction(action);
+    setTradeModalOpen(true);
+    setOpenTradeSymbol(null);
+  };
+
+  const refreshHoldingsQuotes = async (orderList = orders, scope = effectiveScope) => {
+    const baseHoldings = computeHoldingsFromOrders(orderList, {
+      paperOnly: scope === 'PAPER',
+      realOnly: scope === 'REAL',
+    });
     if (baseHoldings.length === 0) {
       setHoldings([]);
       setHoldingsLoading(false);
@@ -32,9 +59,9 @@ export default function HoldingsSection({ orders = [], ordersLoading = false }) 
 
   useEffect(() => {
     if (!ordersLoading) {
-      refreshHoldingsQuotes(orders, portfolioScope);
+      refreshHoldingsQuotes(orders, effectiveScope);
     }
-  }, [orders, portfolioScope, ordersLoading]);
+  }, [orders, effectiveScope, ordersLoading]);
 
   const totalInvested = holdings.reduce((s, h) => s + h.buyValue, 0);
   const totalCurrent = holdings.reduce((s, h) => s + h.currentValue, 0);
@@ -72,7 +99,7 @@ export default function HoldingsSection({ orders = [], ordersLoading = false }) 
         .slice(0, 6)
         .map((h) => ({
           label: h.symbol,
-          sublabel: `${h.qty} qty`,
+          sublabel: `${h.shares ?? h.qty ?? 0} qty`,
           value: Number((h.pnl || 0).toFixed(2)),
         })),
     [holdings]
@@ -98,26 +125,28 @@ export default function HoldingsSection({ orders = [], ordersLoading = false }) 
 
         <div className="flex flex-wrap items-center gap-2">
           {/* Paper vs All Toggle */}
-          <div className="inline-flex bg-[#f4f4f5] p-1 rounded-lg text-xs font-medium">
-            <button
-              type="button"
-              onClick={() => setPortfolioScope('PAPER')}
-              className={`px-3 py-1.5 rounded-md transition-colors cursor-pointer ${
-                portfolioScope === 'PAPER' ? 'bg-white text-neutral-900 font-semibold shadow-2xs' : 'text-neutral-800'
-              }`}
-            >
-              Paper
-            </button>
-            <button
-              type="button"
-              onClick={() => setPortfolioScope('ALL')}
-              className={`px-3 py-1.5 rounded-md transition-colors cursor-pointer ${
-                portfolioScope === 'ALL' ? 'bg-white text-neutral-900 font-semibold shadow-2xs' : 'text-neutral-800'
-              }`}
-            >
-              All
-            </button>
-          </div>
+          {!paperOnlyLocked && !realOnlyLocked && (
+            <div className="inline-flex bg-[#f4f4f5] p-1 rounded-lg text-xs font-medium">
+              <button
+                type="button"
+                onClick={() => setPortfolioScope('PAPER')}
+                className={`px-3 py-1.5 rounded-md transition-colors cursor-pointer ${
+                  portfolioScope === 'PAPER' ? 'bg-white text-neutral-900 font-semibold shadow-2xs' : 'text-neutral-800'
+                }`}
+              >
+                Paper
+              </button>
+              <button
+                type="button"
+                onClick={() => setPortfolioScope('ALL')}
+                className={`px-3 py-1.5 rounded-md transition-colors cursor-pointer ${
+                  portfolioScope === 'ALL' ? 'bg-white text-neutral-900 font-semibold shadow-2xs' : 'text-neutral-800'
+                }`}
+              >
+                All
+              </button>
+            </div>
+          )}
 
           {/* Search Input */}
           <div className="relative flex items-center bg-[#f4f4f5] rounded-lg px-3 py-1.5 flex-1 sm:flex-initial sm:w-52 min-w-[140px]">
@@ -133,7 +162,7 @@ export default function HoldingsSection({ orders = [], ordersLoading = false }) 
 
           <button
             type="button"
-            onClick={() => refreshHoldingsQuotes(orders, portfolioScope)}
+            onClick={() => refreshHoldingsQuotes(orders, effectiveScope)}
             disabled={holdingsLoading}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#f4f4f5] hover:bg-neutral-200/70 text-neutral-900 text-xs sm:text-sm font-medium transition-colors cursor-pointer"
           >
@@ -290,13 +319,47 @@ export default function HoldingsSection({ orders = [], ordersLoading = false }) 
                           Cur {currSym}{h.currentValue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </span>
                       </td>
-                      <td className={`py-3 pl-2 pr-4 text-right font-semibold tabular-nums align-top ${isGain ? 'text-[#009973]' : 'text-[#dc2626]'}`}>
-                        <span className="text-sm block">
+                      <td className="py-3 pl-2 pr-4 text-right font-semibold tabular-nums align-top">
+                        <span className={`text-sm block ${isGain ? 'text-[#009973]' : 'text-[#dc2626]'}`}>
                           {isGain ? '+' : '-'}{currSym}{Math.abs(h.pnl).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </span>
-                        <span className="text-xs block mt-1">
+                        <span className={`text-xs block mt-1 ${isGain ? 'text-[#009973]' : 'text-[#dc2626]'}`}>
                           {isGain ? '+' : ''}{h.netChgPct.toFixed(2)}%
                         </span>
+                        {openTradeSymbol === h.symbol ? (
+                          <div className="inline-flex items-center gap-1 mt-1.5 font-sans">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenHoldingTrade(h, 'BUY')}
+                              className="px-2 py-0.5 rounded bg-[#009973] text-white text-[10px] font-bold cursor-pointer"
+                            >
+                              BUY
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleOpenHoldingTrade(h, 'SELL')}
+                              className="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold cursor-pointer"
+                            >
+                              SELL
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setOpenTradeSymbol(null)}
+                              className="p-0.5 rounded text-slate-400 hover:text-slate-600 cursor-pointer"
+                              aria-label="Close trade options"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setOpenTradeSymbol(h.symbol)}
+                            className="mt-1.5 inline-flex items-center px-2 py-0.5 rounded bg-blue-50 hover:bg-blue-100 text-blue-700 text-[10px] font-sans font-semibold cursor-pointer"
+                          >
+                            TRADE
+                          </button>
+                        )}
                       </td>
                     </tr>
                   );
@@ -386,12 +449,40 @@ export default function HoldingsSection({ orders = [], ordersLoading = false }) 
                       {isDayUp ? '+' : ''}{h.dayChgPct.toFixed(2)}%
                     </td>
                     <td className="py-3 pl-3 pr-3.5 sm:pr-5 text-right font-sans whitespace-nowrap">
-                      <Link
-                        to={`/company/${h.symbol}`}
-                        className="inline-flex items-center px-2.5 py-1 rounded-md bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold tracking-wide transition-colors"
-                      >
-                        TRADE
-                      </Link>
+                      {openTradeSymbol === h.symbol ? (
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenHoldingTrade(h, 'BUY')}
+                            className="px-2.5 py-1 rounded-md bg-[#009973] hover:bg-[#007f5f] text-white text-xs font-bold transition-colors cursor-pointer"
+                          >
+                            BUY
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenHoldingTrade(h, 'SELL')}
+                            className="px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-colors cursor-pointer"
+                          >
+                            SELL
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setOpenTradeSymbol(null)}
+                            className="p-1 rounded-md text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
+                            aria-label="Close trade options"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setOpenTradeSymbol(h.symbol)}
+                          className="inline-flex items-center px-2.5 py-1 rounded-md bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold tracking-wide transition-colors cursor-pointer"
+                        >
+                          TRADE
+                        </button>
+                      )}
                     </td>
                   </tr>
                 );
@@ -426,6 +517,21 @@ export default function HoldingsSection({ orders = [], ordersLoading = false }) 
           </table>
           </div>
         </>
+      )}
+
+      {tradeStock && (
+        <OrderExecutionModal
+          isOpen={tradeModalOpen}
+          onClose={() => setTradeModalOpen(false)}
+          stock={tradeStock}
+          initialAction={tradeAction}
+          paperOnly={effectiveScope === 'PAPER'}
+          kiteOnly={effectiveScope === 'REAL'}
+          onTradeComplete={() => {
+            fetchCurrentUser();
+            if (onTradeComplete) onTradeComplete();
+          }}
+        />
       )}
     </section>
   );

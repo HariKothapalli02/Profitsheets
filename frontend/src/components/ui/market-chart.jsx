@@ -10,6 +10,8 @@ import {
   SOL_MARKET,
   DATE_FULL,
   DATE_SHORT,
+  DATE_TIME_FULL,
+  TIME_SHORT,
   formatAxisPrice,
   formatMoney,
   formatSignedPct,
@@ -45,6 +47,7 @@ export function MarketChart({
   headerOnly = false,
   externalHoverPoint = null,
   externalRangeLabel = null,
+  onRangeChange,
   status = 'ready',
   onRetry
 }) {
@@ -82,6 +85,12 @@ export function MarketChart({
   const range =
     ranges.find((r) => r.label === activeRangeLabel) ??
     (activeRangeLabel === '1W' ? { label: '1W', bars: 7 } : ranges[ranges.length - 1]);
+  const isIntraday = Boolean(range?.intraday);
+  const handleSelectRange = (next) => {
+    setRangeLabel(next);
+    setHoverIndex(null);
+    onRangeChange?.(next);
+  };
   const view = React.useMemo(() => {
     const bars = range.bars;
     if (bars == null || bars >= series.length) return series;
@@ -330,7 +339,7 @@ export function MarketChart({
             {shown ? (
               <>
                 <span className="w-full sm:w-auto font-semibold text-neutral-600">
-                  {DATE_FULL.format(shown.t)}
+                  {(isIntraday ? DATE_TIME_FULL : DATE_FULL).format(shown.t)}
                 </span>
                 {['open', 'high', 'low', 'close'].map((key) => (
                   <span key={key} className="text-neutral-600">
@@ -388,7 +397,7 @@ export function MarketChart({
               <RangeSelector
                 ranges={ranges}
                 value={rangeLabel}
-                onChange={setRangeLabel}
+                onChange={handleSelectRange}
               />
             ) : null}
           </div>
@@ -500,10 +509,34 @@ export function MarketChart({
                       fill="currentColor"
                       className="tabular-nums"
                     >
-                      {DATE_SHORT.format(candle.t)}
+                      {(isIntraday ? TIME_SHORT : DATE_SHORT).format(candle.t)}
                     </text>
                   );
                 })}
+              </g>
+
+              {/* Top Section Label: Price */}
+              <g className="pointer-events-none">
+                <rect
+                  x={plotX0 + 4}
+                  y={priceY0 + 2}
+                  width={isMobile ? 96 : 114}
+                  height={18}
+                  rx={5}
+                  fill="rgba(255,255,255,0.88)"
+                  stroke="rgba(15,23,42,0.08)"
+                />
+                <text
+                  x={plotX0 + 10}
+                  y={priceY0 + 11.5}
+                  dominantBaseline="middle"
+                  fontSize={10}
+                  fontWeight={700}
+                  fill="#0f172a"
+                  className="font-mono uppercase tracking-wider"
+                >
+                  PRICE ({currencySymbol}) · {activeRangeLabel}
+                </text>
               </g>
 
               {hoverIndex != null && view[hoverIndex] ? (
@@ -642,9 +675,32 @@ export function MarketChart({
                     y1={volY0 - VOLUME_GAP / 2}
                     y2={volY0 - VOLUME_GAP / 2}
                     stroke="currentColor"
-                    strokeOpacity={0.1}
+                    strokeOpacity={0.14}
                     shapeRendering="crispEdges"
                   />
+                  {/* Bottom Section Label: Volume */}
+                  <text
+                    x={plotX0 + 6}
+                    y={volY0 + 8}
+                    fontSize={10}
+                    fontWeight={700}
+                    fill="#475569"
+                    className="font-mono uppercase tracking-wider pointer-events-none"
+                  >
+                    VOLUME (SHARES)
+                  </text>
+                  {maxVolume > 0 && (
+                    <text
+                      x={plotX1 + 8}
+                      y={volY0 + 8}
+                      fontSize={10}
+                      fontWeight={600}
+                      fill="#64748b"
+                      className="font-mono tabular-nums pointer-events-none"
+                    >
+                      {formatMoney(maxVolume, true, '')}
+                    </text>
+                  )}
                 </g>
               ) : null}
 
@@ -777,7 +833,7 @@ export function MarketChart({
                       fontWeight={600}
                       className="fill-white font-mono tabular-nums"
                     >
-                      {DATE_SHORT.format(view[hoverIndex].t)}
+                      {(isIntraday ? TIME_SHORT : DATE_SHORT).format(view[hoverIndex].t)}
                     </text>
                   </g>
 

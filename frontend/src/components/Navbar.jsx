@@ -159,49 +159,44 @@ export default function Navbar() {
                 Explore
               </Link>
 
-              {user ? (
-                <>
-                  <Link
-                    to="/holdings"
-                    className={`px-3.5 py-2 rounded-xl transition-colors ${location.pathname === '/holdings' ? 'bg-[#009973]/10 text-[#009973] font-semibold' : 'hover:bg-neutral-100 hover:text-neutral-900'}`}
-                  >
-                    Holdings
-                  </Link>
+              <Link
+                to={`/company/${lastScreenSymbol}`}
+                className={`px-3.5 py-2 rounded-xl transition-colors ${location.pathname.startsWith('/company') ? 'bg-[#009973]/10 text-[#009973] font-semibold' : 'hover:bg-neutral-100 hover:text-neutral-900'}`}
+              >
+                Screens
+              </Link>
 
-                  <Link
-                    to={`/company/${lastScreenSymbol}`}
-                    className={`px-3.5 py-2 rounded-xl transition-colors ${location.pathname.startsWith('/company') ? 'bg-[#009973]/10 text-[#009973] font-semibold' : 'hover:bg-neutral-100 hover:text-neutral-900'}`}
-                  >
-                    Screens
-                  </Link>
+              <Link
+                to="/dashboard"
+                className={`px-3.5 py-2 rounded-xl transition-colors ${
+                  location.pathname === '/dashboard' ||
+                  location.pathname === '/holdings' ||
+                  location.pathname === '/orders' ||
+                  location.pathname === '/watchlist'
+                    ? 'bg-[#009973]/10 text-[#009973] font-semibold'
+                    : 'hover:bg-neutral-100 hover:text-neutral-900'
+                }`}
+              >
+                Dashboard
+              </Link>
 
-                  <Link
-                    to="/watchlist"
-                    className={`px-3.5 py-2 rounded-xl transition-colors flex items-center gap-2 ${location.pathname === '/watchlist' ? 'bg-[#009973]/10 text-[#009973] font-semibold' : 'hover:bg-neutral-100 hover:text-neutral-900'}`}
-                  >
-                    <span>Watchlist</span>
-                    {watchlistCount > 0 && (
-                      <span className="px-2 py-0.5 rounded-md bg-neutral-100 text-neutral-700 text-xs font-mono font-semibold">
-                        {watchlistCount}
-                      </span>
-                    )}
-                  </Link>
+              <Link
+                to="/paper-trading"
+                className={`px-3.5 py-2 rounded-xl transition-colors flex items-center gap-2 ${
+                  location.pathname === '/paper-trading'
+                    ? 'bg-[#009973]/10 text-[#009973] font-semibold'
+                    : 'hover:bg-neutral-100 hover:text-neutral-900'
+                }`}
+              >
+                <span>Paper Trading</span>
+              </Link>
 
-                  <Link
-                    to="/orders"
-                    className={`px-3.5 py-2 rounded-xl transition-colors ${location.pathname === '/orders' ? 'bg-[#009973]/10 text-[#009973] font-semibold' : 'hover:bg-neutral-100 hover:text-neutral-900'}`}
-                  >
-                    Orders
-                  </Link>
-                </>
-              ) : (
-                <Link
-                  to={`/company/${lastScreenSymbol}`}
-                  className={`px-3.5 py-2 rounded-xl transition-colors ${location.pathname.startsWith('/company') ? 'bg-[#009973]/10 text-[#009973] font-semibold' : 'hover:bg-neutral-100 hover:text-neutral-900'}`}
-                >
-                  Screens
-                </Link>
-              )}
+              <Link
+                to="/news"
+                className={`px-3.5 py-2 rounded-xl transition-colors ${location.pathname.startsWith('/news') ? 'bg-[#009973]/10 text-[#009973] font-semibold' : 'hover:bg-neutral-100 hover:text-neutral-900'}`}
+              >
+                News
+              </Link>
             </nav>
           </div>
 

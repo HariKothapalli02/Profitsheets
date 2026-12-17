@@ -3,9 +3,10 @@
  * @param {Array} orders - List of user orders
  * @param {Object} options
  * @param {boolean} [options.paperOnly=false] - If true, include only Virtual Demo / Paper Trading orders
+ * @param {boolean} [options.realOnly=false] - If true, include only Real (Zerodha Kite) orders
  * @returns {Array} Active holdings with symbol, shares, avgPrice, buyValue, lastPrice, exchange
  */
-export function computeHoldingsFromOrders(orders = [], { paperOnly = false } = {}) {
+export function computeHoldingsFromOrders(orders = [], { paperOnly = false, realOnly = false } = {}) {
   const isVirtual = (o) =>
     Boolean(
       o.isDemo ||
@@ -18,7 +19,9 @@ export function computeHoldingsFromOrders(orders = [], { paperOnly = false } = {
     .filter((o) => {
       const okStatus = o.status === 'COMPLETE' || o.status === 'EXECUTED';
       if (!okStatus) return false;
-      return paperOnly ? isVirtual(o) : true;
+      if (paperOnly) return isVirtual(o);
+      if (realOnly) return !isVirtual(o);
+      return true;
     })
     .slice()
     .sort((a, b) => new Date(a.timestamp || a.createdAt || 0) - new Date(b.timestamp || b.createdAt || 0));

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
+import { motion } from 'framer-motion';
 import { DonutChart, AreaTrendChart, RankedBarChart } from '../components/ui/AnalyticsCharts';
 import {
   LayoutDashboard,
@@ -30,11 +31,33 @@ import {
   EyeOff,
   Mail,
   KeyRound,
-  Clock
+  Clock,
+  Newspaper
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 const DEFAULT_HORIZON = ['RELIANCE', 'TCS', 'HDFCBANK', 'INFY'];
+const DEFAULT_MARQUEE = [
+  { label: 'NIFTY 50', symbol: '^NSEI' },
+  { label: 'SENSEX', symbol: '^BSESN' },
+  { label: 'BANK NIFTY', symbol: '^NSEBANK' },
+  { label: 'NIFTY IT', symbol: '^CNXIT' },
+  { label: 'RELIANCE', symbol: 'RELIANCE' },
+  { label: 'TCS', symbol: 'TCS' },
+  { label: 'HDFCBANK', symbol: 'HDFCBANK' },
+  { label: 'INFY', symbol: 'INFY' }
+];
+const MARQUEE_INDEX_PRESETS = [
+  { label: 'NIFTY 50', symbol: '^NSEI' },
+  { label: 'SENSEX', symbol: '^BSESN' },
+  { label: 'BANK NIFTY', symbol: '^NSEBANK' },
+  { label: 'NIFTY IT', symbol: '^CNXIT' },
+  { label: 'NIFTY AUTO', symbol: '^CNXAUTO' },
+  { label: 'NIFTY PHARMA', symbol: '^CNXPHARMA' },
+  { label: 'INDIA VIX', symbol: '^INDIAVIX' },
+  { label: 'S&P 500', symbol: '^GSPC' },
+  { label: 'NASDAQ', symbol: '^IXIC' }
+];
 const DEFAULT_TRENDING = [
   { label: 'Reliance', sym: 'RELIANCE' },
   { label: 'TCS', sym: 'TCS' },
@@ -51,6 +74,8 @@ const TABS = [
   { id: 'users', label: 'Users', icon: Users },
   { id: 'orders', label: 'Orders', icon: ReceiptText },
   { id: 'logs', label: 'OTP & Audit Logs', icon: KeyRound },
+  { id: 'news', label: 'News', icon: Newspaper },
+  { id: 'paper', label: 'Paper Picks', icon: Sparkles },
   { id: 'homepage', label: 'Homepage', icon: SlidersHorizontal }
 ];
 
@@ -91,7 +116,39 @@ export default function AdminPage() {
   const [logCategory, setLogCategory] = useState('ALL');
   const [logSearch, setLogSearch] = useState('');
 
+  // Manual News state
+  const [manualNewsList, setManualNewsList] = useState([]);
+  const [loadingNews, setLoadingNews] = useState(false);
+  const [newsHeadline, setNewsHeadline] = useState('');
+  const [newsPhotoUrl, setNewsPhotoUrl] = useState('');
+  const [newsSummary, setNewsSummary] = useState('');
+  const [newsSource, setNewsSource] = useState('ProfitSheets Desk');
+  const [newsCategory, setNewsCategory] = useState('Featured');
+  const [customCategories, setCustomCategories] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('ps_admin_news_categories') || '[]');
+      return Array.isArray(saved) ? saved : [];
+    } catch (_) {
+      return [];
+    }
+  });
+  const [creatingCategory, setCreatingCategory] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [newsUrl, setNewsUrl] = useState('');
+  const [postingNews, setPostingNews] = useState(false);
+
+  // Admin Paper Trading Suggestions state
+  const [paperSuggestions, setPaperSuggestions] = useState([]);
+  const [paperQuery, setPaperQuery] = useState('');
+  const [paperResults, setPaperResults] = useState([]);
+  const [paperTag, setPaperTag] = useState('Swing');
+  const [paperNote, setPaperNote] = useState('');
+  const [savingPaper, setSavingPaper] = useState(false);
+
   // Homepage Curation state
+  const [marqueeItems, setMarqueeItems] = useState(DEFAULT_MARQUEE);
+  const [marqueeQuery, setMarqueeQuery] = useState('');
+  const [marqueeResults, setMarqueeResults] = useState([]);
   const [horizonSymbols, setHorizonSymbols] = useState(DEFAULT_HORIZON);
   const [trendingChips, setTrendingChips] = useState(DEFAULT_TRENDING);
   const [savingHomepage, setSavingHomepage] = useState(false);
@@ -147,6 +204,7 @@ export default function AdminPage() {
     if (!isAdmin) return;
     try {
       const hpRes = await axios.get('/api/config/homepage');
+      if (Array.isArray(hpRes.data?.marqueeItems)) setMarqueeItems(hpRes.data.marqueeItems);
       if (Array.isArray(hpRes.data?.horizonSymbols)) setHorizonSymbols(hpRes.data.horizonSymbols);
       if (Array.isArray(hpRes.data?.trendingChips)) setTrendingChips(hpRes.data.trendingChips);
     } catch (_) {}
@@ -169,6 +227,26 @@ export default function AdminPage() {
     }
   }, [isAdmin]);
 
+  const loadManualNews = useCallback(async () => {
+    if (!isAdmin) return;
+    setLoadingNews(true);
+    try {
+      const res = await axios.get('/api/admin/news');
+      setManualNewsList(res.data?.news || []);
+    } catch (_) {}
+    finally {
+      setLoadingNews(false);
+    }
+  }, [isAdmin]);
+
+  const loadPaperSuggestions = useCallback(async () => {
+    if (!isAdmin) return;
+    try {
+      const res = await axios.get('/api/config/paper-suggestions');
+      setPaperSuggestions(res.data?.suggestions || []);
+    } catch (_) {}
+  }, [isAdmin]);
+
   useEffect(() => {
     if (!isAdmin) return;
     loadOverview();
@@ -176,7 +254,24 @@ export default function AdminPage() {
     loadOrders();
     loadHomepageConfig();
     loadSecurityLogs();
-  }, [isAdmin, loadOverview, loadUsers, loadOrders, loadHomepageConfig, loadSecurityLogs]);
+    loadManualNews();
+    loadPaperSuggestions();
+  }, [isAdmin, loadOverview, loadUsers, loadOrders, loadHomepageConfig, loadSecurityLogs, loadManualNews, loadPaperSuggestions]);
+
+  // Debounced search for Paper Trading Suggestions
+  useEffect(() => {
+    if (!paperQuery.trim() || paperQuery.trim().length < 2) {
+      setPaperResults([]);
+      return;
+    }
+    const t = setTimeout(async () => {
+      try {
+        const res = await axios.get(`/api/stocks/search?q=${encodeURIComponent(paperQuery.trim())}`);
+        setPaperResults(res.data || []);
+      } catch (_) {}
+    }, 200);
+    return () => clearTimeout(t);
+  }, [paperQuery]);
 
   // Debounced search for Horizon cards
   useEffect(() => {
@@ -192,6 +287,21 @@ export default function AdminPage() {
     }, 200);
     return () => clearTimeout(t);
   }, [horizonQuery]);
+
+  // Debounced search for Marquee Ticker
+  useEffect(() => {
+    if (!marqueeQuery.trim() || marqueeQuery.trim().length < 2) {
+      setMarqueeResults([]);
+      return;
+    }
+    const t = setTimeout(async () => {
+      try {
+        const res = await axios.get(`/api/stocks/search?q=${encodeURIComponent(marqueeQuery.trim())}`);
+        setMarqueeResults(res.data || []);
+      } catch (_) {}
+    }, 200);
+    return () => clearTimeout(t);
+  }, [marqueeQuery]);
 
   // Debounced search for Trending chips
   useEffect(() => {
@@ -237,14 +347,24 @@ export default function AdminPage() {
     setCustomChipSym('');
   };
 
+  const addMarqueeItem = (symbol, label) => {
+    const cleanSym = String(symbol || '').trim().toUpperCase();
+    const cleanLbl = String(label || cleanSym).trim().toUpperCase();
+    if (!cleanSym || marqueeItems.some((m) => m.symbol === cleanSym || m.label === cleanLbl)) return;
+    setMarqueeItems((prev) => [...prev, { label: cleanLbl, symbol: cleanSym }].slice(0, 20));
+    setMarqueeQuery('');
+    setMarqueeResults([]);
+  };
+
   const handleSaveHomepage = async () => {
     setSavingHomepage(true);
     setFeedback(null);
     try {
-      const res = await axios.post('/api/config/homepage', { horizonSymbols, trendingChips });
+      const res = await axios.post('/api/config/homepage', { marqueeItems, horizonSymbols, trendingChips });
+      if (Array.isArray(res.data.marqueeItems)) setMarqueeItems(res.data.marqueeItems);
       setHorizonSymbols(res.data.horizonSymbols);
       setTrendingChips(res.data.trendingChips);
-      setFeedback({ type: 'success', msg: 'Homepage stock cards & trending chips published!' });
+      setFeedback({ type: 'success', msg: 'Homepage marquee, stock cards & trending chips published!' });
     } catch (err) {
       setFeedback({ type: 'error', msg: err.response?.data?.error || 'Failed to save homepage configuration.' });
     } finally {
@@ -315,6 +435,72 @@ export default function AdminPage() {
       loadSecurityLogs();
     } catch (err) {
       setFeedback({ type: 'error', msg: err.response?.data?.error || 'Failed to revoke OTP.' });
+    }
+  };
+
+  const handlePublishManualNews = async (e) => {
+    e.preventDefault();
+    setFeedback(null);
+    setPostingNews(true);
+    try {
+      const res = await axios.post('/api/admin/news', {
+        headline: newsHeadline,
+        image: newsPhotoUrl,
+        summary: newsSummary,
+        source: newsSource,
+        category: newsCategory,
+        url: newsUrl,
+      });
+      setManualNewsList(res.data?.news || []);
+      setNewsHeadline('');
+      setNewsPhotoUrl('');
+      setNewsSummary('');
+      setNewsUrl('');
+      setFeedback({ type: 'success', msg: 'News published to the top of the News section!' });
+      loadSecurityLogs();
+    } catch (err) {
+      setFeedback({ type: 'error', msg: err.response?.data?.error || 'Failed to publish news.' });
+    } finally {
+      setPostingNews(false);
+    }
+  };
+
+  const handleDeleteManualNews = async (id) => {
+    setFeedback(null);
+    try {
+      const res = await axios.delete(`/api/admin/news/${id}`);
+      setManualNewsList(res.data?.news || []);
+      setFeedback({ type: 'success', msg: 'Manual news removed.' });
+      loadSecurityLogs();
+    } catch (err) {
+      setFeedback({ type: 'error', msg: err.response?.data?.error || 'Failed to delete news.' });
+    }
+  };
+
+  const addPaperSuggestion = (sym) => {
+    const clean = String(sym || '').trim().toUpperCase();
+    if (!clean || paperSuggestions.some((p) => p.symbol === clean)) return;
+    setPaperSuggestions((prev) => [
+      { symbol: clean, tag: paperTag.trim() || 'Paper Pick', note: paperNote.trim() },
+      ...prev
+    ].slice(0, 20));
+    setPaperQuery('');
+    setPaperResults([]);
+    setPaperNote('');
+  };
+
+  const handleSavePaperSuggestions = async () => {
+    setSavingPaper(true);
+    setFeedback(null);
+    try {
+      const res = await axios.post('/api/config/paper-suggestions', { suggestions: paperSuggestions });
+      setPaperSuggestions(res.data?.suggestions || []);
+      setFeedback({ type: 'success', msg: 'Paper Trading suggestions saved!' });
+      loadSecurityLogs();
+    } catch (err) {
+      setFeedback({ type: 'error', msg: err.response?.data?.error || 'Failed to save paper trading suggestions.' });
+    } finally {
+      setSavingPaper(false);
     }
   };
 
@@ -419,115 +605,193 @@ export default function AdminPage() {
 
   if (!user || !isAdmin) {
     return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4 relative overflow-hidden font-sans">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(16,185,129,0.12),_transparent_55%)] pointer-events-none" />
-        <div className="relative bg-slate-900/90 backdrop-blur-xl rounded-3xl border border-slate-800 p-7 sm:p-9 max-w-md w-full shadow-2xl space-y-6">
-          <div className="text-center space-y-2.5">
-            <div className="w-14 h-14 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 flex items-center justify-center mx-auto shadow-inner">
-              <ShieldCheck className="w-7 h-7" />
+      <div className="min-h-screen bg-[#07131f] flex items-center justify-center p-4 sm:p-6 lg:p-10 relative overflow-hidden font-sans">
+        {/* Subtle architectural grid + ambient emerald glow */}
+        <div
+          className="absolute inset-0 opacity-[0.07] pointer-events-none"
+          style={{
+            backgroundImage:
+              'linear-gradient(to right, #94a3b8 1px, transparent 1px), linear-gradient(to bottom, #94a3b8 1px, transparent 1px)',
+            backgroundSize: '42px 42px',
+          }}
+        />
+        <div className="absolute -top-40 -left-40 w-[520px] h-[520px] rounded-full bg-emerald-500/15 blur-3xl pointer-events-none" />
+        <div className="absolute -bottom-40 -right-40 w-[520px] h-[520px] rounded-full bg-teal-500/10 blur-3xl pointer-events-none" />
+
+        <motion.div
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+          className="relative z-10 w-full max-w-5xl rounded-[2rem] overflow-hidden border border-white/10 shadow-[0_32px_80px_-20px_rgba(0,0,0,0.75)] grid grid-cols-1 lg:grid-cols-12 bg-[#0b1c2c]/90 backdrop-blur-xl"
+        >
+          {/* Left Executive Command Panel */}
+          <div className="lg:col-span-6 p-7 sm:p-10 flex flex-col justify-between bg-gradient-to-br from-[#0b1f30] via-[#081725] to-[#06111c] border-b lg:border-b-0 lg:border-r border-white/10 text-white space-y-8">
+            <div className="space-y-6">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-400 flex items-center justify-center">
+                    <ShieldCheck className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <div className="font-display text-lg font-bold tracking-tight text-white leading-none">
+                      Profit<span className="text-[#00d084]">Sheets</span>
+                    </div>
+                    <span className="text-[10px] font-mono uppercase tracking-[0.22em] text-emerald-400/90">
+                      Command Console
+                    </span>
+                  </div>
+                </div>
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-400/25 text-[10px] font-mono font-bold text-emerald-300">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                  RESTRICTED
+                </span>
+              </div>
+
+              <div className="space-y-2.5 pt-2">
+                <h1 className="font-display text-2xl sm:text-3xl font-bold text-white leading-tight">
+                  Institutional Administration &amp; Market Controls
+                </h1>
+                <p className="text-xs sm:text-sm text-slate-300/90 leading-relaxed">
+                  Isolated administrator gateway with scoped JWT verification. Manage user wallets, live orders, OTP audit logs, featured news, and paper-trading picks.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                {[
+                  { icon: KeyRound, title: 'OTP & Audit Trail', desc: 'Live 5m OTP monitor & security logs' },
+                  { icon: Newspaper, title: 'News Publisher', desc: 'Pin breaking market briefings' },
+                  { icon: Sparkles, title: 'Paper Picks & Marquee', desc: 'Curate live ticker & suggestions' },
+                  { icon: Activity, title: 'Live Analytics', desc: 'Volume, orders & wallet telemetry' },
+                ].map((feat) => {
+                  const Icon = feat.icon;
+                  return (
+                    <div
+                      key={feat.title}
+                      className="p-3 rounded-2xl bg-white/[0.04] border border-white/[0.08] space-y-1"
+                    >
+                      <div className="flex items-center gap-2 text-emerald-300 text-xs font-bold">
+                        <Icon className="w-3.5 h-3.5 shrink-0" />
+                        <span>{feat.title}</span>
+                      </div>
+                      <p className="text-[11px] text-slate-400 leading-snug">{feat.desc}</p>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-[10px] font-mono uppercase tracking-[0.2em] text-emerald-400 font-semibold">
-              Restricted Portal
+
+            <div className="pt-4 border-t border-white/10 flex items-center justify-between text-[11px] font-mono text-slate-400">
+              <span>Encrypted Admin Route</span>
+              <span className="text-emerald-400">JWT Scope: ADMIN</span>
             </div>
-            <h1 className="font-display text-2xl font-bold text-white tracking-tight">
-              ProfitSheets Admin Login
-            </h1>
-            <p className="text-xs text-slate-400 leading-relaxed">
-              Dedicated administrator authentication. Standard user accounts and the public login page cannot access this console.
-            </p>
           </div>
 
-          {user && !isAdmin && (
-            <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs flex items-start gap-2.5">
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-400" />
-              <div>
-                Signed in as <strong className="text-white">{user.email}</strong> (standard account). Enter administrator credentials below to switch session.
-              </div>
-            </div>
-          )}
-
-          {adminLoginError && (
-            <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-200 text-xs flex items-start gap-2.5">
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-400" />
-              <span>{adminLoginError}</span>
-            </div>
-          )}
-
-          <form onSubmit={handleAdminLogin} className="space-y-4">
+          {/* Right Crisp Authentication Card */}
+          <div className="lg:col-span-6 bg-white p-7 sm:p-10 flex flex-col justify-center space-y-6">
             <div className="space-y-1.5">
-              <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-300">
-                Admin Email or Mobile
-              </label>
-              <div className="relative">
-                <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="text"
-                  required
-                  autoComplete="username"
-                  value={adminIdentifier}
-                  onChange={(e) => setAdminIdentifier(e.target.value)}
-                  placeholder="admin@profitsheets.com"
-                  className="w-full pl-10 pr-4 py-2.5 bg-slate-950/80 border border-slate-700/80 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 rounded-xl text-sm text-white placeholder:text-slate-600 outline-none transition-all"
-                />
-              </div>
+              <span className="text-[11px] font-mono font-bold uppercase tracking-[0.18em] text-[#009973]">
+                Administrator Sign In
+              </span>
+              <h2 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+                Access Control Portal
+              </h2>
+              <p className="text-xs text-slate-500">
+                Standard user accounts and the public login page cannot sign in here.
+              </p>
             </div>
 
-            <div className="space-y-1.5">
-              <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-300">
-                Administrator Password
-              </label>
-              <div className="relative">
-                <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type={showAdminPassword ? 'text' : 'password'}
-                  required
-                  autoComplete="current-password"
-                  value={adminPassword}
-                  onChange={(e) => setAdminPassword(e.target.value)}
-                  placeholder="Enter admin password"
-                  className="w-full pl-10 pr-10 py-2.5 bg-slate-950/80 border border-slate-700/80 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 rounded-xl text-sm text-white placeholder:text-slate-600 outline-none transition-all"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowAdminPassword((v) => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 transition-colors cursor-pointer"
-                  aria-label={showAdminPassword ? 'Hide password' : 'Show password'}
-                >
-                  {showAdminPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
+            {user && !isAdmin && (
+              <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-2.5">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
+                <div>
+                  Signed in as <strong>{user.email}</strong> (standard account). Enter administrator credentials below to switch session.
+                </div>
               </div>
+            )}
+
+            {adminLoginError && (
+              <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2.5">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+                <span className="font-medium">{adminLoginError}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleAdminLogin} className="space-y-4">
+              <div className="space-y-1.5">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                  Admin Email or Mobile
+                </label>
+                <div className="relative">
+                  <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    required
+                    autoComplete="username"
+                    value={adminIdentifier}
+                    onChange={(e) => setAdminIdentifier(e.target.value)}
+                    placeholder="admin@profitsheets.com"
+                    className="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 focus:bg-white focus:border-[#009973] focus:ring-4 focus:ring-[#009973]/10 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 outline-none transition-all"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                  Administrator Password
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type={showAdminPassword ? 'text' : 'password'}
+                    required
+                    autoComplete="current-password"
+                    value={adminPassword}
+                    onChange={(e) => setAdminPassword(e.target.value)}
+                    placeholder="Enter administrator password"
+                    className="w-full pl-10 pr-11 py-3 bg-slate-50 border border-slate-200 focus:bg-white focus:border-[#009973] focus:ring-4 focus:ring-[#009973]/10 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 outline-none transition-all"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowAdminPassword((v) => !v)}
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 transition-colors cursor-pointer"
+                    aria-label={showAdminPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showAdminPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={adminLoginLoading}
+                className="w-full py-3 px-4 bg-[#009973] hover:bg-[#007f5f] disabled:opacity-60 text-white text-sm font-bold rounded-xl transition-all shadow-lg shadow-emerald-900/15 cursor-pointer flex items-center justify-center gap-2"
+              >
+                {adminLoginLoading ? (
+                  <>
+                    <RefreshCw className="w-4 h-4 animate-spin" />
+                    <span>Verifying Admin Session...</span>
+                  </>
+                ) : (
+                  <>
+                    <ShieldCheck className="w-4 h-4" />
+                    <span>Sign In to Admin Console</span>
+                  </>
+                )}
+              </button>
+            </form>
+
+            <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+              <Link
+                to="/"
+                className="text-slate-500 hover:text-slate-900 font-semibold transition-colors inline-flex items-center gap-1.5"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span>Return to ProfitSheets</span>
+              </Link>
+              <span className="text-[11px] font-mono text-slate-400">Protected Session</span>
             </div>
-
-            <button
-              type="submit"
-              disabled={adminLoginLoading}
-              className="w-full py-2.5 px-4 bg-[#009973] hover:bg-[#00b386] disabled:opacity-60 text-white text-sm font-bold rounded-xl transition-colors shadow-lg shadow-emerald-950/40 cursor-pointer flex items-center justify-center gap-2"
-            >
-              {adminLoginLoading ? (
-                <>
-                  <RefreshCw className="w-4 h-4 animate-spin" />
-                  <span>Verifying Admin Session...</span>
-                </>
-              ) : (
-                <>
-                  <Lock className="w-4 h-4" />
-                  <span>Sign In to Admin Console</span>
-                </>
-              )}
-            </button>
-          </form>
-
-          <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between text-xs">
-            <Link
-              to="/"
-              className="text-slate-400 hover:text-white font-medium transition-colors inline-flex items-center gap-1.5"
-            >
-              <ExternalLink className="w-3.5 h-3.5" />
-              <span>Back to Live Site</span>
-            </Link>
-            <span className="text-[10px] font-mono text-slate-500">Encrypted Admin Route</span>
           </div>
-        </div>
+        </motion.div>
       </div>
     );
   }
@@ -1362,7 +1626,387 @@ export default function AdminPage() {
             </div>
           )}
 
-          {/* TAB 5: HOMEPAGE CURATION */}
+          {/* TAB 5: MANUAL NEWS PUBLISHER */}
+          {activeTab === 'news' && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <form
+                onSubmit={handlePublishManualNews}
+                className="lg:col-span-5 bg-white rounded-2xl border border-slate-200/90 p-5 space-y-4 self-start"
+              >
+                <div className="border-b border-slate-100 pb-3">
+                  <h2 className="text-base font-bold text-slate-900">Post Featured News</h2>
+                  <p className="text-xs text-slate-500">
+                    Articles posted here are pinned at the very top of the News section.
+                  </p>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-semibold text-slate-700">Headline *</label>
+                  <input
+                    type="text"
+                    required
+                    value={newsHeadline}
+                    onChange={(e) => setNewsHeadline(e.target.value)}
+                    placeholder="e.g. RBI Holds Repo Rate Steady, Nifty Hits Record High"
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-semibold text-slate-700">Photo Link (URL) *</label>
+                  <input
+                    type="url"
+                    required
+                    value={newsPhotoUrl}
+                    onChange={(e) => setNewsPhotoUrl(e.target.value)}
+                    placeholder="https://images.unsplash.com/..."
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-emerald-500"
+                  />
+                  {newsPhotoUrl && /^https?:\/\/.+/i.test(newsPhotoUrl) && (
+                    <div className="mt-2 rounded-xl overflow-hidden border border-slate-200 h-32 bg-slate-100">
+                      <img src={newsPhotoUrl} alt="Preview" className="w-full h-full object-cover" />
+                    </div>
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-semibold text-slate-700">Summary / Details</label>
+                  <textarea
+                    rows={3}
+                    value={newsSummary}
+                    onChange={(e) => setNewsSummary(e.target.value)}
+                    placeholder="Short summary shown under the headline..."
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-semibold text-slate-700">Source</label>
+                    <input
+                      type="text"
+                      value={newsSource}
+                      onChange={(e) => setNewsSource(e.target.value)}
+                      className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-emerald-500"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-semibold text-slate-700">Category</label>
+                    {creatingCategory ? (
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="text"
+                          autoFocus
+                          value={newCategoryName}
+                          onChange={(e) => setNewCategoryName(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              const clean = newCategoryName.trim();
+                              if (clean) {
+                                setCustomCategories((prev) => {
+                                  const next = [...new Set([...prev, clean])];
+                                  try { localStorage.setItem('ps_admin_news_categories', JSON.stringify(next)); } catch (_) {}
+                                  return next;
+                                });
+                                setNewsCategory(clean);
+                              }
+                              setNewCategoryName('');
+                              setCreatingCategory(false);
+                            }
+                          }}
+                          placeholder="New category..."
+                          className="w-full px-2.5 py-2 text-xs rounded-xl border border-emerald-500 bg-white focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const clean = newCategoryName.trim();
+                            if (clean) {
+                              setCustomCategories((prev) => {
+                                const next = [...new Set([...prev, clean])];
+                                try { localStorage.setItem('ps_admin_news_categories', JSON.stringify(next)); } catch (_) {}
+                                return next;
+                              });
+                              setNewsCategory(clean);
+                            }
+                            setNewCategoryName('');
+                            setCreatingCategory(false);
+                          }}
+                          className="px-2.5 py-2 rounded-xl bg-[#009973] text-white text-[11px] font-bold shrink-0 cursor-pointer"
+                        >
+                          Add
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setNewCategoryName('');
+                            setCreatingCategory(false);
+                          }}
+                          className="px-2 py-2 rounded-xl bg-slate-100 text-slate-600 text-[11px] font-semibold shrink-0 cursor-pointer"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    ) : (
+                      <select
+                        value={newsCategory}
+                        onChange={(e) => {
+                          if (e.target.value === '__CREATE_NEW__') {
+                            setCreatingCategory(true);
+                          } else {
+                            setNewsCategory(e.target.value);
+                          }
+                        }}
+                        className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-emerald-500"
+                      >
+                        {Array.from(
+                          new Set([
+                            'Featured',
+                            'Breaking',
+                            'Market Pulse',
+                            'Earnings',
+                            'RBI / Policy',
+                            'IPO',
+                            'Global Markets',
+                            'Corporate',
+                            ...customCategories,
+                            ...manualNewsList.map((n) => n.category).filter(Boolean),
+                          ])
+                        ).map((cat) => (
+                          <option key={cat} value={cat}>
+                            {cat}
+                          </option>
+                        ))}
+                        <option value="__CREATE_NEW__">+ Create New Category...</option>
+                      </select>
+                    )}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-semibold text-slate-700">Article Link (Optional)</label>
+                  <input
+                    type="url"
+                    value={newsUrl}
+                    onChange={(e) => setNewsUrl(e.target.value)}
+                    placeholder="https://..."
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={postingNews}
+                  className="w-full py-2.5 px-4 rounded-xl bg-[#009973] hover:bg-[#00b386] disabled:opacity-50 text-white text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>{postingNews ? 'Publishing...' : 'Publish to Top of News'}</span>
+                </button>
+              </form>
+
+              <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200/90 p-5 space-y-4">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                  <div>
+                    <h2 className="text-base font-bold text-slate-900">
+                      Pinned Admin News ({manualNewsList.length})
+                    </h2>
+                    <p className="text-xs text-slate-500">Shown first in the News section in this order</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={loadManualNews}
+                    disabled={loadingNews}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${loadingNews ? 'animate-spin' : ''}`} />
+                    <span>Refresh</span>
+                  </button>
+                </div>
+
+                {manualNewsList.length === 0 ? (
+                  <div className="py-12 text-center text-xs text-slate-400 bg-slate-50/70 rounded-xl border border-dashed border-slate-200">
+                    No manual news posted yet. Use the form on the left to publish one.
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {manualNewsList.map((item) => (
+                      <div key={item.id} className="flex items-start gap-3.5 p-3 rounded-xl border border-slate-200/80 bg-slate-50/50">
+                        <img
+                          src={item.image}
+                          alt={item.headline}
+                          className="w-20 h-16 rounded-lg object-cover shrink-0 bg-slate-200"
+                        />
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 text-[10px] font-mono text-slate-500">
+                            <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-bold uppercase">
+                              {item.category || 'Featured'}
+                            </span>
+                            <span>{item.source || 'ProfitSheets Desk'}</span>
+                          </div>
+                          <h3 className="text-xs font-bold text-slate-900 mt-1 line-clamp-2">{item.headline}</h3>
+                          {item.summary && (
+                            <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-1">{item.summary}</p>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteManualNews(item.id)}
+                          className="p-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 cursor-pointer shrink-0"
+                          title="Delete news"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 6: ADMIN PAPER TRADING SUGGESTIONS */}
+          {activeTab === 'paper' && (
+            <div className="space-y-6">
+              <div className="bg-white rounded-2xl border border-slate-200/90 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <h2 className="text-base font-bold text-slate-900">Paper Trading Admin Suggestions</h2>
+                  <p className="text-xs text-slate-500">
+                    Stocks added here appear in the &ldquo;Admin Suggested Stocks&rdquo; panel inside the Paper Trading dashboard.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleSavePaperSuggestions}
+                  disabled={savingPaper}
+                  className="px-4 py-2 rounded-xl bg-[#00b386] hover:bg-[#009973] disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer self-start"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>{savingPaper ? 'Saving...' : 'Save Paper Picks'}</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200/90 p-5 space-y-4 self-start">
+                  <h3 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2.5">
+                    Add Stock Suggestion
+                  </h3>
+
+                  <div className="relative space-y-1.5">
+                    <label className="block text-xs font-semibold text-slate-700">Search Stock *</label>
+                    <div className="flex items-center bg-slate-50 rounded-xl border border-slate-200 px-3">
+                      <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                      <input
+                        type="text"
+                        value={paperQuery}
+                        onChange={(e) => setPaperQuery(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && paperQuery.trim()) {
+                            e.preventDefault();
+                            addPaperSuggestion(paperResults[0]?.symbol || paperQuery);
+                          }
+                        }}
+                        placeholder="Search symbol (e.g. RELIANCE, NVDA)..."
+                        className="w-full py-2 px-2.5 text-xs bg-transparent focus:outline-none"
+                      />
+                    </div>
+                    {paperResults.length > 0 && (
+                      <div className="absolute top-full inset-x-0 mt-1 bg-white rounded-xl border border-slate-200 shadow-lg z-30 max-h-52 overflow-y-auto divide-y divide-slate-100">
+                        {paperResults.map((item, idx) => (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => addPaperSuggestion(item.symbol)}
+                            className="w-full px-3 py-2 text-left hover:bg-emerald-50/70 flex items-center justify-between text-xs cursor-pointer"
+                          >
+                            <div className="min-w-0 pr-2">
+                              <span className="font-bold text-slate-900 mr-2">{item.symbol}</span>
+                              <span className="text-slate-500 truncate">{item.name}</span>
+                            </div>
+                            <Plus className="w-3.5 h-3.5 text-[#00b386] shrink-0" />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-semibold text-slate-700">Strategy Tag</label>
+                    <select
+                      value={paperTag}
+                      onChange={(e) => setPaperTag(e.target.value)}
+                      className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:outline-none"
+                    >
+                      {['Intraday', 'Swing', 'Breakout', 'Long Term', 'Large Cap', 'Momentum'].map((tg) => (
+                        <option key={tg} value={tg}>{tg}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-semibold text-slate-700">Admin Note (Optional)</label>
+                    <input
+                      type="text"
+                      value={paperNote}
+                      onChange={(e) => setPaperNote(e.target.value)}
+                      placeholder="e.g. Strong breakout above 200 DMA"
+                      className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:outline-none"
+                    />
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => addPaperSuggestion(paperQuery)}
+                    disabled={!paperQuery.trim()}
+                    className="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>Add to Suggestions</span>
+                  </button>
+                </div>
+
+                <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200/90 p-5 space-y-3">
+                  <h3 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2.5">
+                    Active Paper Trading Picks ({paperSuggestions.length})
+                  </h3>
+                  {paperSuggestions.length === 0 ? (
+                    <div className="py-10 text-center text-xs text-slate-400 bg-slate-50/70 rounded-xl border border-dashed border-slate-200">
+                      No suggestions added yet.
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {paperSuggestions.map((item, idx) => (
+                        <div key={item.symbol} className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs">
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="font-mono font-bold text-slate-900">{item.symbol}</span>
+                              <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold text-[10px]">
+                                {item.tag}
+                              </span>
+                            </div>
+                            {item.note && <p className="text-[11px] text-slate-500 mt-0.5 truncate">{item.note}</p>}
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button type="button" onClick={() => moveItem(paperSuggestions, setPaperSuggestions, idx, -1)} disabled={idx === 0} className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30 cursor-pointer">
+                              <ArrowUp className="w-3.5 h-3.5" />
+                            </button>
+                            <button type="button" onClick={() => moveItem(paperSuggestions, setPaperSuggestions, idx, 1)} disabled={idx === paperSuggestions.length - 1} className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30 cursor-pointer">
+                              <ArrowDown className="w-3.5 h-3.5" />
+                            </button>
+                            <button type="button" onClick={() => setPaperSuggestions((prev) => prev.filter((p) => p.symbol !== item.symbol))} className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer">
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 7: HOMEPAGE CURATION */}
           {activeTab === 'homepage' && (
             <div className="space-y-6">
               <div className="bg-white rounded-2xl border border-slate-200/90 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -1374,9 +2018,10 @@ export default function AdminPage() {
                   <button
                     type="button"
                     onClick={() => {
+                      setMarqueeItems(DEFAULT_MARQUEE);
                       setHorizonSymbols(DEFAULT_HORIZON);
                       setTrendingChips(DEFAULT_TRENDING);
-                      setFeedback({ type: 'info', msg: 'Reset to default stocks. Click "Save Changes" to publish.' });
+                      setFeedback({ type: 'info', msg: 'Reset to default marquee & stocks. Click "Save Changes" to publish.' });
                     }}
                     className="px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 flex items-center gap-1.5 cursor-pointer"
                   >
@@ -1392,6 +2037,97 @@ export default function AdminPage() {
                     <Save className="w-3.5 h-3.5" />
                     <span>{savingHomepage ? 'Saving...' : 'Save Changes'}</span>
                   </button>
+                </div>
+              </div>
+
+              {/* Live Scrolling Marquee Ticker Editor */}
+              <div className="bg-white rounded-2xl border border-slate-200/90 p-5 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900">
+                      Top Scrolling Marquee Ticker ({marqueeItems.length})
+                    </h3>
+                    <p className="text-[11px] text-slate-500">
+                      Indices &amp; stocks scrolling continuously across the top live bar on the homepage.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] font-semibold text-slate-500 mr-1">Quick Add Index:</span>
+                  {MARQUEE_INDEX_PRESETS.map((preset) => {
+                    const exists = marqueeItems.some((m) => m.symbol === preset.symbol);
+                    return (
+                      <button
+                        key={preset.symbol}
+                        type="button"
+                        disabled={exists}
+                        onClick={() => addMarqueeItem(preset.symbol, preset.label)}
+                        className="px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-emerald-50 hover:border-emerald-200 disabled:opacity-40 text-[11px] font-semibold text-slate-700 cursor-pointer"
+                      >
+                        + {preset.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="relative max-w-md">
+                  <div className="flex items-center bg-slate-50 rounded-xl border border-slate-200 px-3">
+                    <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    <input
+                      type="text"
+                      value={marqueeQuery}
+                      onChange={(e) => setMarqueeQuery(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && marqueeQuery.trim()) {
+                          e.preventDefault();
+                          addMarqueeItem(marqueeResults[0]?.symbol || marqueeQuery, marqueeResults[0]?.symbol || marqueeQuery);
+                        }
+                      }}
+                      placeholder="Search & add any stock to marquee (e.g. TATAMOTORS, NVDA)..."
+                      className="w-full py-2 px-2.5 text-xs bg-transparent focus:outline-none"
+                    />
+                  </div>
+                  {marqueeResults.length > 0 && (
+                    <div className="absolute top-full inset-x-0 mt-1 bg-white rounded-xl border border-slate-200 shadow-lg z-30 max-h-52 overflow-y-auto divide-y divide-slate-100">
+                      {marqueeResults.map((item, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => addMarqueeItem(item.symbol, item.symbol)}
+                          className="w-full px-3 py-2 text-left hover:bg-emerald-50/70 flex items-center justify-between text-xs cursor-pointer"
+                        >
+                          <div>
+                            <span className="font-bold text-slate-900 mr-2">{item.symbol}</span>
+                            <span className="text-slate-500">{item.name}</span>
+                          </div>
+                          <Plus className="w-3.5 h-3.5 text-[#00b386]" />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                  {marqueeItems.map((m, idx) => (
+                    <div key={`${m.symbol}-${idx}`} className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/80 text-xs">
+                      <div className="min-w-0">
+                        <span className="font-bold font-mono text-slate-900 block truncate">{m.label}</span>
+                        <span className="text-[10px] font-mono text-slate-400">{m.symbol}</span>
+                      </div>
+                      <div className="flex items-center gap-0.5 shrink-0">
+                        <button type="button" onClick={() => moveItem(marqueeItems, setMarqueeItems, idx, -1)} disabled={idx === 0} className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30 cursor-pointer">
+                          <ArrowUp className="w-3.5 h-3.5" />
+                        </button>
+                        <button type="button" onClick={() => moveItem(marqueeItems, setMarqueeItems, idx, 1)} disabled={idx === marqueeItems.length - 1} className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30 cursor-pointer">
+                          <ArrowDown className="w-3.5 h-3.5" />
+                        </button>
+                        <button type="button" onClick={() => setMarqueeItems((prev) => prev.filter((_, i) => i !== idx))} className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer">
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
 

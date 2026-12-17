@@ -24,12 +24,14 @@ import {
   BarChart2,
   Clock,
   Sparkles,
-  Download
+  Download,
+  Trash2
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import axios from 'axios';
 import HoldingsSection from '../components/HoldingsSection';
 import { getPwaState, subscribePwaState, triggerPwaInstall } from '../utils/pwaInstall';
+import { getStoredWatchlist, fetchWatchlist, removeWatchlistSymbol } from '../utils/watchlist';
 
 export default function ProfilePage() {
   const navigate = useNavigate();
@@ -40,6 +42,7 @@ export default function ProfilePage() {
   const [copiedId, setCopiedId] = useState(false);
   const [pwaState, setPwaState] = useState(getPwaState);
   const [pwaNotice, setPwaNotice] = useState('');
+  const [watchlistSymbols, setWatchlistSymbols] = useState([]);
 
   useEffect(() => {
     return subscribePwaState(setPwaState);
@@ -86,8 +89,17 @@ export default function ProfilePage() {
 
     if (user) {
       fetchOrders();
+      setWatchlistSymbols(getStoredWatchlist(user.id));
+      fetchWatchlist().then((list) => {
+        if (isMounted && Array.isArray(list)) setWatchlistSymbols(list);
+      });
     }
-    return () => { isMounted = false; };
+    const syncWatchlist = () => setWatchlistSymbols(getStoredWatchlist(user?.id));
+    window.addEventListener('watchlist_updated', syncWatchlist);
+    return () => {
+      isMounted = false;
+      window.removeEventListener('watchlist_updated', syncWatchlist);
+    };
   }, [user]);
 
   if (authLoading) {
@@ -451,8 +463,24 @@ export default function ProfilePage() {
 
       </div>
 
-      {/* 2.5. KITE-STYLE PAPER TRADING PORTFOLIO & HOLDINGS */}
-      <HoldingsSection orders={orders} ordersLoading={ordersLoading} />
+      {/* 2.5. QUICK LINK TO PAPER TRADING DASHBOARD */}
+      <div className="bg-white rounded-3xl border border-slate-200/90 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+        <div className="space-y-1">
+          <h3 className="font-display text-lg font-bold text-slate-900">
+            Paper Trading, Holdings &amp; Orders
+          </h3>
+          <p className="text-xs text-slate-500">
+            View your Holdings, P&amp;L charts, Orders &amp; History, and Admin Picks in the unified Paper Trading Dashboard.
+          </p>
+        </div>
+        <Link
+          to="/paper-trading"
+          className="self-start sm:self-auto inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#009973] hover:bg-[#007f5f] text-white text-xs font-bold transition-colors shrink-0"
+        >
+          <span>Open Paper Trading</span>
+          <ArrowUpRight className="w-4 h-4" />
+        </Link>
+      </div>
 
       {/* 3. Recent Activity & Market Leaders Dual Section */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -560,158 +588,100 @@ export default function ProfilePage() {
           )}
         </div>
 
-        {/* Right Column: Market Leaders Quick Terminal Access (5 cols) */}
+        {/* Right Column: User Watchlist & Quick Trade (5 cols) */}
         <div className="lg:col-span-5 bg-white rounded-3xl border border-slate-200/90 p-6 shadow-xs space-y-4">
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <div className="flex items-center space-x-2">
-              <Bookmark className="w-4 h-4 text-indigo-600" />
+              <Bookmark className="w-4 h-4 text-[#009973]" />
               <h3 className="text-sm font-black text-slate-900 uppercase tracking-wider">
-                Bluechips Quick Trade
+                My Watchlist ({watchlistSymbols.length})
               </h3>
             </div>
             <Link
               to="/watchlist"
-              className="text-xs font-bold text-indigo-600 hover:text-indigo-700 transition-colors flex items-center space-x-1"
+              className="text-xs font-bold text-[#009973] hover:text-emerald-700 transition-colors flex items-center space-x-1"
             >
-              <span>Watchlist</span>
+              <span>Open Full</span>
               <ChevronRight className="w-3.5 h-3.5" />
             </Link>
           </div>
 
-          <div className="space-y-2.5">
-            {bluechipShortcuts.map((stock) => (
-              <Link
-                key={stock.symbol}
-                to={`/company/${stock.symbol}`}
-                className="group p-3 rounded-2xl bg-slate-50 hover:bg-slate-100/80 border border-slate-200/80 hover:border-slate-300 transition-all flex items-center justify-between block"
-              >
-                <div>
-                  <div className="flex items-center space-x-2">
-                    <span className="font-black text-xs text-slate-900 font-mono group-hover:text-emerald-700 transition-colors">
-                      {stock.symbol}
-                    </span>
-                    <span className="px-1.5 py-0.2 rounded bg-slate-200 text-slate-600 font-mono text-[9px] font-bold">
-                      {stock.tag}
+          {watchlistSymbols.length > 0 ? (
+            <div className="space-y-2">
+              {watchlistSymbols.slice(0, 6).map((sym) => (
+                <div
+                  key={sym}
+                  className="p-3 rounded-2xl bg-slate-50 hover:bg-slate-100/80 border border-slate-200/80 transition-all flex items-center justify-between gap-2"
+                >
+                  <Link
+                    to={`/company/${sym}`}
+                    className="flex-1 min-w-0 flex items-center justify-between group"
+                  >
+                    <div>
+                      <span className="font-black text-xs text-slate-900 font-mono group-hover:text-[#009973] transition-colors">
+                        {sym}
+                      </span>
+                      <span className="text-[11px] text-slate-400 block">
+                        Tap to open chart &amp; trade
+                      </span>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-[#009973]" />
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => removeWatchlistSymbol(sym)}
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                    title="Remove from watchlist"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+              {watchlistSymbols.length > 6 && (
+                <Link
+                  to="/watchlist"
+                  className="block text-center py-2 text-xs font-bold text-[#009973] hover:underline"
+                >
+                  View all {watchlistSymbols.length} watchlist stocks →
+                </Link>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              <p className="text-xs text-slate-500">
+                Your watchlist is empty. Quick-start with popular bluechips or open the full Watchlist page:
+              </p>
+              {bluechipShortcuts.map((stock) => (
+                <Link
+                  key={stock.symbol}
+                  to={`/company/${stock.symbol}`}
+                  className="group p-3 rounded-2xl bg-slate-50 hover:bg-slate-100/80 border border-slate-200/80 hover:border-slate-300 transition-all flex items-center justify-between block"
+                >
+                  <div>
+                    <div className="flex items-center space-x-2">
+                      <span className="font-black text-xs text-slate-900 font-mono group-hover:text-emerald-700 transition-colors">
+                        {stock.symbol}
+                      </span>
+                      <span className="px-1.5 py-0.2 rounded bg-slate-200 text-slate-600 font-mono text-[9px] font-bold">
+                        {stock.tag}
+                      </span>
+                    </div>
+                    <span className="text-[11px] text-slate-400 block mt-0.5 truncate max-w-[180px]">
+                      {stock.name}
                     </span>
                   </div>
-                  <span className="text-[11px] text-slate-400 block mt-0.5 truncate max-w-[180px]">
-                    {stock.name}
-                  </span>
-                </div>
 
-                <div className="flex items-center space-x-1.5 text-xs font-bold text-emerald-700 group-hover:translate-x-0.5 transition-transform">
-                  <span>Trade</span>
-                  <ArrowUpRight className="w-3.5 h-3.5" />
-                </div>
-              </Link>
-            ))}
-          </div>
+                  <div className="flex items-center space-x-1.5 text-xs font-bold text-emerald-700 group-hover:translate-x-0.5 transition-transform">
+                    <span>Trade</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
         </div>
 
       </div>
-
-      {/* 4. Risk Discipline & Trading Architecture Guard */}
-      <div className="bg-slate-900 rounded-3xl p-6 sm:p-7 text-white shadow-sm relative overflow-hidden">
-        <div className="absolute right-0 bottom-0 opacity-10 pointer-events-none translate-x-8 translate-y-8">
-          <ShieldCheck className="w-64 h-64 text-white" />
-        </div>
-
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="space-y-2 max-w-xl">
-            <div className="flex items-center space-x-2">
-              <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold font-mono uppercase border border-emerald-500/30">
-                Disciplined Architecture Active
-              </span>
-            </div>
-            <h3 className="text-lg font-black tracking-tight text-white">
-              Institutional Risk & Execution Safeguards
-            </h3>
-            <p className="text-xs text-slate-300 leading-relaxed">
-              Every virtual order and Kite basket submission adheres to SEBI margin limits, circuit-breaker checks, and automatic After-Market Order (AMO) scheduling.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs font-mono">
-            <div className="bg-white/5 border border-white/10 rounded-xl p-3 space-y-1">
-              <span className="text-slate-400 text-[10px] block">Max Risk / Position</span>
-              <span className="font-bold text-emerald-400">1.0% - 2.0% Equity</span>
-            </div>
-            <div className="bg-white/5 border border-white/10 rounded-xl p-3 space-y-1">
-              <span className="text-slate-400 text-[10px] block">Execution Engine</span>
-              <span className="font-bold text-amber-300">Zerodha Kite Publisher</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* 5. Platform Shortcuts (High-Fidelity Action Cards) */}
-      <div className="space-y-3">
-        <h3 className="text-xs font-black text-slate-400 uppercase tracking-wider px-1">
-          Platform Shortcuts & Tools
-        </h3>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <Link
-            to="/"
-            className="group p-5 rounded-3xl bg-white hover:bg-slate-50 border border-slate-200/90 hover:border-slate-300 transition-all shadow-xs space-y-2.5 block"
-          >
-            <div className="w-10 h-10 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold">
-              <Compass className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-slate-900 text-sm group-hover:text-indigo-600 transition-colors">
-                  Stock Screener
-                </span>
-                <ArrowUpRight className="w-4 h-4 text-slate-400 group-hover:text-indigo-600 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
-              </div>
-              <span className="text-xs text-slate-500 mt-1 block leading-relaxed">
-                Filter 500+ NSE & BSE stocks with Magic Formula, Compounders & Debt-Free presets.
-              </span>
-            </div>
-          </Link>
-
-          <Link
-            to="/orders"
-            className="group p-5 rounded-3xl bg-white hover:bg-slate-50 border border-slate-200/90 hover:border-slate-300 transition-all shadow-xs space-y-2.5 block"
-          >
-            <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">
-              <History className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-slate-900 text-sm group-hover:text-emerald-600 transition-colors">
-                  Order Journal
-                </span>
-                <ArrowUpRight className="w-4 h-4 text-slate-400 group-hover:text-emerald-600 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
-              </div>
-              <span className="text-xs text-slate-500 mt-1 block leading-relaxed">
-                Audit all placed trades, verify execution timestamps, and filter Real vs Demo orders.
-              </span>
-            </div>
-          </Link>
-
-          <Link
-            to="/watchlist"
-            className="group p-5 rounded-3xl bg-white hover:bg-slate-50 border border-slate-200/90 hover:border-slate-300 transition-all shadow-xs space-y-2.5 block"
-          >
-            <div className="w-10 h-10 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold">
-              <Bookmark className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-slate-900 text-sm group-hover:text-amber-600 transition-colors">
-                  Saved Watchlist
-                </span>
-                <ArrowUpRight className="w-4 h-4 text-slate-400 group-hover:text-amber-600 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
-              </div>
-              <span className="text-xs text-slate-500 mt-1 block leading-relaxed">
-                Monitor your curated basket of high-conviction companies with live ticks.
-              </span>
-            </div>
-          </Link>
-        </div>
-      </div>
-
     </div>
   );
 }

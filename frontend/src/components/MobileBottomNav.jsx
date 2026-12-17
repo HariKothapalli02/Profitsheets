@@ -61,11 +61,17 @@ export default function MobileBottomNav() {
               )
             },
             {
-              label: 'Watchlist',
-              to: '/watchlist',
+              label: 'News',
+              to: '/news',
               accent: '#38bdf8',
               icon: (
-                <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z" />
+                <>
+                  <path d="M4 5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5z" />
+                  <path d="M18 8h2a2 2 0 0 1 2 2v8a3 3 0 0 1-3 3h-1" />
+                  <path d="M8 8h6" />
+                  <path d="M8 12h6" />
+                  <path d="M8 16h4" />
+                </>
               )
             },
             {
@@ -104,6 +110,20 @@ export default function MobileBottomNav() {
                   <path d="M8 20h8" />
                   <path d="M12 16v4" />
                   <path d="m7 11 3-3 2.5 2.5L17 7" />
+                </>
+              )
+            },
+            {
+              label: 'News',
+              to: '/news',
+              accent: '#38bdf8',
+              icon: (
+                <>
+                  <path d="M4 5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5z" />
+                  <path d="M18 8h2a2 2 0 0 1 2 2v8a3 3 0 0 1-3 3h-1" />
+                  <path d="M8 8h6" />
+                  <path d="M8 12h6" />
+                  <path d="M8 16h4" />
                 </>
               )
             },

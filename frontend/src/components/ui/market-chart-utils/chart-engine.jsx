@@ -11,6 +11,9 @@ export const DAY_MS = 86_400_000;
 export const MORPH_SAMPLES = 96;
 
 export const MARKET_RANGES = [
+  { label: '5M', bars: null, intraday: true },
+  { label: '1H', bars: null, intraday: true },
+  { label: '1D', bars: null, intraday: true },
   { label: '1M', bars: 22 },
   { label: '3M', bars: 66 },
   { label: '6M', bars: 130 },
@@ -22,6 +25,20 @@ export const DATE_FULL = new Intl.DateTimeFormat('en-IN', {
   day: '2-digit',
   month: 'short',
   year: 'numeric'
+});
+
+export const DATE_TIME_FULL = new Intl.DateTimeFormat('en-IN', {
+  day: '2-digit',
+  month: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: true
+});
+
+export const TIME_SHORT = new Intl.DateTimeFormat('en-IN', {
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false
 });
 
 export const DATE_SHORT = new Intl.DateTimeFormat('en-IN', {

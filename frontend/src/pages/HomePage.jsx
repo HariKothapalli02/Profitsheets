@@ -30,6 +30,7 @@ import axios from 'axios';
 import { getRecentSearches, addRecentSearch, clearRecentSearches } from '../utils/recentSearches';
 import { useAuth } from '../context/AuthContext';
 import GoogleAdSlot from '../components/GoogleAdSlot';
+import MarketIndicesBoard from '../components/MarketIndicesBoard';
 import { computeHoldingsFromOrders, enrichHoldingsWithQuotes } from '../utils/holdings';
 import HeroStockParticles from '../components/HeroStockParticles';
 
@@ -213,11 +214,20 @@ export default function HomePage() {
     try {
       const res = await axios.get('/api/user/orders');
       const orders = res.data.orders || [];
+      const isVirtualOrder = (o) =>
+        Boolean(
+          o.isDemo ||
+            (o.broker &&
+              (o.broker.toLowerCase().includes('demo') ||
+                o.broker.toLowerCase().includes('virtual')))
+        );
 
-      const pending = orders.filter(o => o.status === 'PENDING' || o.status === 'OPEN').length;
+      const pending = orders.filter(
+        (o) => !isVirtualOrder(o) && (o.status === 'PENDING' || o.status === 'OPEN')
+      ).length;
       setPendingOrdersCount(pending);
 
-      const baseHoldings = computeHoldingsFromOrders(orders);
+      const baseHoldings = computeHoldingsFromOrders(orders, { realOnly: true });
       if (baseHoldings.length === 0) {
         setBoughtStocks([]);
         setTotalHoldingsValue(0);
@@ -381,65 +391,61 @@ export default function HomePage() {
   return (
     <div className="space-y-5 sm:space-y-10 pb-8 sm:pb-10 px-4 sm:px-0 font-sans text-neutral-900">
 
-      {/* 1. TOP COMPACT MARKET TICKER STRIP (Auto-Scrolling Marquee on Mobile, 4-Col on Desktop) */}
+      {/* 1. TOP COMPACT MARKET TICKER MARQUEE (Dynamic & Admin-Controlled on Mobile & Desktop) */}
       <section className="reveal-init bg-white sm:rounded-xl border-b sm:border border-black/[0.08] -mx-4 sm:mx-0 px-3 sm:px-3.5 py-1.5 flex items-center gap-2.5 overflow-hidden">
         <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#009973]/10 text-[#009973] text-[11px] font-semibold shrink-0">
           <span className="inline-flex rounded-full h-1.5 w-1.5 bg-[#009973]"></span>
           <span>Live</span>
         </div>
 
-        {/* Mobile Auto-Scrolling Ticker */}
-        <div className="sm:hidden flex-1 min-w-0 overflow-hidden">
+        <div
+          className="flex-1 min-w-0 overflow-hidden"
+          style={{
+            WebkitMaskImage: 'linear-gradient(to right, transparent 0%, black 28px, black calc(100% - 28px), transparent 100%)',
+            maskImage: 'linear-gradient(to right, transparent 0%, black 28px, black calc(100% - 28px), transparent 100%)'
+          }}
+        >
           {indicesLoading && indices.length === 0 ? (
-            <div className="h-4 w-44 rounded bg-neutral-100 animate-pulse" />
-          ) : (
-            <div className="ps-ticker-track items-center">
-              {[...indices, ...indices].map((idx, i) => {
-                const isPositive = (idx.changePercent || 0) >= 0;
-                return (
-                  <div key={i} className="flex items-center gap-1.5 shrink-0 px-3 border-r border-black/[0.08]">
-                    <span className="text-[11px] font-semibold text-neutral-800 whitespace-nowrap">
-                      {idx.symbol}
-                    </span>
-                    <span className="font-mono text-[11px] font-semibold text-neutral-900 tabular-nums">
-                      {Number(idx.price || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                    </span>
-                    <span className={`font-mono text-[11px] font-semibold tabular-nums ${isPositive ? 'text-[#009973]' : 'text-[#dc2626]'}`}>
-                      {isPositive ? '+' : ''}{Number(idx.changePercent || 0).toFixed(2)}%
-                    </span>
-                  </div>
-                );
-              })}
+            <div className="flex items-center gap-4">
+              {[1, 2, 3, 4].map((n) => (
+                <div key={n} className="h-4 w-28 rounded bg-neutral-100 animate-pulse shrink-0" />
+              ))}
             </div>
-          )}
-        </div>
-
-        {/* Desktop 4-Col Indices Strip */}
-        <div className="hidden sm:grid sm:grid-cols-4 divide-x divide-black/[0.08] flex-1 min-w-0">
-          {indicesLoading && indices.length === 0 ? (
-            [1, 2, 3, 4].map((n) => (
-              <div key={n} className="h-4 w-auto mx-3 rounded bg-neutral-100 animate-pulse shrink-0" />
-            ))
-          ) : (
-            indices.map((idx, i) => {
-              const isPositive = (idx.changePercent || 0) >= 0;
-              return (
-                <div key={i} className="flex items-center justify-between gap-2 shrink-0 px-3.5 first:pl-1.5 last:pr-1.5">
-                  <span className="text-xs font-semibold text-neutral-800 whitespace-nowrap">
-                    {idx.symbol}
-                  </span>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className="font-mono text-xs font-semibold text-neutral-900 tabular-nums">
-                      {Number(idx.price || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                    </span>
-                    <span className={`font-mono text-xs font-semibold tabular-nums ${isPositive ? 'text-[#009973]' : 'text-[#dc2626]'}`}>
-                      {isPositive ? '+' : ''}{Number(idx.changePercent || 0).toFixed(2)}%
-                    </span>
-                  </div>
-                </div>
-              );
-            })
-          )}
+          ) : (() => {
+            const repeatCount = Math.max(1, Math.ceil(14 / Math.max(1, indices.length)));
+            const baseTrack = Array.from({ length: repeatCount }, () => indices).flat();
+            const marqueeLoop = [...baseTrack, ...baseTrack];
+            return (
+              <div
+                className="ps-ticker-track items-center"
+                style={{ animationDuration: `${Math.max(24, baseTrack.length * 3)}s` }}
+              >
+                {marqueeLoop.map((idx, i) => {
+                  const isPositive = (idx.changePercent || 0) >= 0;
+                  const isClickable = Boolean(idx.navSymbol);
+                  return (
+                    <div
+                      key={i}
+                      onClick={() => isClickable && handleSelectCompany(idx.navSymbol)}
+                      className={`flex items-center gap-2 shrink-0 px-3.5 sm:px-5 border-r border-black/[0.08] ${
+                        isClickable ? 'cursor-pointer hover:bg-neutral-50 transition-colors' : ''
+                      }`}
+                    >
+                      <span className="text-[11px] sm:text-xs font-semibold text-neutral-800 whitespace-nowrap">
+                        {idx.symbol}
+                      </span>
+                      <span className="font-mono text-[11px] sm:text-xs font-semibold text-neutral-900 tabular-nums">
+                        {Number(idx.price || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </span>
+                      <span className={`font-mono text-[11px] sm:text-xs font-semibold tabular-nums ${isPositive ? 'text-[#009973]' : 'text-[#dc2626]'}`}>
+                        {isPositive ? '+' : ''}{Number(idx.changePercent || 0).toFixed(2)}%
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })()}
         </div>
       </section>
 
@@ -739,9 +745,8 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 3. USER PORTFOLIO / PAPER TRADING BANNER */}
+      {/* 3. USER REAL KITE PORTFOLIO BANNER */}
       {user && (boughtStocks.length > 0 || pendingOrdersCount > 0) && (() => {
-        const paperBalance = Number(user?.walletBalance ?? 500000);
         const totalBuyVal = boughtStocks.reduce((s, h) => s + (h.buyValue || 0), 0);
         const totalCurVal = boughtStocks.reduce((s, h) => s + (h.currentValue || 0), 0);
         const totalPnl = totalCurVal - totalBuyVal;
@@ -759,36 +764,29 @@ export default function HomePage() {
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <h2 className="font-display text-base sm:text-xl font-semibold text-neutral-900 truncate">
-                        <span className="sm:hidden">Portfolio</span>
-                        <span className="hidden sm:inline">Active portfolio &amp; paper positions</span>
+                        <span className="sm:hidden">Real Portfolio</span>
+                        <span className="hidden sm:inline">Active Zerodha Kite portfolio</span>
                       </h2>
                       <span className="px-2 py-0.5 rounded-md text-xs font-mono font-semibold bg-[#009973]/10 text-[#009973] whitespace-nowrap shrink-0">
                         {boughtStocks.length} active
                       </span>
                     </div>
                     <p className="hidden sm:block text-sm text-neutral-500 mt-0.5">
-                      Live LTP, Buy Value, Current Value &amp; P&amp;L tracked from executed orders.
+                      Live LTP, Buy Value, Current Value &amp; P&amp;L tracked from real executed Kite orders.
                     </p>
                   </div>
                 </div>
 
                 <button
                   type="button"
-                  onClick={() => navigate('/holdings')}
+                  onClick={() => navigate('/dashboard')}
                   className="sm:hidden px-3 py-1.5 bg-[#009973] hover:bg-[#007f5f] text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer shrink-0 whitespace-nowrap"
                 >
-                  Holdings →
+                  Dashboard →
                 </button>
               </div>
 
               <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center justify-between lg:justify-end gap-2 sm:gap-6">
-                <div className="text-left sm:text-right">
-                  <span className="text-xs text-neutral-600 block">Paper Balance</span>
-                  <span className="text-xs sm:text-base font-semibold font-mono text-emerald-700 tabular-nums">
-                    ₹{paperBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  </span>
-                </div>
-
                 <div className="text-left sm:text-right">
                   <span className="text-xs text-neutral-600 block">Invested</span>
                   <span className="text-xs sm:text-base font-semibold font-mono text-neutral-800 tabular-nums">
@@ -803,11 +801,11 @@ export default function HomePage() {
                   </span>
                 </div>
 
-                <div className="hidden sm:block text-right">
+                <div className="text-right">
                   <span className="text-xs text-neutral-600 block">Total P&amp;L</span>
-                  <span className={`text-base font-semibold font-mono tabular-nums ${isPortfolioGain ? 'text-[#009973]' : 'text-[#dc2626]'}`}>
+                  <span className={`text-xs sm:text-base font-semibold font-mono tabular-nums ${isPortfolioGain ? 'text-[#009973]' : 'text-[#dc2626]'}`}>
                     {isPortfolioGain ? '+' : '-'}₹{Math.abs(totalPnl).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                    <span> ({isPortfolioGain ? '+' : ''}{totalPnlPct.toFixed(2)}%)</span>
+                    <span className="hidden sm:inline"> ({isPortfolioGain ? '+' : ''}{totalPnlPct.toFixed(2)}%)</span>
                   </span>
                 </div>
 
@@ -1242,103 +1240,8 @@ export default function HomePage() {
         <GoogleAdSlot variant="rectangle" slotLabel="Portfolio Analytics Sponsor" className="hidden md:flex" />
       </div>
 
-      {/* 5. SECTOR PERFORMANCE RADAR (Horizontal Snap Strip on Mobile, 4-Col Grid on Desktop) */}
-      <section className="reveal-init space-y-3.5 sm:space-y-4">
-        <div className="flex items-center justify-between pb-2 border-b border-black/[0.08]">
-          <div className="flex items-center space-x-2">
-            <PieChart className="w-5 h-5 text-[#009973]" />
-            <h2 className="font-display text-base sm:text-xl font-semibold text-neutral-900">
-              Sector performance radar
-            </h2>
-          </div>
-          <span className="hidden sm:inline text-[13px] text-neutral-500">Ranked by session change</span>
-        </div>
-
-        {/* Mobile: Borderless Table List (Name, Top, Green/Red Graph) */}
-        <div className="sm:hidden overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-b border-black/[0.08] text-xs font-semibold text-neutral-600">
-                <th className="py-2 pr-2">Sector</th>
-                <th className="py-2 px-2">Top</th>
-                <th className="py-2 px-2 text-center">Trend</th>
-                <th className="py-2 pl-2 text-right">Chg</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-black/[0.06] text-xs">
-              {(marketPulse?.sectors && marketPulse.sectors.length > 0 ? marketPulse.sectors : sectorData).map((sec, i) => (
-                <tr
-                  key={i}
-                  onClick={() => handleSelectCompany(sec.topStock)}
-                  className="active:bg-neutral-50 cursor-pointer"
-                >
-                  <td className="py-2.5 pr-2 font-semibold text-neutral-900 whitespace-nowrap">
-                    {sec.name}
-                  </td>
-                  <td className="py-2.5 px-2 font-mono text-neutral-700 whitespace-nowrap">
-                    {sec.topStock}
-                  </td>
-                  <td className="py-2.5 px-2 text-center">
-                    <svg
-                      width="44"
-                      height="16"
-                      viewBox="0 0 44 16"
-                      className="inline-block"
-                      aria-hidden="true"
-                    >
-                      <polyline
-                        fill="none"
-                        stroke={sec.isUp ? '#009973' : '#dc2626'}
-                        strokeWidth="1.75"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        points={sec.isUp ? '2,13 11,10 19,12 28,6 35,8 42,2' : '2,3 11,6 19,4 28,10 35,8 42,14'}
-                      />
-                    </svg>
-                  </td>
-                  <td className={`py-2.5 pl-2 text-right font-mono font-semibold tabular-nums whitespace-nowrap ${sec.isUp ? 'text-[#009973]' : 'text-[#dc2626]'}`}>
-                    {sec.isUp ? '+' : ''}{sec.change}%
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Desktop: 4-Col Grid */}
-        <div className="hidden sm:grid sm:grid-cols-4 sm:gap-4">
-          {(marketPulse?.sectors && marketPulse.sectors.length > 0 ? marketPulse.sectors : sectorData).map((sec, i) => (
-            <div
-              key={i}
-              onClick={() => handleSelectCompany(sec.topStock)}
-              className="min-w-0 bg-white hover:border-black/[0.16] p-5 rounded-xl border border-black/[0.08] transition-colors cursor-pointer flex flex-col justify-between space-y-2.5 group"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-sm font-semibold text-neutral-900 truncate">
-                  {sec.name}
-                </span>
-                <span className={`text-xs font-mono font-semibold px-2 py-0.5 rounded-md shrink-0 ${sec.isUp ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
-                  }`}>
-                  {sec.isUp ? '+' : ''}{sec.change}%
-                </span>
-              </div>
-
-              {/* Visual Sector Strength Bar */}
-              <div className="h-1.5 bg-neutral-100 rounded-full overflow-hidden">
-                <div
-                  className={`h-full rounded-full ${sec.isUp ? 'bg-emerald-500' : 'bg-rose-500'}`}
-                  style={{ width: `${Math.min(100, Math.max(20, Math.abs(parseFloat(sec.change) || 1) * 35))}%` }}
-                />
-              </div>
-
-              <div className="pt-2 border-t border-black/[0.06] flex items-center justify-between text-xs text-neutral-500">
-                <span>Top: <strong className="text-neutral-800">{sec.topStock}</strong></span>
-                <span className="text-emerald-700 font-mono font-semibold">{sec.topReturn}</span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
+      {/* 5. INDICES & CONSTITUENT COMPANIES BOARD */}
+      <MarketIndicesBoard onSelectCompany={handleSelectCompany} />
 
       {/* 6. PLATFORM WORKFLOW (Desktop Only) */}
       <section className="hidden sm:block reveal-init border-t border-black/[0.08] pt-6 sm:pt-10 pb-2">

@@ -15,9 +15,10 @@ import HomePage from './pages/HomePage';
 import OrdersPage from './pages/OrdersPage';
 import AuthPage from './pages/AuthPage';
 import ProfilePage from './pages/ProfilePage';
-import WatchlistPage from './pages/WatchlistPage';
-import HoldingsPage from './pages/HoldingsPage';
+import DashboardPage from './pages/DashboardPage';
+import PaperTradingPage from './pages/PaperTradingPage';
 const CompanyPage = lazy(() => import('./pages/CompanyPage'));
+const NewsPage = lazy(() => import('./pages/NewsPage'));
 const AboutPage = lazy(() => import('./pages/AboutPage'));
 const SupportPage = lazy(() => import('./pages/SupportPage'));
 const AdminPage = lazy(() => import('./pages/AdminPage'));
@@ -168,18 +169,22 @@ export default function App() {
           <Route path="/login" element={<AuthPage />} />
           <Route path="/signup" element={<AuthPage />} />
 
-          {/* 3. User Account & Virtual Demo Cash Management */}
+          {/* 3. User Account, Real Trades Dashboard & Paper Trading */}
           <Route path="/profile" element={<ProfilePage />} />
-          <Route path="/history" element={<Navigate to="/orders" replace />} />
-          <Route path="/watchlist" element={<WatchlistPage />} />
-          <Route path="/holdings" element={<HoldingsPage />} />
+          <Route path="/dashboard" element={<DashboardPage defaultTab="all" />} />
+          <Route path="/paper-trading" element={<PaperTradingPage />} />
+          <Route path="/history" element={<DashboardPage defaultTab="orders" />} />
+          <Route path="/watchlist" element={<DashboardPage defaultTab="watchlist" />} />
+          <Route path="/holdings" element={<DashboardPage defaultTab="holdings" />} />
           <Route path={`${ADMIN_PORTAL_PATH}/*`} element={<AdminPage />} />
 
           {/* 4. Screener Company Report with Live Ticks & Buy/Sell Terminal */}
           <Route path="/company/:symbol" element={<CompanyPage />} />
 
-          {/* 5. Trade Orders & Journal */}
-          <Route path="/orders" element={<OrdersPage />} />
+          {/* 5. Trade Orders & News */}
+          <Route path="/orders" element={<DashboardPage defaultTab="orders" />} />
+          <Route path="/news" element={<NewsPage />} />
+          <Route path="/news/:id" element={<NewsPage />} />
 
           {/* 6. Static Institutional Pages */}
           <Route path="/about" element={<AboutPage />} />

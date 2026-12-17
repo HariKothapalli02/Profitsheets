@@ -56,6 +56,8 @@ export default function OrderExecutionModal({
   onClose, 
   stock, 
   initialAction = 'BUY',
+  paperOnly = false,
+  kiteOnly = false,
   onTradeComplete 
 }) {
   const { user, fetchCurrentUser } = useAuth();
@@ -85,8 +87,8 @@ export default function OrderExecutionModal({
   const currentPrice = Number(stock?.currentPrice || stock?.price || 100);
   const [customPrice, setCustomPrice] = useState(currentPrice);
 
-  // 'ZERODHA' | 'DEMO' - Defaults to Demo (Virtual Cash)
-  const [executionMode, setExecutionMode] = useState('DEMO');
+  // 'ZERODHA' | 'DEMO'
+  const [executionMode, setExecutionMode] = useState(paperOnly ? 'DEMO' : 'ZERODHA');
   const [confirmingDemo, setConfirmingDemo] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
@@ -122,7 +124,7 @@ export default function OrderExecutionModal({
         (!['USD'].includes(stock.currency) && !['NMS', 'NYQ', 'NGM', 'NASDAQ', 'NYSE'].includes(stock.exchange?.toUpperCase()) && !['AAPL', 'NVDA', 'MSFT', 'TSLA', 'GOOGL', 'AMZN', 'META'].includes(stock.symbol?.toUpperCase()))
       );
       setAction(initialAction || 'BUY');
-      setExecutionMode('DEMO');
+      setExecutionMode(paperOnly ? 'DEMO' : kiteOnly ? 'ZERODHA' : (!stockIsIndian ? 'DEMO' : 'ZERODHA'));
       setConfirmingDemo(false);
       setProduct('CNC');
       setExchange(stockIsIndian ? (stock.exchange === 'BSE' ? 'BSE' : 'NSE') : (stock.exchange || 'NASDAQ'));
@@ -141,7 +143,7 @@ export default function OrderExecutionModal({
         demoCloseTimerRef.current = null;
       }
     };
-  }, [initialAction, isOpen, stock?.symbol]);
+  }, [initialAction, isOpen, stock?.symbol, paperOnly, kiteOnly]);
 
   // Fetch user's available Paper Trading shares for this stock
   useEffect(() => {
@@ -874,40 +876,65 @@ export default function OrderExecutionModal({
                 <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">
                   EXECUTION MODE
                 </label>
-                <div className="grid grid-cols-2 p-1 bg-slate-100 rounded-xl gap-1 text-xs font-bold">
-                  <button
-                    type="button"
-                    onClick={() => setExecutionMode('DEMO')}
-                    className={`py-2 px-2 rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                      executionMode === 'DEMO'
-                        ? 'bg-[#00965e] text-white shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900 bg-transparent'
-                    }`}
-                  >
-                    <Zap className="w-3.5 h-3.5" />
-                    <span>Demo (Virtual Cash)</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!isIndian}
-                    onClick={() => isIndian && setExecutionMode('ZERODHA')}
-                    title={!isIndian ? 'Zerodha Kite only supports Indian NSE/BSE stocks' : 'Execute via Zerodha Kite'}
-                    className={`py-2 px-2 rounded-lg flex items-center justify-center gap-1.5 transition-all ${
-                      !isIndian
-                        ? 'text-slate-400 bg-transparent cursor-not-allowed opacity-60'
-                        : executionMode === 'ZERODHA'
-                        ? 'bg-slate-900 text-white shadow-xs cursor-pointer'
-                        : 'text-slate-600 hover:text-slate-900 bg-transparent cursor-pointer'
-                    }`}
-                  >
-                    <ExternalLink className="w-3.5 h-3.5" />
-                    <span>Zerodha Kite</span>
-                  </button>
-                </div>
-                {!isIndian && (
-                  <p className="text-[10px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 mt-1.5 font-medium">
-                    US equities ({stock.symbol}) are not traded on NSE/BSE. Use Demo (Virtual Cash) mode to paper-trade this stock.
-                  </p>
+                {paperOnly ? (
+                  <div className="p-1 bg-slate-100 rounded-xl text-xs font-bold">
+                    <div className="py-2 px-3 rounded-lg bg-[#00965e] text-white shadow-xs flex items-center justify-center gap-1.5">
+                      <Zap className="w-3.5 h-3.5" />
+                      <span>Paper Trading Only (Virtual Cash)</span>
+                    </div>
+                  </div>
+                ) : kiteOnly ? (
+                  <div className="space-y-1.5">
+                    <div className="p-1 bg-slate-100 rounded-xl text-xs font-bold">
+                      <div className="py-2 px-3 rounded-lg bg-slate-900 text-white shadow-xs flex items-center justify-center gap-1.5">
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        <span>Zerodha Kite (Actual Trading)</span>
+                      </div>
+                    </div>
+                    {!isIndian && (
+                      <p className="text-[10px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 font-medium">
+                        Zerodha Kite only supports Indian NSE/BSE stocks. Use the Paper Trading section to simulate US equities ({stock.symbol}).
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <>
+                    <div className="grid grid-cols-2 p-1 bg-slate-100 rounded-xl gap-1 text-xs font-bold">
+                      <button
+                        type="button"
+                        onClick={() => setExecutionMode('DEMO')}
+                        className={`py-2 px-2 rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                          executionMode === 'DEMO'
+                            ? 'bg-[#00965e] text-white shadow-xs'
+                            : 'text-slate-600 hover:text-slate-900 bg-transparent'
+                        }`}
+                      >
+                        <Zap className="w-3.5 h-3.5" />
+                        <span>Demo (Virtual Cash)</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!isIndian}
+                        onClick={() => isIndian && setExecutionMode('ZERODHA')}
+                        title={!isIndian ? 'Zerodha Kite only supports Indian NSE/BSE stocks' : 'Execute via Zerodha Kite'}
+                        className={`py-2 px-2 rounded-lg flex items-center justify-center gap-1.5 transition-all ${
+                          !isIndian
+                            ? 'text-slate-400 bg-transparent cursor-not-allowed opacity-60'
+                            : executionMode === 'ZERODHA'
+                            ? 'bg-slate-900 text-white shadow-xs cursor-pointer'
+                            : 'text-slate-600 hover:text-slate-900 bg-transparent cursor-pointer'
+                        }`}
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        <span>Zerodha Kite</span>
+                      </button>
+                    </div>
+                    {!isIndian && (
+                      <p className="text-[10px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 mt-1.5 font-medium">
+                        US equities ({stock.symbol}) are not traded on NSE/BSE. Use Demo (Virtual Cash) mode to paper-trade this stock.
+                      </p>
+                    )}
+                  </>
                 )}
               </div>
 
@@ -957,49 +984,65 @@ export default function OrderExecutionModal({
               )}
 
               {/* Order Value & Available Balance Card */}
-              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-slate-500 font-medium">Estimated Order Value</span>
-                  <span className="text-sm font-black font-mono text-slate-900">
-                    {currencySymbol}{Number(estimatedOrderValue).toLocaleString(isUSD ? 'en-US' : 'en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  </span>
-                </div>
-                {executionMode === 'DEMO' && (
-                  <>
-                    {action === 'SELL' && (
-                      <div className="flex items-center justify-between text-xs pt-1.5 border-t border-slate-200/60">
-                        <span className="text-slate-600 flex items-center gap-1.5 font-medium">
-                          <Briefcase className="w-3.5 h-3.5 text-slate-700" />
-                          <span>Available {stock.symbol}</span>
-                        </span>
-                        <div className="flex items-center gap-2">
-                          <span className={`font-bold font-mono ${availableShares > 0 ? 'text-slate-900' : 'text-rose-600'}`}>
-                            {availableShares === null ? 'Loading...' : `${availableShares} ${availableShares === 1 ? 'share' : 'shares'}`}
-                          </span>
-                          {availableShares > 0 && (
-                            <button
-                              type="button"
-                              onClick={() => setQuantity(availableShares)}
-                              className="px-2 py-0.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-800 text-[10px] font-bold uppercase cursor-pointer transition-colors"
-                            >
-                              Sell All
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    )}
-                    <div className="flex items-center justify-between text-[11px] pt-1.5 border-t border-slate-200/60">
-                      <span className="text-slate-500 flex items-center gap-1">
-                        <Wallet className="w-3 h-3 text-emerald-600" />
-                        <span>Available Virtual Cash</span>
-                      </span>
-                      <span className="font-bold text-emerald-700 font-mono">
-                        ₹{walletBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              {(() => {
+                const isInsufficientBudget =
+                  executionMode === 'DEMO' &&
+                  action === 'BUY' &&
+                  Number(estimatedOrderValue) > Number(user?.walletBalance ?? 500000);
+                return (
+                  <div className={`p-3 rounded-xl border space-y-1.5 ${
+                    isInsufficientBudget ? 'bg-rose-50/70 border-rose-200' : 'bg-slate-50 border-slate-200/80'
+                  }`}>
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-slate-500 font-medium">Estimated Order Value</span>
+                      <span className={`text-sm font-black font-mono ${isInsufficientBudget ? 'text-rose-600' : 'text-slate-900'}`}>
+                        {currencySymbol}{Number(estimatedOrderValue).toLocaleString(isUSD ? 'en-US' : 'en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </span>
                     </div>
-                  </>
-                )}
-              </div>
+                    {executionMode === 'DEMO' && (
+                      <>
+                        {action === 'SELL' && (
+                          <div className="flex items-center justify-between text-xs pt-1.5 border-t border-slate-200/60">
+                            <span className="text-slate-600 flex items-center gap-1.5 font-medium">
+                              <Briefcase className="w-3.5 h-3.5 text-slate-700" />
+                              <span>Available {stock.symbol}</span>
+                            </span>
+                            <div className="flex items-center gap-2">
+                              <span className={`font-bold font-mono ${availableShares > 0 ? 'text-slate-900' : 'text-rose-600'}`}>
+                                {availableShares === null ? 'Loading...' : `${availableShares} ${availableShares === 1 ? 'share' : 'shares'}`}
+                              </span>
+                              {availableShares > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => setQuantity(availableShares)}
+                                  className="px-2 py-0.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-800 text-[10px] font-bold uppercase cursor-pointer transition-colors"
+                                >
+                                  Sell All
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                        <div className="flex items-center justify-between text-[11px] pt-1.5 border-t border-slate-200/60">
+                          <span className="text-slate-500 flex items-center gap-1">
+                            <Wallet className={`w-3 h-3 ${isInsufficientBudget ? 'text-rose-600' : 'text-emerald-600'}`} />
+                            <span>Available Virtual Cash</span>
+                          </span>
+                          <span className={`font-bold font-mono ${isInsufficientBudget ? 'text-rose-600' : 'text-emerald-700'}`}>
+                            ₹{walletBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </span>
+                        </div>
+                        {isInsufficientBudget && (
+                          <div className="mt-1.5 p-2 rounded-lg bg-rose-100/90 border border-rose-300 text-rose-800 text-xs font-bold flex items-center gap-1.5">
+                            <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+                            <span>Not enough budget — reduce quantity or add virtual cash.</span>
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                );
+              })()}
 
               {/* Feedback message if any */}
               {feedback && (
@@ -1078,36 +1121,50 @@ export default function OrderExecutionModal({
                   </div>
                 </div>
               ) : (
-                <button
-                  type="button"
-                  disabled={submitting}
-                  onClick={handleExecute}
-                  className={`w-full py-3.5 rounded-xl text-white font-bold text-sm tracking-wide shadow-md transition-all flex items-center justify-center gap-2 ${
-                    isBuy 
-                      ? 'bg-[#00965e] hover:bg-[#007f50] active:scale-[0.99]' 
-                      : 'bg-[#df1d44] hover:bg-[#c21437] active:scale-[0.99]'
-                  }`}
-                >
-                  {executionMode === 'DEMO' ? (
-                    <>
-                      <Zap className="w-4 h-4 fill-white" />
-                      <span>
-                        {submitting ? 'Executing Demo Trade...' : `Execute Demo ${action} (${currencySymbol}${Number(estimatedOrderValue).toLocaleString(isUSD ? 'en-US' : 'en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})`}
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      <span>
-                        {submitting 
-                          ? 'Opening Zerodha Kite...' 
-                          : !marketSession.isOpen && isIndian 
-                          ? 'Send AMO to Zerodha Kite & Track' 
-                          : 'Send to Zerodha Kite & Track'}
-                      </span>
-                      <ExternalLink className="w-4 h-4" />
-                    </>
-                  )}
-                </button>
+                (() => {
+                  const isInsufficientBudget =
+                    executionMode === 'DEMO' &&
+                    action === 'BUY' &&
+                    Number(estimatedOrderValue) > Number(user?.walletBalance ?? 500000);
+                  return (
+                    <button
+                      type="button"
+                      disabled={submitting || isInsufficientBudget}
+                      onClick={handleExecute}
+                      className={`w-full py-3.5 rounded-xl font-bold text-sm tracking-wide transition-all flex items-center justify-center gap-2 ${
+                        isInsufficientBudget
+                          ? 'bg-slate-200 text-slate-500 cursor-not-allowed shadow-none'
+                          : isBuy
+                          ? 'bg-[#00965e] hover:bg-[#007f50] active:scale-[0.99] text-white shadow-md cursor-pointer'
+                          : 'bg-[#df1d44] hover:bg-[#c21437] active:scale-[0.99] text-white shadow-md cursor-pointer'
+                      }`}
+                    >
+                      {executionMode === 'DEMO' ? (
+                        <>
+                          <Zap className={`w-4 h-4 ${isInsufficientBudget ? 'text-slate-400' : 'fill-white'}`} />
+                          <span>
+                            {isInsufficientBudget
+                              ? 'Not Enough Budget'
+                              : submitting
+                              ? 'Executing Demo Trade...'
+                              : `Execute Demo ${action} (${currencySymbol}${Number(estimatedOrderValue).toLocaleString(isUSD ? 'en-US' : 'en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})`}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <span>
+                            {submitting
+                              ? 'Opening Zerodha Kite...'
+                              : !marketSession.isOpen && isIndian
+                              ? 'Send AMO to Zerodha Kite & Track'
+                              : 'Send to Zerodha Kite & Track'}
+                          </span>
+                          <ExternalLink className="w-4 h-4" />
+                        </>
+                      )}
+                    </button>
+                  );
+                })()
               )}
             </>
           )}
