@@ -101,8 +101,18 @@ app.use(async (req, res, next) => {
   next();
 });
 
-// Serve static frontend files if built
-app.use(express.static(DIST_PATH));
+// Serve static frontend files if built (no-cache for index.html, immutable for hashed assets)
+app.use(
+  express.static(DIST_PATH, {
+    setHeaders: (res, filePath) => {
+      if (filePath.endsWith('index.html')) {
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      }
+    }
+  })
+);
 
 // System Health Check Endpoint
 app.get('/api/health', (req, res) => {
@@ -2380,6 +2390,14 @@ app.get('*', (req, res) => {
     return res.status(404).json({ error: 'Endpoint not found' });
   }
 
+  // Never serve index.html for missing static assets or JS/CSS modules (prevents MIME type errors)
+  if (
+    req.path.startsWith('/assets/') ||
+    /\.(?:js|mjs|cjs|css|map|json|png|jpe?g|gif|svg|webp|ico|woff2?|ttf)$/i.test(req.path)
+  ) {
+    return res.status(404).type('text/plain').send('Asset not found');
+  }
+
   const queryString = req.url.includes('?') ? req.url.substring(req.url.indexOf('?')) : '';
 
   // 1. Kite Publisher Callback / Cancellation redirect
@@ -2393,6 +2411,7 @@ app.get('*', (req, res) => {
 
   const indexPath = path.join(DIST_PATH, 'index.html');
   if (fs.existsSync(indexPath)) {
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
     return res.sendFile(indexPath);
   }
 
