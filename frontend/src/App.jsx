@@ -12,6 +12,8 @@ import GoogleAdSlot from './components/GoogleAdSlot';
 import { ADMIN_PORTAL_PATH } from './utils/adminRoute';
 import ErrorBoundary from './components/ErrorBoundary';
 import CosmicNotFound from './components/ui/cosmic-404';
+import { RoutePageSkeleton } from './components/LoadingAnimations';
+import { prefetchCommonEndpoints } from './utils/apiCache';
 
 import HomePage from './pages/HomePage';
 import OrdersPage from './pages/OrdersPage';
@@ -58,6 +60,22 @@ export default function App() {
       }
     }
   }, [showIntro, isStandaloneRoute]);
+
+  useEffect(() => {
+    const warm = () => {
+      prefetchCommonEndpoints();
+      import('./pages/CompanyPage').catch(() => {});
+      import('./pages/NewsPage').catch(() => {});
+      import('./pages/AboutPage').catch(() => {});
+      import('./pages/SupportPage').catch(() => {});
+    };
+    if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+      const id = window.requestIdleCallback(warm, { timeout: 1200 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const t = setTimeout(warm, 400);
+    return () => clearTimeout(t);
+  }, []);
 
   useEffect(() => {
     const handleOrderReceipt = (e) => {
@@ -181,7 +199,7 @@ export default function App() {
           />
         )}
         <ErrorBoundary>
-          <Suspense fallback={<div className="py-16 text-center text-sm text-neutral-400">Loading...</div>}>
+          <Suspense fallback={<RoutePageSkeleton />}>
             <Routes>
           {/* 1. Root Homepage */}
           <Route path="/" element={<HomePage />} />

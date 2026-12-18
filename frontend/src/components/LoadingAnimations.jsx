@@ -49,16 +49,16 @@ export function BrandedSpinner({ size = 'md', className = '' }) {
   );
 }
 
-// 1:1 Structural Company Page Skeleton (Zero Artificial Banners, Zero Colors, Pure Slate)
+// 1:1 Structural Company Page Skeleton (Compact Layout, Pure Slate)
 export function CompanyPageSkeleton({ symbol = 'EQUITY' }) {
   const sym = (symbol || 'EQUITY').trim().toUpperCase();
 
   return (
-    <div className="space-y-4 w-full max-w-[1720px] mx-auto pb-24 md:pb-16 font-sans">
+    <div className="space-y-3 w-full max-w-[1720px] mx-auto pb-16 md:pb-12 font-sans">
       
       {/* 1. Header Identity & Price Card */}
-      <div className="bg-white rounded-xl border border-slate-200/90 p-3.5 sm:p-6 shadow-xs space-y-3.5 sm:space-y-5">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3.5 sm:gap-5 pb-3.5 sm:pb-5 border-b border-slate-100">
+      <div className="bg-white rounded-xl border border-slate-200/90 p-3 sm:p-4 shadow-xs space-y-3">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-slate-100">
           
           {/* Left: Avatar & Identity Details */}
           <div className="flex items-start space-x-3 sm:space-x-3.5 min-w-0">
@@ -122,8 +122,8 @@ export function CompanyPageSkeleton({ symbol = 'EQUITY' }) {
       </div>
 
       {/* 3. Session OHLC Dynamics & Intraday Range Skeleton */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-3.5 sm:p-5 space-y-3.5 sm:space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-100 gap-2">
+      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-3 sm:p-4 space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-2.5 border-b border-slate-100 gap-2">
           <div className="flex items-center gap-2 sm:gap-2.5">
             <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-slate-100 text-slate-400 flex items-center justify-center shrink-0">
               <Activity className="w-4 h-4" />
@@ -157,8 +157,8 @@ export function CompanyPageSkeleton({ symbol = 'EQUITY' }) {
       </div>
 
       {/* 4. Screener Candlestick & Volume Chart Skeleton */}
-      <div className="bg-white rounded-xl border border-slate-200/90 p-3.5 sm:p-5 shadow-xs space-y-3.5 sm:space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+      <div className="bg-white rounded-xl border border-slate-200/90 p-3 sm:p-4 shadow-xs space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-slate-100">
           <div className="flex items-center gap-2">
             <div className="w-7 h-7 rounded-lg bg-slate-100 text-slate-400 flex items-center justify-center shrink-0">
               <TrendingUp className="w-4 h-4" />
@@ -166,14 +166,14 @@ export function CompanyPageSkeleton({ symbol = 'EQUITY' }) {
             <Skeleton className="h-4 w-40 rounded" />
           </div>
           <div className="flex items-center gap-1 bg-slate-100/80 p-1 rounded-lg">
-            {['1D', '1W', '1M', '6M', '1Y', '3Y'].map(tf => (
+            {['5M', '1H', '1D', '1M', '3M', '1Y'].map(tf => (
               <div key={tf} className="h-6 w-8 sm:w-9 bg-white rounded border border-slate-200/70"></div>
             ))}
           </div>
         </div>
 
         {/* Clean Neutral Monochrome Chart Canvas */}
-        <div className="h-64 sm:h-72 w-full bg-slate-50/60 rounded-xl border border-slate-200/60 p-4 flex flex-col justify-end relative overflow-hidden">
+        <div className="h-52 sm:h-60 w-full bg-slate-50/60 rounded-xl border border-slate-200/60 p-3 flex flex-col justify-end relative overflow-hidden">
           <div className="flex items-end justify-between gap-1.5 sm:gap-2.5 h-44 w-full opacity-60">
             {[35, 55, 45, 70, 60, 80, 75, 95, 85, 110, 100, 125, 115, 140, 130, 155, 145, 170, 160, 185, 175, 200].map((h, i) => (
               <div key={i} className="flex-1 flex flex-col items-center justify-end h-full">
@@ -190,8 +190,8 @@ export function CompanyPageSkeleton({ symbol = 'EQUITY' }) {
       </div>
 
       {/* 5. Audited Financial Statements Suite Skeleton */}
-      <div className="bg-white rounded-xl border border-slate-200/90 p-3.5 sm:p-5 shadow-xs space-y-3.5 sm:space-y-4">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+      <div className="bg-white rounded-xl border border-slate-200/90 p-3 sm:p-4 shadow-xs space-y-3">
+        <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
           <div className="flex items-center gap-2">
             <div className="w-7 h-7 rounded-lg bg-slate-100 text-slate-400 flex items-center justify-center shrink-0">
               <BarChart3 className="w-4 h-4" />
@@ -286,9 +286,9 @@ export function ChartSkeleton({ height = 'h-64' }) {
 // Color-Free Neutral Grid Card Skeleton (for Watchlist & Markets)
 export function CardGridSkeleton({ count = 6 }) {
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
       {Array.from({ length: count }).map((_, i) => (
-        <div key={i} className="bg-white rounded-xl border border-slate-200 p-4 space-y-3 relative overflow-hidden shadow-xs">
+        <div key={i} className="bg-white rounded-xl border border-slate-200 p-3.5 sm:p-4 space-y-2.5 relative overflow-hidden shadow-xs">
           <div className="flex items-center justify-between">
             <div className="space-y-1.5">
               <Skeleton className="h-4 w-20 rounded" />
@@ -296,13 +296,99 @@ export function CardGridSkeleton({ count = 6 }) {
             </div>
             <Skeleton className="h-6 w-14 rounded-md" />
           </div>
-          <Skeleton className="h-6 w-24 rounded" />
+          <Skeleton className="h-5 w-24 rounded" />
           <div className="flex justify-between pt-2 border-t border-slate-100">
             <Skeleton className="h-3 w-16 rounded" />
             <Skeleton className="h-3 w-20 rounded" />
           </div>
         </div>
       ))}
+    </div>
+  );
+}
+
+// Compact News Grid Skeleton matching compacted NewsPage layout
+export function NewsGridSkeleton({ count = 6 }) {
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
+      {Array.from({ length: count }).map((_, i) => (
+        <div key={i} className="bg-white rounded-3xl border border-slate-200/90 overflow-hidden shadow-xs">
+          <Skeleton className="h-40 w-full rounded-none" subtle />
+          <div className="p-3.5 sm:p-4 space-y-2">
+            <Skeleton className="h-3 w-24 rounded" subtle />
+            <Skeleton className="h-4 w-11/12 rounded" />
+            <Skeleton className="h-3.5 w-4/5 rounded" subtle />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// Compact News Article Detail Skeleton
+export function NewsDetailSkeleton() {
+  return (
+    <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-3 shadow-xs">
+      <Skeleton className="h-52 sm:h-64 w-full rounded-xl" subtle />
+      <Skeleton className="h-6 w-3/4 rounded-lg" />
+      <div className="space-y-2 pt-1">
+        <Skeleton className="h-3.5 w-full rounded" subtle />
+        <Skeleton className="h-3.5 w-5/6 rounded" subtle />
+        <Skeleton className="h-3.5 w-4/6 rounded" subtle />
+      </div>
+    </div>
+  );
+}
+
+// Compact Holdings Rows Skeleton matching HoldingsSection
+export function HoldingsTableSkeleton({ rows = 4 }) {
+  return (
+    <div className="border border-black/[0.08] rounded-xl overflow-hidden bg-white divide-y divide-black/[0.06]">
+      <div className="bg-[#fafafa] px-3 py-2 flex items-center justify-between">
+        <Skeleton className="h-3 w-24 rounded" />
+        <div className="flex gap-6">
+          <Skeleton className="h-3 w-14 rounded" />
+          <Skeleton className="h-3 w-14 rounded" />
+          <Skeleton className="h-3 w-16 rounded hidden sm:block" />
+        </div>
+      </div>
+      {Array.from({ length: rows }).map((_, i) => (
+        <div key={i} className="px-3 py-2.5 flex items-center justify-between gap-3">
+          <div className="space-y-1">
+            <Skeleton className="h-4 w-24 rounded" />
+            <Skeleton className="h-3 w-16 rounded" subtle />
+          </div>
+          <div className="flex items-center gap-4 sm:gap-6">
+            <Skeleton className="h-4 w-16 rounded" />
+            <Skeleton className="h-4 w-16 rounded" />
+            <Skeleton className="h-6 w-14 rounded-lg hidden sm:block" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// Fast Route-Transition Fallback Skeleton (replaces plain "Loading..." text)
+export function RoutePageSkeleton() {
+  return (
+    <div className="space-y-3 px-3 sm:px-0 py-2 max-w-[1720px] mx-auto">
+      <div className="bg-white rounded-2xl border border-black/[0.08] p-3.5 sm:p-4 flex items-center justify-between gap-3">
+        <div className="space-y-1.5 flex-1">
+          <Skeleton className="h-4 w-32 rounded" subtle />
+          <Skeleton className="h-6 w-56 sm:w-72 rounded-lg" />
+        </div>
+        <Skeleton className="h-9 w-24 rounded-xl hidden sm:block" />
+      </div>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+        {[1, 2, 3, 4].map((i) => (
+          <div key={i} className="bg-white rounded-2xl border border-black/[0.08] p-3 sm:p-3.5 space-y-2">
+            <Skeleton className="h-3 w-20 rounded" subtle />
+            <Skeleton className="h-6 w-24 rounded" />
+          </div>
+        ))}
+      </div>
+      <CardGridSkeleton count={3} />
     </div>
   );
 }

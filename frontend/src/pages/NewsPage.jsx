@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { Newspaper, Clock, RefreshCw, ArrowLeft, ChevronRight } from 'lucide-react';
 import axios from 'axios';
+import { NewsGridSkeleton, NewsDetailSkeleton } from '../components/LoadingAnimations';
 
 export default function NewsPage() {
   const { id } = useParams();
@@ -60,12 +61,7 @@ export default function NewsPage() {
         </div>
 
         {loading ? (
-          <div className="bg-white rounded-3xl border border-slate-200 p-8 space-y-4">
-            <div className="h-64 bg-slate-100 rounded-2xl animate-pulse" />
-            <div className="h-8 bg-slate-200 rounded w-3/4 animate-pulse" />
-            <div className="h-4 bg-slate-100 rounded w-full animate-pulse" />
-            <div className="h-4 bg-slate-100 rounded w-5/6 animate-pulse" />
-          </div>
+          <NewsDetailSkeleton />
         ) : !article ? (
           <div className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 text-center space-y-2">
             <Newspaper className="w-10 h-10 text-slate-300 mx-auto" />
@@ -207,15 +203,7 @@ export default function NewsPage() {
 
       {/* News Feed Grid */}
       {loading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3 shadow-xs">
-              <div className="h-44 bg-slate-100 rounded-xl animate-pulse" />
-              <div className="h-5 bg-slate-200 rounded-md w-5/6 animate-pulse" />
-              <div className="h-3.5 bg-slate-100 rounded w-full animate-pulse" />
-            </div>
-          ))}
-        </div>
+        <NewsGridSkeleton count={6} />
       ) : filteredNews.length === 0 ? (
         <div className="bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-8 text-center text-slate-500 shadow-sm">
           <Newspaper className="w-10 h-10 text-slate-300 mx-auto mb-3" />

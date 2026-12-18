@@ -6,6 +6,7 @@ import { computeHoldingsFromOrders, enrichHoldingsWithQuotes } from '../utils/ho
 import { DonutChart, RankedBarChart } from './ui/AnalyticsCharts';
 import OrderExecutionModal from './OrderExecutionModal';
 import { useAuth } from '../context/AuthContext';
+import { HoldingsTableSkeleton } from './LoadingAnimations';
 
 export default function HoldingsSection({ orders = [], ordersLoading = false, paperOnlyLocked = false, realOnlyLocked = false, onTradeComplete }) {
   const { fetchCurrentUser } = useAuth();
@@ -254,11 +255,7 @@ export default function HoldingsSection({ orders = [], ordersLoading = false, pa
 
       {/* Kite Holdings Table (Mobile & Desktop) */}
       {holdingsLoading && holdings.length === 0 ? (
-        <div className="space-y-2.5 py-2">
-          {[1, 2, 3].map((n) => (
-            <div key={n} className="h-12 rounded-xl bg-slate-100 animate-pulse" />
-          ))}
-        </div>
+        <HoldingsTableSkeleton rows={4} />
       ) : filteredHoldings.length === 0 ? (
         <div className="py-6 px-4 text-center space-y-2 bg-[#fafafa] border border-black/[0.08] rounded-xl">
           <p className="font-display text-base sm:text-xl font-semibold text-neutral-900">

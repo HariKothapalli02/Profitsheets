@@ -34,6 +34,7 @@ import MarketIndicesBoard from '../components/MarketIndicesBoard';
 import { computeHoldingsFromOrders, enrichHoldingsWithQuotes } from '../utils/holdings';
 import HeroStockParticles from '../components/HeroStockParticles';
 import CandlestickAsciiCanvas from '../components/ui/CandlestickAsciiCanvas';
+import { Skeleton } from '../components/LoadingAnimations';
 
 export default function HomePage() {
   const navigate = useNavigate();
@@ -1009,7 +1010,16 @@ export default function HomePage() {
           {popularLoading && filteredPopular.length === 0 ? (
             <div className="space-y-2 py-2">
               {[1, 2, 3, 4].map((n) => (
-                <div key={n} className="h-10 bg-neutral-100 rounded animate-pulse" />
+                <div key={n} className="h-11 px-2 flex items-center justify-between border-b border-black/[0.05]">
+                  <div className="space-y-1">
+                    <Skeleton className="h-3.5 w-20 rounded" />
+                    <Skeleton className="h-2.5 w-28 rounded" subtle />
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <Skeleton className="h-4 w-16 rounded" />
+                    <Skeleton className="h-5 w-14 rounded-md" />
+                  </div>
+                </div>
               ))}
             </div>
           ) : (
@@ -1092,7 +1102,16 @@ export default function HomePage() {
             <div className="bg-white rounded-xl border border-black/[0.08] divide-y divide-neutral-100 overflow-hidden">
               {popularLoading && filteredPopular.length === 0 ? (
                 [1, 2, 3, 4].map(n => (
-                  <div key={n} className="h-16 p-4 bg-neutral-50 animate-pulse"></div>
+                  <div key={n} className="p-4 flex items-center justify-between gap-4">
+                    <div className="space-y-1.5">
+                      <Skeleton className="h-4 w-28 rounded" />
+                      <Skeleton className="h-3 w-44 rounded" subtle />
+                    </div>
+                    <div className="space-y-1.5 text-right">
+                      <Skeleton className="h-4 w-20 rounded ml-auto" />
+                      <Skeleton className="h-4 w-14 rounded ml-auto" subtle />
+                    </div>
+                  </div>
                 ))
               ) : (
                 filteredPopular.map((stock, i) => {
@@ -1151,7 +1170,23 @@ export default function HomePage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
             {popularLoading && filteredPopular.length === 0 ? (
               [1, 2, 3, 4, 5, 6, 7, 8].map(n => (
-                <div key={n} className="h-40 rounded-xl bg-neutral-50 border border-black/[0.06] animate-pulse"></div>
+                <div key={n} className="h-40 rounded-xl bg-white border border-black/[0.08] p-3.5 flex flex-col justify-between">
+                  <div className="flex items-start justify-between">
+                    <div className="space-y-1.5">
+                      <Skeleton className="h-4 w-20 rounded" />
+                      <Skeleton className="h-3 w-28 rounded" subtle />
+                    </div>
+                    <Skeleton className="h-5 w-14 rounded-md" />
+                  </div>
+                  <div className="space-y-2">
+                    <Skeleton className="h-5 w-24 rounded" />
+                    <Skeleton className="h-1.5 w-full rounded-full" subtle />
+                  </div>
+                  <div className="flex justify-between pt-1">
+                    <Skeleton className="h-3 w-16 rounded" subtle />
+                    <Skeleton className="h-3 w-14 rounded" />
+                  </div>
+                </div>
               ))
             ) : (
               filteredPopular.map((stock, i) => {

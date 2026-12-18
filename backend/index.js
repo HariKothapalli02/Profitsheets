@@ -24,8 +24,15 @@ const __dirname = path.dirname(__filename);
 const DIST_PATH = path.join(__dirname, '..', 'frontend', 'dist');
 
 const app = express();
+app.disable('x-powered-by');
 const PORT = process.env.PORT || 5000;
 const JWT_SECRET = process.env.JWT_SECRET || 'profitsheets_jwt_secret_default_key_2026';
+if (!process.env.JWT_SECRET) {
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('FATAL: JWT_SECRET environment variable must be set in production.');
+  }
+  console.warn('[SECURITY WARNING] JWT_SECRET is not set in .env; using development fallback.');
+}
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '2h';
 const JWT_EXPIRES_SECONDS = 2 * 60 * 60;
 const OTP_TTL_MS = 5 * 60 * 1000; // 5 minutes strict OTP validity
@@ -45,9 +52,19 @@ function isAdminUser(user) {
   return false;
 }
 
-app.use(cors());
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  next();
+});
+app.use(cors({
+  origin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean) : true,
+  credentials: true
+}));
+app.use(express.json({ limit: '256kb' }));
+app.use(express.urlencoded({ extended: true, limit: '256kb' }));
 
 // Built-in gzip compression for API JSON responses > 1KB (cuts payload size by 70-85%)
 app.use((req, res, next) => {
@@ -139,7 +156,7 @@ initMongoDB().then(() => {
     fetchLiveQuote('^NSEBANK'),
     fetchLiveQuote('^CNXIT'),
     ...POPULAR_SYMBOLS.slice(0, 10).map((s) => fetchLiveQuote(s.symbol))
-  ]).catch(() => {});
+  ]).catch(() => { });
 });
 
 function sanitizeUser(user) {
@@ -313,7 +330,7 @@ function logAuditEvent(req, entry) {
       ip: getClientIp(req),
       actorEmail: entry.actorEmail || req.adminUser?.email || req.user?.email || null
     })
-  ).catch(() => {});
+  ).catch(() => { });
 }
 
 // -------------------------------------------------------------
@@ -579,6 +596,7 @@ app.post('/api/admin/login', async (req, res) => {
     if (!identifier || !password) {
       return res.status(400).json({ error: 'Admin email or mobile and password are required' });
     }
+    if (!checkAuthRateLimit(req, res, 'admin_login', 5, 15 * 60 * 1000, identifier.toLowerCase())) return;
 
     const user = await mongoDao.findUserByEmailOrMobile(identifier);
     if (!user) {
@@ -1766,6 +1784,9 @@ const handleOrderStatusUpdate = async (req, res) => {
   if (order.userId !== req.user.id) {
     return res.status(403).json({ error: 'Unauthorized to modify this order' });
   }
+  if (order.isDemo || (order.broker && order.broker.toLowerCase().includes('demo'))) {
+    return res.status(403).json({ error: 'Virtual demo orders cannot be modified after execution' });
+  }
 
   const validStatuses = ['PENDING', 'COMPLETE', 'EXECUTED', 'REJECTED', 'CANCELLED', 'OPEN'];
   const reqStatus = (status || '').toUpperCase();
@@ -1852,6 +1873,19 @@ app.post('/api/kite/postback', async (req, res) => {
     const orderId = payload.order_id || payload.orderId;
     const tag = payload.tag;
     const rawStatus = (payload.status || '').toUpperCase();
+
+    // Verify Kite Connect SHA-256 postback checksum when KITE_API_SECRET is configured
+    const kiteSecret = process.env.KITE_API_SECRET;
+    if (kiteSecret) {
+      const providedChecksum = String(payload.checksum || '').trim();
+      const expectedChecksum = crypto
+        .createHash('sha256')
+        .update(`${orderId || ''}${payload.status || ''}${kiteSecret}`)
+        .digest('hex');
+      if (!providedChecksum || providedChecksum !== expectedChecksum) {
+        return res.status(403).json({ error: 'Invalid Kite postback checksum' });
+      }
+    }
     const normalizedStatus = (rawStatus === 'EXECUTED' || rawStatus === 'COMPLETE') ? 'COMPLETE' : rawStatus;
     const avgPrice = payload.average_price || payload.averagePrice || payload.price;
     const filledQty = payload.filled_quantity !== undefined ? payload.filled_quantity : payload.quantity;
@@ -2029,22 +2063,22 @@ app.get('/api/config/homepage', async (req, res) => {
     const saved = await mongoDao.getSetting('homepage_config', DEFAULT_HOMEPAGE_CONFIG);
     const marqueeItems = Array.isArray(saved?.marqueeItems) && saved.marqueeItems.length > 0
       ? saved.marqueeItems
-          .filter((m) => m && (m.symbol || m.label))
-          .map((m) => ({
-            label: String(m.label || m.symbol).trim().toUpperCase(),
-            symbol: String(m.symbol || m.label).trim().toUpperCase()
-          }))
+        .filter((m) => m && (m.symbol || m.label))
+        .map((m) => ({
+          label: String(m.label || m.symbol).trim().toUpperCase(),
+          symbol: String(m.symbol || m.label).trim().toUpperCase()
+        }))
       : DEFAULT_HOMEPAGE_CONFIG.marqueeItems;
     const horizonSymbols = Array.isArray(saved?.horizonSymbols)
       ? saved.horizonSymbols.map((s) => String(s).trim().toUpperCase()).filter(Boolean)
       : DEFAULT_HOMEPAGE_CONFIG.horizonSymbols;
     const trendingChips = Array.isArray(saved?.trendingChips)
       ? saved.trendingChips
-          .filter((c) => c && (c.sym || c.symbol))
-          .map((c) => ({
-            label: String(c.label || c.sym || c.symbol).trim(),
-            sym: String(c.sym || c.symbol).trim().toUpperCase()
-          }))
+        .filter((c) => c && (c.sym || c.symbol))
+        .map((c) => ({
+          label: String(c.label || c.sym || c.symbol).trim(),
+          sym: String(c.sym || c.symbol).trim().toUpperCase()
+        }))
       : DEFAULT_HOMEPAGE_CONFIG.trendingChips;
     const marketMoverSymbols = Array.isArray(saved?.marketMoverSymbols) && saved.marketMoverSymbols.length > 0
       ? saved.marketMoverSymbols.map((s) => String(s).trim().toUpperCase()).filter(Boolean)
@@ -2062,12 +2096,12 @@ app.post('/api/config/homepage', authenticateToken, requireAdmin, async (req, re
 
     const cleanMarquee = Array.isArray(marqueeItems)
       ? marqueeItems
-          .filter((m) => m && (m.symbol || m.label))
-          .map((m) => ({
-            label: String(m.label || m.symbol).trim().toUpperCase().slice(0, 24),
-            symbol: String(m.symbol || m.label).trim().toUpperCase().slice(0, 24)
-          }))
-          .slice(0, 20)
+        .filter((m) => m && (m.symbol || m.label))
+        .map((m) => ({
+          label: String(m.label || m.symbol).trim().toUpperCase().slice(0, 24),
+          symbol: String(m.symbol || m.label).trim().toUpperCase().slice(0, 24)
+        }))
+        .slice(0, 20)
       : DEFAULT_HOMEPAGE_CONFIG.marqueeItems;
 
     const cleanHorizon = Array.isArray(horizonSymbols)
@@ -2076,12 +2110,12 @@ app.post('/api/config/homepage', authenticateToken, requireAdmin, async (req, re
 
     const cleanTrending = Array.isArray(trendingChips)
       ? trendingChips
-          .filter((c) => c && (c.sym || c.symbol))
-          .map((c) => ({
-            label: String(c.label || c.sym || c.symbol).trim(),
-            sym: String(c.sym || c.symbol).trim().toUpperCase()
-          }))
-          .slice(0, 16)
+        .filter((c) => c && (c.sym || c.symbol))
+        .map((c) => ({
+          label: String(c.label || c.sym || c.symbol).trim(),
+          sym: String(c.sym || c.symbol).trim().toUpperCase()
+        }))
+        .slice(0, 16)
       : DEFAULT_HOMEPAGE_CONFIG.trendingChips;
 
     const cleanMovers = Array.isArray(marketMoverSymbols) && marketMoverSymbols.length > 0
@@ -2632,7 +2666,7 @@ app.listen(PORT, () => {
   Promise.allSettled([
     ...INDICES_CONFIG.map((idx) => fetchLiveQuote(idx.yahoo)),
     ...POPULAR_SYMBOLS.slice(0, 6).map((p) => fetchLiveQuote(p.yahoo))
-  ]).catch(() => {});
+  ]).catch(() => { });
 });
 
 export default app;

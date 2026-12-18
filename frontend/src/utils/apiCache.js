@@ -2,24 +2,97 @@ import axios from 'axios';
 
 const responseCache = new Map(); // key -> { data, ts }
 const inFlightRequests = new Map(); // key -> Promise
+const SESSION_PREFIX = 'ps_api_swr:';
 
-function getTtlForUrl(url = '') {
-  if (!url || typeof url !== 'string') return 0;
-  if (url.startsWith('/api/auth/') || url.startsWith('/api/admin/')) return 0;
-  if (url.startsWith('/api/config/')) return 45 * 1000;
-  if (url.startsWith('/api/stocks/financials') || url.startsWith('/api/stocks/news')) return 60 * 1000;
-  if (url.startsWith('/api/stocks/candles')) return 45 * 1000;
-  if (url.startsWith('/api/stocks/') || url.startsWith('/api/news/')) return 20 * 1000;
-  if (url.startsWith('/api/user/orders') || url.startsWith('/api/user/watchlist')) return 8 * 1000;
-  return 0;
+function getCachePolicy(url = '') {
+  if (!url || typeof url !== 'string') return { freshMs: 0, swrMs: 0, persist: false };
+  if (url.startsWith('/api/auth/') || url.startsWith('/api/admin/')) {
+    return { freshMs: 0, swrMs: 0, persist: false };
+  }
+  if (url.startsWith('/api/config/') || url.startsWith('/api/paper-trading/plans')) {
+    return { freshMs: 60 * 1000, swrMs: 5 * 60 * 1000, persist: true };
+  }
+  if (url.startsWith('/api/stocks/financials') || url.startsWith('/api/stocks/news') || url.startsWith('/api/stocks/candles')) {
+    return { freshMs: 90 * 1000, swrMs: 10 * 60 * 1000, persist: true };
+  }
+  if (url.startsWith('/api/stocks/') || url.startsWith('/api/news')) {
+    return { freshMs: 30 * 1000, swrMs: 3 * 60 * 1000, persist: true };
+  }
+  if (url.startsWith('/api/user/orders') || url.startsWith('/api/user/watchlist') || url.startsWith('/api/paper-trading/')) {
+    return { freshMs: 10 * 1000, swrMs: 0, persist: false };
+  }
+  return { freshMs: 0, swrMs: 0, persist: false };
+}
+
+function readCachedEntry(cacheKey, persist) {
+  const mem = responseCache.get(cacheKey);
+  if (mem) return mem;
+  if (!persist || typeof window === 'undefined') return null;
+  try {
+    const raw = window.sessionStorage.getItem(SESSION_PREFIX + cacheKey);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed.ts === 'number') {
+      responseCache.set(cacheKey, parsed);
+      return parsed;
+    }
+  } catch {
+    // ignore storage parse/quota issues
+  }
+  return null;
+}
+
+function writeCachedEntry(cacheKey, data, persist) {
+  const entry = { data, ts: Date.now() };
+  responseCache.set(cacheKey, entry);
+  if (persist && typeof window !== 'undefined') {
+    try {
+      const serialized = JSON.stringify(entry);
+      if (serialized.length < 180000) {
+        window.sessionStorage.setItem(SESSION_PREFIX + cacheKey, serialized);
+      }
+    } catch {
+      // ignore storage quota errors
+    }
+  }
 }
 
 export function invalidateUserApiCache() {
   for (const key of responseCache.keys()) {
-    if (key.includes('/api/user/') || key.includes('/api/config/') || key.includes('/api/news/')) {
+    if (
+      key.includes('/api/user/') ||
+      key.includes('/api/config/') ||
+      key.includes('/api/news') ||
+      key.includes('/api/paper-trading/')
+    ) {
       responseCache.delete(key);
     }
   }
+  if (typeof window !== 'undefined') {
+    try {
+      for (let i = window.sessionStorage.length - 1; i >= 0; i--) {
+        const k = window.sessionStorage.key(i);
+        if (k && k.startsWith(SESSION_PREFIX) && (k.includes('/api/config/') || k.includes('/api/news') || k.includes('/api/paper-trading/'))) {
+          window.sessionStorage.removeItem(k);
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+}
+
+export function prefetchCommonEndpoints() {
+  const urls = [
+    '/api/stocks/market-pulse',
+    '/api/stocks/popular',
+    '/api/config/homepage',
+    '/api/news/market',
+    '/api/paper-trading/plans',
+  ];
+  urls.forEach((url) => {
+    axios.get(url).catch(() => {});
+  });
 }
 
 let installed = false;
@@ -34,16 +107,37 @@ export function installApiFastCache() {
   const origDelete = axios.delete.bind(axios);
 
   axios.get = function cachedGet(url, config = {}) {
-    const ttl = config?.skipCache ? 0 : getTtlForUrl(url);
-    if (!ttl) {
+    const policy = config?.skipCache ? { freshMs: 0, swrMs: 0, persist: false } : getCachePolicy(url);
+    if (!policy.freshMs) {
       return origGet(url, config);
     }
 
     const authHeader = axios.defaults.headers.common?.Authorization || '';
-    const cacheKey = `GET:${url}:${config?.params ? JSON.stringify(config.params) : ''}:${url.startsWith('/api/user/') ? authHeader.slice(-12) : ''}`;
+    const isPrivate = url.startsWith('/api/user/') || url.startsWith('/api/paper-trading/portfolio');
+    const cacheKey = `GET:${url}:${config?.params ? JSON.stringify(config.params) : ''}:${isPrivate ? authHeader.slice(-12) : ''}`;
 
-    const cached = responseCache.get(cacheKey);
-    if (cached && Date.now() - cached.ts < ttl) {
+    const cached = readCachedEntry(cacheKey, policy.persist);
+    const age = cached ? Date.now() - cached.ts : Infinity;
+
+    const triggerFetch = () => {
+      if (inFlightRequests.has(cacheKey)) {
+        return inFlightRequests.get(cacheKey);
+      }
+      const reqPromise = origGet(url, config)
+        .then((res) => {
+          if (res && res.status >= 200 && res.status < 300) {
+            writeCachedEntry(cacheKey, res.data, policy.persist);
+          }
+          return res;
+        })
+        .finally(() => {
+          inFlightRequests.delete(cacheKey);
+        });
+      inFlightRequests.set(cacheKey, reqPromise);
+      return reqPromise;
+    };
+
+    if (cached && age < policy.freshMs) {
       return Promise.resolve({
         data: cached.data,
         status: 200,
@@ -54,23 +148,21 @@ export function installApiFastCache() {
       });
     }
 
-    if (inFlightRequests.has(cacheKey)) {
-      return inFlightRequests.get(cacheKey);
+    if (cached && policy.swrMs > 0 && age < policy.swrMs) {
+      // Stale-while-revalidate: return cached immediately & refresh in background
+      triggerFetch().catch(() => {});
+      return Promise.resolve({
+        data: cached.data,
+        status: 200,
+        statusText: 'OK',
+        headers: {},
+        config,
+        fromCache: true,
+        stale: true,
+      });
     }
 
-    const reqPromise = origGet(url, config)
-      .then((res) => {
-        if (res && res.status >= 200 && res.status < 300) {
-          responseCache.set(cacheKey, { data: res.data, ts: Date.now() });
-        }
-        return res;
-      })
-      .finally(() => {
-        inFlightRequests.delete(cacheKey);
-      });
-
-    inFlightRequests.set(cacheKey, reqPromise);
-    return reqPromise;
+    return triggerFetch();
   };
 
   axios.post = function cachedPost(url, data, config = {}) {

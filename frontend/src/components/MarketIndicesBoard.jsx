@@ -9,6 +9,7 @@ import {
   TrendingUp,
   BarChart3,
 } from 'lucide-react';
+import { Skeleton } from './LoadingAnimations';
 
 const INDEX_GROUPS = [
   { id: 'NIFTY 50', label: 'NIFTY 50', group: 'Key Indices' },
@@ -309,9 +310,19 @@ export default function MarketIndicesBoard({ onSelectCompany }) {
                 {loading ? (
                   Array.from({ length: 8 }).map((_, idx) => (
                     <tr key={idx}>
-                      <td colSpan={8} className="py-3 px-4">
-                        <div className="h-5 rounded bg-neutral-100 animate-pulse" />
+                      <td className="py-2.5 pl-4 pr-3">
+                        <div className="space-y-1">
+                          <Skeleton className="h-3.5 w-32 rounded" />
+                          <Skeleton className="h-2.5 w-16 rounded" subtle />
+                        </div>
                       </td>
+                      <td className="py-2.5 px-3"><Skeleton className="h-3.5 w-16 rounded ml-auto" /></td>
+                      <td className="py-2.5 px-3"><Skeleton className="h-4 w-14 rounded ml-auto" /></td>
+                      <td className="py-2.5 px-3"><Skeleton className="h-3.5 w-14 rounded ml-auto" subtle /></td>
+                      <td className="py-2.5 px-3"><Skeleton className="h-3.5 w-20 rounded ml-auto" subtle /></td>
+                      <td className="py-2.5 px-3"><Skeleton className="h-3.5 w-14 rounded ml-auto" subtle /></td>
+                      <td className="py-2.5 px-3"><Skeleton className="h-3.5 w-12 rounded ml-auto" subtle /></td>
+                      <td className="py-2.5 pl-3 pr-4"><Skeleton className="h-6 w-14 rounded-lg ml-auto" /></td>
                     </tr>
                   ))
                 ) : pagedRows.length === 0 ? (
