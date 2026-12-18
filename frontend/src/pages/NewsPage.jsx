@@ -113,8 +113,6 @@ export default function NewsPage() {
           </article>
         )}
 
-        <GoogleAdSlot variant="billboard" adSlot="6766553086" slotLabel="Article Sponsor" />
-
         {otherNews.length > 0 && (
           <div className="space-y-3 pt-2">
             <h2 className="font-display text-lg font-bold text-slate-900 px-1">More From ProfitSheets News</h2>

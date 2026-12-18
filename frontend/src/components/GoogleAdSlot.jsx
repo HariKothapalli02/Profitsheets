@@ -90,18 +90,7 @@ export default function GoogleAdSlot({
     const insEl = insRef.current;
     if (!insEl) return;
 
-    const triggerAdPush = () => {
-      try {
-        if (typeof window !== 'undefined' && !insEl.dataset.adLoaded) {
-          insEl.dataset.adLoaded = 'true';
-          (window.adsbygoogle = window.adsbygoogle || []).push({});
-        }
-      } catch (_) {
-        setUnfilled(true);
-      }
-    };
-
-    const statusObserver =
+    const observer =
       typeof MutationObserver !== 'undefined'
         ? new MutationObserver(() => {
             if (insEl.getAttribute('data-ad-status') === 'unfilled') {
@@ -109,30 +98,21 @@ export default function GoogleAdSlot({
             }
           })
         : null;
-    if (statusObserver) {
-      statusObserver.observe(insEl, { attributes: true, attributeFilter: ['data-ad-status'] });
+    if (observer) {
+      observer.observe(insEl, { attributes: true, attributeFilter: ['data-ad-status'] });
     }
 
-    // Load ad as soon as it nears the viewport (250px) to maximize viewability & fill rate without blocking initial render
-    let viewObserver = null;
-    if (typeof IntersectionObserver !== 'undefined') {
-      viewObserver = new IntersectionObserver(
-        (entries) => {
-          if (entries[0]?.isIntersecting) {
-            triggerAdPush();
-            viewObserver?.disconnect();
-          }
-        },
-        { rootMargin: '250px 0px' }
-      );
-      viewObserver.observe(insEl);
-    } else {
-      triggerAdPush();
+    try {
+      if (typeof window !== 'undefined' && !insEl.dataset.adLoaded) {
+        insEl.dataset.adLoaded = 'true';
+        (window.adsbygoogle = window.adsbygoogle || []).push({});
+      }
+    } catch (_) {
+      setUnfilled(true);
     }
 
     return () => {
-      if (statusObserver) statusObserver.disconnect();
-      if (viewObserver) viewObserver.disconnect();
+      if (observer) observer.disconnect();
     };
   }, [hasLiveAdSense, resolvedClient, adSlot, variant]);
 

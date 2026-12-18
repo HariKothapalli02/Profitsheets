@@ -213,10 +213,6 @@ export default function DashboardPage({ defaultTab = 'all' }) {
         <HoldingsSection orders={orders} ordersLoading={ordersLoading} realOnlyLocked />
       )}
 
-      {showHoldings && showOrders && (
-        <GoogleAdSlot variant="leaderboard" adSlot="2451942518" slotLabel="Portfolio Mid Sponsor" />
-      )}
-
       {/* 2. REAL ORDER HISTORY */}
       {showOrders && (
         <OrdersPage onGoToMarkets={() => navigate('/')} modeLock="REAL" />

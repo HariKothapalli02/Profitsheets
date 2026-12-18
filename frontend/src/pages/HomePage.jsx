@@ -1277,8 +1277,6 @@ export default function HomePage() {
       <MarketIndicesBoard onSelectCompany={handleSelectCompany} />
 
       {/* 6. PLATFORM WORKFLOW (Desktop Only) */}
-      <GoogleAdSlot variant="billboard" adSlot="6766553086" slotLabel="Workflow Sponsor" className="px-3 sm:px-0" />
-
       <section className="hidden sm:block reveal-init border-t border-black/[0.08] pt-6 sm:pt-10 pb-2">
         <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 lg:gap-12 items-center">
           <div className="lg:col-span-5 space-y-2 sm:space-y-3">
