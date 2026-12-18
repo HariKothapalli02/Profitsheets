@@ -18,46 +18,26 @@ import React, { useEffect, useRef } from 'react';
 
 const VARIANT_CONFIG = {
   leaderboard: {
-    desktopSize: '728 × 90',
-    mobileSize: '320 × 50',
-    desktopImg: '/ads/ad-728x90.svg',
-    mobileImg: '/ads/ad-320x50.svg',
     label: 'Leaderboard Ad',
     containerClass: 'w-full max-w-[320px] sm:max-w-[728px] h-[50px] sm:h-[90px]',
     adFormat: 'horizontal',
   },
   billboard: {
-    desktopSize: '970 × 90',
-    mobileSize: '320 × 100',
-    desktopImg: '/ads/ad-970x90.svg',
-    mobileImg: '/ads/ad-320x100.svg',
     label: 'Billboard Ad',
     containerClass: 'w-full max-w-[320px] sm:max-w-[970px] h-[100px] sm:h-[90px]',
     adFormat: 'horizontal',
   },
   rectangle: {
-    desktopSize: '300 × 250',
-    mobileSize: '300 × 250',
-    desktopImg: '/ads/ad-300x250.svg',
-    mobileImg: '/ads/ad-300x250.svg',
     label: 'Medium Rectangle Ad',
     containerClass: 'w-[300px] max-w-full h-[250px]',
     adFormat: 'rectangle',
   },
   'large-rectangle': {
-    desktopSize: '336 × 280',
-    mobileSize: '300 × 250',
-    desktopImg: '/ads/ad-336x280.svg',
-    mobileImg: '/ads/ad-300x250.svg',
     label: 'Large Rectangle Ad',
     containerClass: 'w-[300px] sm:w-[336px] max-w-full h-[250px] sm:h-[280px]',
     adFormat: 'rectangle',
   },
   native: {
-    desktopSize: '970 × 90',
-    mobileSize: '320 × 100',
-    desktopImg: '/ads/ad-970x90.svg',
-    mobileImg: '/ads/ad-320x100.svg',
     label: 'In-Feed Sponsored Ad',
     containerClass: 'w-full max-w-[320px] sm:max-w-[970px] h-[100px] sm:h-[90px]',
     adFormat: 'fluid',
@@ -87,7 +67,7 @@ export default function GoogleAdSlot({
 }) {
   const insRef = useRef(null);
   const cfg = VARIANT_CONFIG[variant] || VARIANT_CONFIG.leaderboard;
-  const resolvedClient = adClient || import.meta.env.VITE_ADSENSE_CLIENT || '';
+  const resolvedClient = adClient || import.meta.env.VITE_ADSENSE_CLIENT || 'ca-pub-4276578180024665';
   const hasLiveAdSense = Boolean(
     resolvedClient &&
     !resolvedClient.includes('XXXX') &&
@@ -158,27 +138,7 @@ export default function GoogleAdSlot({
     );
   }
 
-  // 3. Exact-sized visual ad banner images (so every slot is clearly visible at IAB/AdSense dimensions)
-  return (
-    <aside
-      aria-label={slotLabel || cfg.label}
-      className={`w-full flex flex-col items-center justify-center overflow-hidden select-none ${className}`}
-    >
-      <div className={`relative ${cfg.containerClass} mx-auto overflow-hidden rounded-xl shadow-sm border border-black/[0.08] bg-slate-900`}>
-        <img
-          src={cfg.mobileImg}
-          alt={`${slotLabel || cfg.label} (${cfg.mobileSize})`}
-          loading="lazy"
-          className="sm:hidden w-full h-full object-cover"
-        />
-        <img
-          src={cfg.desktopImg}
-          alt={`${slotLabel || cfg.label} (${cfg.desktopSize})`}
-          loading="lazy"
-          className="hidden sm:block w-full h-full object-cover"
-        />
-      </div>
-    </aside>
-  );
+  // 3. No placeholder banner when no live adSlot or custom image is configured
+  return null;
 }
 
