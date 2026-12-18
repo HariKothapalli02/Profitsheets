@@ -23,6 +23,7 @@ import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import { useKite } from '../context/KiteContext';
 import { ChartSkeleton, TableSkeleton } from './LoadingAnimations';
+import { resolveKiteInstrument } from '../utils/kiteInstrument';
 import { getIndianMarketSession } from './OrderExecutionModal';
 
 export default function StockDetailModal({ stock, onClose, onTradeComplete }) {
@@ -106,10 +107,13 @@ export default function StockDetailModal({ stock, onClose, onTradeComplete }) {
 
   // Execute Order via Official Zerodha Kite Basket Protocol + MongoDB Journal
   const handleExecuteTrade = async (triggerZerodhaPopup = true) => {
+    const activeKey = (kiteApiKey || '').trim();
+    if (isIndian && triggerZerodhaPopup && !activeKey) {
+      setTradeFeedback({ type: 'error', message: 'Zerodha Kite API key is not configured.' });
+      return;
+    }
     setOrderSubmitting(true);
     setTradeFeedback(null);
-
-    const activeKey = (kiteApiKey || 'pplopxdr29w7pa6u').trim();
     // Zerodha Kite requirement: tag must be alphanumeric and max 8 characters
     const orderTag = ('P' + Date.now().toString(36).slice(-4) + Math.random().toString(36).substring(2, 5)).toUpperCase().slice(0, 8);
     const marketSession = getIndianMarketSession();
@@ -138,10 +142,11 @@ export default function StockDetailModal({ stock, onClose, onTradeComplete }) {
         dataInput.type = 'hidden';
         dataInput.name = 'data';
         
+        const kiteInst = resolveKiteInstrument(stock, exchange);
         const basket = [{
           variety: targetVariety,
-          tradingsymbol: stock.symbol.toUpperCase(),
-          exchange: exchange.toUpperCase(),
+          tradingsymbol: kiteInst.tradingsymbol,
+          exchange: kiteInst.exchange,
           transaction_type: tradeAction.toUpperCase(),
           order_type: orderType.toUpperCase(),
           quantity: Number(quantity),

@@ -166,19 +166,21 @@ export default function Navbar() {
                 Screens
               </Link>
 
-              <Link
-                to="/dashboard"
-                className={`px-3.5 py-2 rounded-xl transition-colors ${
-                  location.pathname === '/dashboard' ||
-                  location.pathname === '/holdings' ||
-                  location.pathname === '/orders' ||
-                  location.pathname === '/watchlist'
-                    ? 'bg-[#009973]/10 text-[#009973] font-semibold'
-                    : 'hover:bg-neutral-100 hover:text-neutral-900'
-                }`}
-              >
-                Dashboard
-              </Link>
+              {user && (
+                <Link
+                  to="/dashboard"
+                  className={`px-3.5 py-2 rounded-xl transition-colors ${
+                    location.pathname === '/dashboard' ||
+                    location.pathname === '/holdings' ||
+                    location.pathname === '/orders' ||
+                    location.pathname === '/watchlist'
+                      ? 'bg-[#009973]/10 text-[#009973] font-semibold'
+                      : 'hover:bg-neutral-100 hover:text-neutral-900'
+                  }`}
+                >
+                  Dashboard
+                </Link>
+              )}
 
               <Link
                 to="/paper-trading"

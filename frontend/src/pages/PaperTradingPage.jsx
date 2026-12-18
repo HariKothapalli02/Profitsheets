@@ -471,7 +471,11 @@ export default function PaperTradingPage() {
       await fetchCurrentUser();
       setShowPlansGate(false);
     } catch (err) {
-      alert(err.response?.data?.error || 'Could not activate plan');
+      const msg = err.response?.data?.error || 'Could not activate plan';
+      alert(msg);
+      if (err.response?.data?.requiresPayment) {
+        setShowPlansGate(false);
+      }
     } finally {
       setActivatingPlan(false);
     }

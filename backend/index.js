@@ -26,18 +26,18 @@ const DIST_PATH = path.join(__dirname, '..', 'frontend', 'dist');
 const app = express();
 app.disable('x-powered-by');
 const PORT = process.env.PORT || 5000;
-const JWT_SECRET = process.env.JWT_SECRET || 'profitsheets_jwt_secret_default_key_2026';
-if (!process.env.JWT_SECRET) {
+const JWT_SECRET = process.env.JWT_SECRET || (() => {
   if (process.env.NODE_ENV === 'production') {
     throw new Error('FATAL: JWT_SECRET environment variable must be set in production.');
   }
-  console.warn('[SECURITY WARNING] JWT_SECRET is not set in .env; using development fallback.');
-}
+  console.warn('[SECURITY WARNING] JWT_SECRET is not set in .env; generating ephemeral development secret.');
+  return crypto.randomBytes(32).toString('hex');
+})();
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '2h';
 const JWT_EXPIRES_SECONDS = 2 * 60 * 60;
 const OTP_TTL_MS = 5 * 60 * 1000; // 5 minutes strict OTP validity
 const MAX_OTP_ATTEMPTS = 5;
-const FINNHUB_KEY = process.env.FINNHUB_API_KEY || 'dbrlm59r01qvp4idnnn0dbrlm59r01qvp4idnnng';
+const FINNHUB_KEY = process.env.FINNHUB_API_KEY || '';
 const ADMIN_EMAILS = new Set(
   (process.env.ADMIN_EMAILS || '')
     .split(',')
@@ -52,11 +52,36 @@ function isAdminUser(user) {
   return false;
 }
 
+function stripDangerousKeys(obj) {
+  if (!obj || typeof obj !== 'object') return obj;
+  if (Array.isArray(obj)) {
+    for (let i = 0; i < obj.length; i++) {
+      obj[i] = stripDangerousKeys(obj[i]);
+    }
+    return obj;
+  }
+  for (const key of Object.keys(obj)) {
+    if (key.startsWith('$') || key.includes('.') || key === '__proto__' || key === 'constructor' || key === 'prototype') {
+      delete obj[key];
+    } else if (obj[key] && typeof obj[key] === 'object') {
+      stripDangerousKeys(obj[key]);
+    }
+  }
+  return obj;
+}
+
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  res.setHeader(
+    'Content-Security-Policy',
+    "default-src 'self'; script-src 'self' 'unsafe-inline' https://kite.zerodha.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https:; connect-src 'self' https: wss:; frame-ancestors 'none'; object-src 'none';"
+  );
+  if (req.secure || req.headers['x-forwarded-proto'] === 'https') {
+    res.setHeader('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload');
+  }
   next();
 });
 app.use(cors({
@@ -65,6 +90,12 @@ app.use(cors({
 }));
 app.use(express.json({ limit: '256kb' }));
 app.use(express.urlencoded({ extended: true, limit: '256kb' }));
+app.use((req, res, next) => {
+  if (req.body) stripDangerousKeys(req.body);
+  if (req.query) stripDangerousKeys(req.query);
+  if (req.params) stripDangerousKeys(req.params);
+  next();
+});
 
 // Built-in gzip compression for API JSON responses > 1KB (cuts payload size by 70-85%)
 app.use((req, res, next) => {
@@ -1987,6 +2018,25 @@ app.post('/api/user/paper-plan', authenticateToken, async (req, res) => {
     const cfg = await mongoDao.getSetting('pricing_config', DEFAULT_PRICING_CONFIG);
     const plans = Array.isArray(cfg?.plans) && cfg.plans.length > 0 ? cfg.plans : DEFAULT_PRICING_CONFIG.plans;
     const matched = plans.find((p) => String(p.name || '').trim().toUpperCase() === planName) || plans[0];
+    const planPrice = Number(matched?.price || 0);
+
+    // Prevent free self-activation of paid virtual-capital tiers without verified payment signature
+    if (planPrice > 0) {
+      const paymentSecret = process.env.PAYMENT_WEBHOOK_SECRET || '';
+      const paymentRef = String(req.body?.paymentRef || '').trim();
+      const paymentSig = String(req.body?.paymentSignature || '').trim();
+      const expectedSig = paymentSecret && paymentRef
+        ? crypto.createHmac('sha256', paymentSecret).update(`${req.user.id}:${matched.name}:${paymentRef}`).digest('hex')
+        : '';
+      const isVerifiedPayment = Boolean(expectedSig && paymentSig && crypto.timingSafeEqual(Buffer.from(paymentSig), Buffer.from(expectedSig)));
+      if (!isVerifiedPayment) {
+        return res.status(402).json({
+          error: `${matched.name} (₹${planPrice}) requires payment verification or admin activation. You can activate the free Base Plan anytime.`,
+          requiresPayment: true,
+        });
+      }
+    }
+
     const virtualCash = resolvePlanVirtualCash(matched);
 
     const updatedUser = await mongoDao.updateUserPaperPlan(req.user.id, matched.name, virtualCash);
@@ -2026,7 +2076,7 @@ app.delete('/api/user/orders', authenticateToken, async (req, res) => {
 // KITE PUBLISHER CONFIG (AUTHENTICATED)
 // -------------------------------------------------------------
 app.get('/api/config/kite', authenticateToken, async (req, res) => {
-  const key = await mongoDao.getSetting('kite_api_key', process.env.KITE_API_KEY || 'pplopxdr29w7pa6u');
+  const key = await mongoDao.getSetting('kite_api_key', process.env.KITE_API_KEY || '');
   res.json({
     kite_api_key: key,
     isConfigured: Boolean(key && key.trim().length > 0)

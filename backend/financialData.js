@@ -39,6 +39,9 @@ async function _getCompanyFinancialsInternal(sym, eodhdApiKey = process.env.EODH
           if (liveQ && liveQ.price) {
             q = {
               symbol: sym,
+              yahooSymbol: liveQ.yahooSymbol,
+              kiteSymbol: liveQ.kiteSymbol,
+              kiteExchange: liveQ.kiteExchange,
               token: info.token,
               name: sym === 'TATAMOTORS' ? 'Tata Motors Limited' : (liveQ.name || info.name),
               exchange: liveQ.exchange || info.exchange,

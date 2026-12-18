@@ -149,13 +149,6 @@ export default function KiteSettingsModal() {
 
             <div className="flex items-center space-x-3 pt-2">
               <button
-                type="button"
-                onClick={() => setInputKey('pplopxdr29w7pa6u')}
-                className="px-4 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-2xl text-xs font-bold transition-colors"
-              >
-                Use Default Key
-              </button>
-              <button
                 type="submit"
                 disabled={loading}
                 className="flex-1 py-3 bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 text-white rounded-2xl text-xs font-bold shadow-md shadow-violet-500/20 transition-all"

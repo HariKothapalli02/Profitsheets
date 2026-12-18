@@ -55,12 +55,41 @@ export const SYMBOL_ALIASES = {
   'TATA-MOTORS': 'TMCV.NS',
   'TMCV': 'TMCV.NS',
   'TMPV': 'TMPV.NS',
+  'ZOMATO': 'ETERNAL.NS',
+  'LTI': 'LTIM.NS',
+  'MOTHERSUMI': 'MOTHERSON.NS',
+  'ADANITRANS': 'ADANIENSOL.NS',
+  'MCDOWELL-N': 'UNITDSPR.NS',
+  'SRTRANSFIN': 'SHRIRAMFIN.NS',
+  'CADILAHC': 'ZYDUSLIFE.NS',
+  'INFRATEL': 'INDUSTOWER.NS',
+  'AMARAJABAT': 'ARE&M.NS',
+  'GMRINFRA': 'GMRAIRPORT.NS',
+  'IBULHSGFIN': 'SAMMAANCAP.NS',
+  'UJJIVAN': 'UJJIVANSFB.NS',
+  'HDFC': 'HDFCBANK.NS',
+  'L&TFH': 'LTF.NS',
   'LALITHAA': 'LALITHAA.BO',
   'SANDUR': 'SANDUMA.BO',
   'SANDURMANGANESE': 'SANDUMA.BO',
   'SANDUMA': 'SANDUMA.BO',
   'SBCL': 'SBCL.BO'
 };
+
+export function resolveKiteFromYahoo(symbol, yahooSymbol, exchange) {
+  const cleanSym = String(symbol || '').trim().toUpperCase().replace(/\.(NS|BO)$/i, '');
+  const ySym = String(yahooSymbol || '').trim().toUpperCase();
+  if (ySym.endsWith('.BO')) {
+    return { kiteSymbol: ySym.slice(0, -3), kiteExchange: 'BSE' };
+  }
+  if (ySym.endsWith('.NS')) {
+    return { kiteSymbol: ySym.slice(0, -3), kiteExchange: 'NSE' };
+  }
+  return {
+    kiteSymbol: cleanSym,
+    kiteExchange: String(exchange || '').toUpperCase() === 'BSE' ? 'BSE' : 'NSE',
+  };
+}
 
 export const KNOWN_PRICES = {
   'TATAMOTORS': { price: 456.75, name: 'Tata Motors Limited', exchange: 'NSE', sector: 'Automobile', marketCap: 1680000000000, high52: 1179.0, low52: 430.0 },
@@ -126,9 +155,14 @@ export function generateFallbackQuote(cleanSym) {
   let displayName = known?.name || `${cleanSym} Limited`;
   if (cleanSym === 'TATAMOTORS') displayName = 'Tata Motors Limited';
 
+  const fallbackYahoo = SYMBOL_ALIASES[cleanSym] || `${cleanSym}.${isIndian ? 'NS' : 'US'}`;
+  const kiteResolved = resolveKiteFromYahoo(cleanSym, fallbackYahoo, known?.exchange);
+
   return {
     symbol: cleanSym,
-    yahooSymbol: `${cleanSym}.${isIndian ? 'NS' : 'US'}`,
+    yahooSymbol: fallbackYahoo,
+    kiteSymbol: kiteResolved.kiteSymbol,
+    kiteExchange: kiteResolved.kiteExchange,
     name: displayName,
     exchange: isIndian ? (known?.exchange || 'NSE') : 'US',
     currency,
@@ -293,9 +327,12 @@ async function _fetchLiveQuoteInternal(symbol, cleanSym) {
           let displayName = meta.shortName || meta.longName || match?.name || cleanSym;
           if (cleanSym === 'TATAMOTORS') displayName = 'Tata Motors Limited';
 
+          const kiteResolved = resolveKiteFromYahoo(cleanSym, cand, match?.exchange);
           const quote = {
             symbol: cleanSym,
             yahooSymbol: cand,
+            kiteSymbol: kiteResolved.kiteSymbol,
+            kiteExchange: kiteResolved.kiteExchange,
             name: displayName,
             exchange: isIndian ? (cand.endsWith('.BO') ? 'BSE' : 'NSE') : (meta.exchangeName || 'US'),
             currency: isIndian ? 'INR' : (meta.currency || 'USD'),

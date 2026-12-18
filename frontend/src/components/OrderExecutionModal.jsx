@@ -25,6 +25,7 @@ import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import { useKite } from '../context/KiteContext';
 import { computeHoldingsFromOrders } from '../utils/holdings';
+import { resolveKiteInstrument } from '../utils/kiteInstrument';
 
 // Helper: Detect live Indian market session (09:15 AM - 03:30 PM IST, Monday - Friday)
 export const getIndianMarketSession = () => {
@@ -128,11 +129,12 @@ export default function OrderExecutionModal({
         stock.quoteType === 'ETF' ||
         /(BEES|GOLD|SILVER|ETF|LIQUID)$/i.test(symUpper);
       const nextMode = paperOnly ? 'DEMO' : kiteOnly ? 'ZERODHA' : (!stockIsIndian ? 'DEMO' : 'ZERODHA');
+      const kiteInst = resolveKiteInstrument(stock);
       setAction(initialAction || 'BUY');
       setExecutionMode(nextMode);
       setConfirmingDemo(false);
       setProduct('CNC');
-      setExchange(stockIsIndian ? (stock.exchange === 'BSE' ? 'BSE' : 'NSE') : (stock.exchange || 'NASDAQ'));
+      setExchange(kiteInst.exchange);
       setOrderType(nextMode === 'ZERODHA' && isEtf ? 'LIMIT' : 'MARKET');
       setQuantity(1);
       setCustomPrice(Number(freshPrice.toFixed(2)));
@@ -267,9 +269,16 @@ export default function OrderExecutionModal({
   };
 
   const dispatchKiteBasket = (orderTag, targetWindowName = '_self') => {
-    const rawKey = (kiteApiKey || '').trim();
-    // Default to the registered Zerodha Kite App Key (or custom configured key)
-    const activeKey = rawKey || 'pplopxdr29w7pa6u';
+    const activeKey = (kiteApiKey || '').trim();
+    if (!activeKey) {
+      setFeedback({ type: 'error', msg: 'Zerodha Kite API key is not configured. Please set it in Kite Settings or backend .env.' });
+      return false;
+    }
+    const kiteInst = resolveKiteInstrument(stock, exchange);
+    if (!kiteInst.isIndian) {
+      setFeedback({ type: 'error', msg: 'Zerodha Kite only supports NSE/BSE Indian stocks. Use Paper Trading for global stocks.' });
+      return false;
+    }
 
     try {
       const form = document.createElement('form');
@@ -297,8 +306,8 @@ export default function OrderExecutionModal({
       // Automatically assign 'amo' when Indian markets are closed, and 'regular' during market hours
       const basketItem = {
         variety: marketSession.variety,
-        tradingsymbol: (stock.symbol || 'STOCK').toUpperCase(),
-        exchange: exchange.toUpperCase(),
+        tradingsymbol: kiteInst.tradingsymbol,
+        exchange: kiteInst.exchange,
         transaction_type: action.toUpperCase(),
         order_type: orderType.toUpperCase(),
         quantity: Number(quantity),
