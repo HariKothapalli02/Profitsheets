@@ -174,7 +174,7 @@ export default function HomePage() {
             if (Array.isArray(batchRes.data?.stocks) && batchRes.data.stocks.length > 0) {
               setHorizonCards(batchRes.data.stocks);
             }
-          } catch (_) {}
+          } catch (_) { }
         }
       }
     } catch (err) {
@@ -219,9 +219,9 @@ export default function HomePage() {
       const isVirtualOrder = (o) =>
         Boolean(
           o.isDemo ||
-            (o.broker &&
-              (o.broker.toLowerCase().includes('demo') ||
-                o.broker.toLowerCase().includes('virtual')))
+          (o.broker &&
+            (o.broker.toLowerCase().includes('demo') ||
+              o.broker.toLowerCase().includes('virtual')))
         );
 
       const pending = orders.filter(
@@ -242,7 +242,7 @@ export default function HomePage() {
           symbols: baseHoldings.map(h => h.symbol)
         });
         enriched = enrichHoldingsWithQuotes(baseHoldings, batchRes.data?.stocks || []);
-      } catch (_) {}
+      } catch (_) { }
 
       setBoughtStocks(enriched);
       const totalCurVal = enriched.reduce((sum, h) => sum + h.currentValue, 0);
@@ -429,9 +429,8 @@ export default function HomePage() {
                     <div
                       key={i}
                       onClick={() => isClickable && handleSelectCompany(idx.navSymbol)}
-                      className={`flex items-center gap-2 shrink-0 px-3.5 sm:px-5 border-r border-black/[0.08] ${
-                        isClickable ? 'cursor-pointer hover:bg-neutral-50 transition-colors' : ''
-                      }`}
+                      className={`flex items-center gap-2 shrink-0 px-3.5 sm:px-5 border-r border-black/[0.08] ${isClickable ? 'cursor-pointer hover:bg-neutral-50 transition-colors' : ''
+                        }`}
                     >
                       <span className="text-[11px] sm:text-xs font-semibold text-neutral-800 whitespace-nowrap">
                         {idx.symbol}
@@ -454,8 +453,8 @@ export default function HomePage() {
       {/* Kite Status Notification Banner */}
       {kiteStatusNotice && (
         <div className={`p-4 sm:p-5 rounded-xl border flex items-start justify-between ${kiteStatusNotice.type === 'cancelled'
-            ? 'bg-amber-50 border-amber-200 text-amber-900'
-            : 'bg-emerald-50 border-emerald-200 text-emerald-900'
+          ? 'bg-amber-50 border-amber-200 text-amber-900'
+          : 'bg-emerald-50 border-emerald-200 text-emerald-900'
           }`}>
           <div>
             <h4 className="text-sm font-semibold">{kiteStatusNotice.title}</h4>
@@ -639,14 +638,13 @@ export default function HomePage() {
                 </div>
               </div>
 
-              <div className={`grid grid-cols-1 gap-3 sm:gap-3.5 ${
-                horizonCards.length === 1 ? 'sm:grid-cols-1 max-w-sm' :
-                horizonCards.length === 2 ? 'sm:grid-cols-2' :
-                horizonCards.length === 3 ? 'sm:grid-cols-3' :
-                horizonCards.length === 5 ? 'sm:grid-cols-3 lg:grid-cols-5' :
-                horizonCards.length === 6 ? 'sm:grid-cols-3' :
-                'sm:grid-cols-4'
-              }`}>
+              <div className={`grid grid-cols-1 gap-3 sm:gap-3.5 ${horizonCards.length === 1 ? 'sm:grid-cols-1 max-w-sm' :
+                  horizonCards.length === 2 ? 'sm:grid-cols-2' :
+                    horizonCards.length === 3 ? 'sm:grid-cols-3' :
+                      horizonCards.length === 5 ? 'sm:grid-cols-3 lg:grid-cols-5' :
+                        horizonCards.length === 6 ? 'sm:grid-cols-3' :
+                          'sm:grid-cols-4'
+                }`}>
                 {horizonCards.map((stock, idx) => {
                   const sym = stock.symbol || stock.sym;
                   const price = stock.currentPrice;
@@ -682,11 +680,10 @@ export default function HomePage() {
                           {barHeights.map((h, bIdx) => (
                             <span
                               key={bIdx}
-                              className={`w-1.5 rounded-t-sm transition-opacity ${
-                                isUp
+                              className={`w-1.5 rounded-t-sm transition-opacity ${isUp
                                   ? bIdx === barHeights.length - 1 ? 'bg-[#009973]' : 'bg-[#009973]/35'
                                   : bIdx === barHeights.length - 1 ? 'bg-[#dc2626]' : 'bg-[#dc2626]/35'
-                              }`}
+                                }`}
                               style={{ height: `${h}%` }}
                             />
                           ))}
@@ -705,9 +702,8 @@ export default function HomePage() {
                           <span className="text-neutral-400 group-hover:text-[#009973] transition-colors">
                             Screen →
                           </span>
-                          <span className={`font-mono font-semibold tabular-nums ${
-                            isUp ? 'text-[#009973]' : 'text-[#dc2626]'
-                          }`}>
+                          <span className={`font-mono font-semibold tabular-nums ${isUp ? 'text-[#009973]' : 'text-[#dc2626]'
+                            }`}>
                             {price !== null && price !== undefined ? `${isUp ? '+' : ''}${chgPct.toFixed(2)}%` : '...'}
                           </span>
                         </div>
@@ -922,7 +918,7 @@ export default function HomePage() {
       })()}
 
       {/* Ad Slot: Mid-Feed Billboard */}
-      <GoogleAdSlot variant="billboard" slotLabel="Market Overview Sponsor" className="px-3 sm:px-0" />
+      <GoogleAdSlot variant="billboard" adSlot="4598923859" slotLabel="Market Overview Sponsor" className="px-3 sm:px-0" />
 
       {/* 4. LIVE MARKET MOVERS (Direct Section Header + Cards on Canvas) */}
       <section className="reveal-init space-y-3">
@@ -1096,58 +1092,170 @@ export default function HomePage() {
 
         {/* Desktop Stock List / Grid View Content */}
         <div className="hidden sm:block">
-        {stockViewMode === 'LIST' ? (
-          /* High-Density List View */
-          <div className="space-y-3">
-            <div className="bg-white rounded-xl border border-black/[0.08] divide-y divide-neutral-100 overflow-hidden">
-              {popularLoading && filteredPopular.length === 0 ? (
-                [1, 2, 3, 4].map(n => (
-                  <div key={n} className="p-4 flex items-center justify-between gap-4">
-                    <div className="space-y-1.5">
-                      <Skeleton className="h-4 w-28 rounded" />
-                      <Skeleton className="h-3 w-44 rounded" subtle />
+          {stockViewMode === 'LIST' ? (
+            /* High-Density List View */
+            <div className="space-y-3">
+              <div className="bg-white rounded-xl border border-black/[0.08] divide-y divide-neutral-100 overflow-hidden">
+                {popularLoading && filteredPopular.length === 0 ? (
+                  [1, 2, 3, 4].map(n => (
+                    <div key={n} className="p-4 flex items-center justify-between gap-4">
+                      <div className="space-y-1.5">
+                        <Skeleton className="h-4 w-28 rounded" />
+                        <Skeleton className="h-3 w-44 rounded" subtle />
+                      </div>
+                      <div className="space-y-1.5 text-right">
+                        <Skeleton className="h-4 w-20 rounded ml-auto" />
+                        <Skeleton className="h-4 w-14 rounded ml-auto" subtle />
+                      </div>
                     </div>
-                    <div className="space-y-1.5 text-right">
-                      <Skeleton className="h-4 w-20 rounded ml-auto" />
-                      <Skeleton className="h-4 w-14 rounded ml-auto" subtle />
+                  ))
+                ) : (
+                  filteredPopular.map((stock, i) => {
+                    const isPositive = (stock.changePercent || 0) >= 0;
+                    const isIndianStock = stock.exchange === 'NSE' || stock.exchange === 'BSE' || stock.currency === 'INR' || (!['AAPL', 'NVDA', 'MSFT', 'TSLA', 'GOOGL', 'AMZN', 'META'].includes(stock.symbol?.toUpperCase()));
+                    const cardCurrencySymbol = stock.currencySymbol || (isIndianStock ? '₹' : '$');
+                    const isUSD = cardCurrencySymbol === '$';
+                    const hiddenOnMobile = !showAllMoversMobile && i >= 4;
+
+                    return (
+                      <div
+                        key={i}
+                        onClick={() => handleSelectCompany(stock.symbol)}
+                        className={`${hiddenOnMobile ? 'hidden sm:flex' : 'flex'} p-4 hover:bg-neutral-50 transition-colors cursor-pointer items-center justify-between gap-4 group min-h-[60px]`}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <span className="font-semibold text-neutral-900 text-sm sm:text-base group-hover:text-[#009973] transition-colors">
+                              {stock.symbol}
+                            </span>
+                            <span className="hidden sm:inline text-xs px-2 py-0.5 rounded-md bg-neutral-100 text-neutral-500">
+                              {stock.exchange || 'NSE'}
+                            </span>
+                          </div>
+                          <p className="text-xs sm:text-[13px] text-neutral-500 truncate mt-0.5" title={stock.name}>
+                            {stock.name || stock.symbol}
+                          </p>
+                        </div>
+
+                        <div className="text-right shrink-0 font-mono">
+                          <span className="text-sm sm:text-base font-semibold text-neutral-900 block tabular-nums">
+                            {cardCurrencySymbol}{Number(stock.price || 0).toLocaleString(isUSD ? 'en-US' : 'en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </span>
+                          <span className={`inline-flex items-center text-xs font-semibold px-2 py-0.5 rounded-md mt-1 tabular-nums ${isPositive ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
+                            }`}>
+                            {isPositive ? '+' : ''}{Number(stock.changePercent || 0).toFixed(2)}%
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+              {filteredPopular.length > 4 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllMoversMobile((prev) => !prev)}
+                  className="sm:hidden w-full min-h-[44px] py-2.5 rounded-xl bg-white border border-black/[0.08] text-sm font-medium text-neutral-700 hover:bg-neutral-50 transition-colors cursor-pointer"
+                >
+                  {showAllMoversMobile ? 'Show fewer stocks' : `View all ${filteredPopular.length} stocks`}
+                </button>
+              )}
+            </div>
+          ) : (
+            /* Card Grid View with Enhanced Legibility */
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
+              {popularLoading && filteredPopular.length === 0 ? (
+                [1, 2, 3, 4, 5, 6, 7, 8].map(n => (
+                  <div key={n} className="h-40 rounded-xl bg-white border border-black/[0.08] p-3.5 flex flex-col justify-between">
+                    <div className="flex items-start justify-between">
+                      <div className="space-y-1.5">
+                        <Skeleton className="h-4 w-20 rounded" />
+                        <Skeleton className="h-3 w-28 rounded" subtle />
+                      </div>
+                      <Skeleton className="h-5 w-14 rounded-md" />
+                    </div>
+                    <div className="space-y-2">
+                      <Skeleton className="h-5 w-24 rounded" />
+                      <Skeleton className="h-1.5 w-full rounded-full" subtle />
+                    </div>
+                    <div className="flex justify-between pt-1">
+                      <Skeleton className="h-3 w-16 rounded" subtle />
+                      <Skeleton className="h-3 w-14 rounded" />
                     </div>
                   </div>
                 ))
               ) : (
                 filteredPopular.map((stock, i) => {
                   const isPositive = (stock.changePercent || 0) >= 0;
+                  const range = Math.max((stock.high || stock.price) - (stock.low || stock.price), 0.01);
+                  const posPct = Math.max(0, Math.min(100, (((stock.price - (stock.low || stock.price)) / range) * 100)));
                   const isIndianStock = stock.exchange === 'NSE' || stock.exchange === 'BSE' || stock.currency === 'INR' || (!['AAPL', 'NVDA', 'MSFT', 'TSLA', 'GOOGL', 'AMZN', 'META'].includes(stock.symbol?.toUpperCase()));
                   const cardCurrencySymbol = stock.currencySymbol || (isIndianStock ? '₹' : '$');
                   const isUSD = cardCurrencySymbol === '$';
-                  const hiddenOnMobile = !showAllMoversMobile && i >= 4;
 
                   return (
                     <div
                       key={i}
                       onClick={() => handleSelectCompany(stock.symbol)}
-                      className={`${hiddenOnMobile ? 'hidden sm:flex' : 'flex'} p-4 hover:bg-neutral-50 transition-colors cursor-pointer items-center justify-between gap-4 group min-h-[60px]`}
+                      className="bg-white hover:bg-[#fafafa] rounded-xl border border-black/[0.08] hover:border-black/[0.16] p-4 sm:p-5 transition-colors cursor-pointer flex flex-col justify-between space-y-3 group"
                     >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <span className="font-semibold text-neutral-900 text-sm sm:text-base group-hover:text-[#009973] transition-colors">
-                            {stock.symbol}
-                          </span>
-                          <span className="hidden sm:inline text-xs px-2 py-0.5 rounded-md bg-neutral-100 text-neutral-500">
-                            {stock.exchange || 'NSE'}
+                      <div>
+                        {/* Header: Symbol & Sector */}
+                        <div className="flex items-center justify-between pb-1.5">
+                          <div className="flex items-center space-x-2">
+                            <span className="font-mono font-semibold text-neutral-900 text-sm sm:text-base group-hover:text-[#009973] transition-colors">
+                              {stock.symbol}
+                            </span>
+                            <span className="text-xs font-mono px-2 py-0.5 rounded-md bg-neutral-100 text-neutral-600">
+                              {stock.exchange || 'NSE'}
+                            </span>
+                          </div>
+                          <span className={`text-xs font-mono font-semibold inline-flex items-center px-2 py-0.5 rounded-md ${isPositive ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60' : 'bg-rose-50 text-rose-700 border border-rose-200/60'
+                            }`}>
+                            {isPositive ? '+' : ''}{Number(stock.changePercent || 0).toFixed(2)}%
                           </span>
                         </div>
-                        <p className="text-xs sm:text-[13px] text-neutral-500 truncate mt-0.5" title={stock.name}>
+
+                        <p className="text-xs sm:text-[13px] text-neutral-500 truncate" title={stock.name}>
                           {stock.name || stock.symbol}
                         </p>
                       </div>
 
-                      <div className="text-right shrink-0 font-mono">
-                        <span className="text-sm sm:text-base font-semibold text-neutral-900 block tabular-nums">
-                          {cardCurrencySymbol}{Number(stock.price || 0).toLocaleString(isUSD ? 'en-US' : 'en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      {/* Price & Intraday Range Indicator */}
+                      <div className="space-y-2">
+                        <div className="flex items-baseline justify-between font-mono">
+                          <span className="text-lg sm:text-xl font-semibold text-neutral-900 tabular-nums">
+                            {cardCurrencySymbol}{Number(stock.price || 0).toLocaleString(isUSD ? 'en-US' : 'en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </span>
+                          <span className="text-xs text-neutral-400">
+                            Vol: {stock.volume >= 10000000 ? `${(stock.volume / 10000000).toFixed(1)}Cr` : stock.volume >= 100000 ? `${(stock.volume / 100000).toFixed(1)}L` : String(stock.volume || 0)}
+                          </span>
+                        </div>
+
+                        {/* Day's Range Visual Bar */}
+                        <div className="space-y-1.5">
+                          <div className="h-1.5 bg-neutral-100 rounded-full overflow-hidden relative">
+                            <div
+                              className={`h-full rounded-full ${isPositive ? 'bg-emerald-500' : 'bg-rose-500'}`}
+                              style={{ width: `${posPct}%` }}
+                            />
+                          </div>
+                          <div className="flex items-center justify-between text-xs font-mono font-medium text-neutral-500">
+                            <span>L: {cardCurrencySymbol}{Number(stock.low || stock.price).toFixed(1)}</span>
+                            <span className="text-neutral-400 text-[11px] font-sans">Day range</span>
+                            <span>H: {cardCurrencySymbol}{Number(stock.high || stock.price).toFixed(1)}</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Footer Action */}
+                      <div className="pt-2.5 border-t border-black/[0.06] flex items-center justify-between text-xs sm:text-[13px]">
+                        <span className="text-neutral-500 font-mono text-xs">
+                          {stock.fiftyTwoWeekHigh ? `52W H: ${cardCurrencySymbol}${stock.fiftyTwoWeekHigh}` : stock.sector || 'Equities'}
                         </span>
-                        <span className={`inline-flex items-center text-xs font-semibold px-2 py-0.5 rounded-md mt-1 tabular-nums ${isPositive ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
-                          }`}>
-                          {isPositive ? '+' : ''}{Number(stock.changePercent || 0).toFixed(2)}%
+                        <span className="text-[#009973] font-semibold flex items-center gap-0.5">
+                          <span>Analyze</span>
+                          <ChevronRight className="w-4 h-4" />
                         </span>
                       </div>
                     </div>
@@ -1155,126 +1263,14 @@ export default function HomePage() {
                 })
               )}
             </div>
-            {filteredPopular.length > 4 && (
-              <button
-                type="button"
-                onClick={() => setShowAllMoversMobile((prev) => !prev)}
-                className="sm:hidden w-full min-h-[44px] py-2.5 rounded-xl bg-white border border-black/[0.08] text-sm font-medium text-neutral-700 hover:bg-neutral-50 transition-colors cursor-pointer"
-              >
-                {showAllMoversMobile ? 'Show fewer stocks' : `View all ${filteredPopular.length} stocks`}
-              </button>
-            )}
-          </div>
-        ) : (
-          /* Card Grid View with Enhanced Legibility */
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
-            {popularLoading && filteredPopular.length === 0 ? (
-              [1, 2, 3, 4, 5, 6, 7, 8].map(n => (
-                <div key={n} className="h-40 rounded-xl bg-white border border-black/[0.08] p-3.5 flex flex-col justify-between">
-                  <div className="flex items-start justify-between">
-                    <div className="space-y-1.5">
-                      <Skeleton className="h-4 w-20 rounded" />
-                      <Skeleton className="h-3 w-28 rounded" subtle />
-                    </div>
-                    <Skeleton className="h-5 w-14 rounded-md" />
-                  </div>
-                  <div className="space-y-2">
-                    <Skeleton className="h-5 w-24 rounded" />
-                    <Skeleton className="h-1.5 w-full rounded-full" subtle />
-                  </div>
-                  <div className="flex justify-between pt-1">
-                    <Skeleton className="h-3 w-16 rounded" subtle />
-                    <Skeleton className="h-3 w-14 rounded" />
-                  </div>
-                </div>
-              ))
-            ) : (
-              filteredPopular.map((stock, i) => {
-                const isPositive = (stock.changePercent || 0) >= 0;
-                const range = Math.max((stock.high || stock.price) - (stock.low || stock.price), 0.01);
-                const posPct = Math.max(0, Math.min(100, (((stock.price - (stock.low || stock.price)) / range) * 100)));
-                const isIndianStock = stock.exchange === 'NSE' || stock.exchange === 'BSE' || stock.currency === 'INR' || (!['AAPL', 'NVDA', 'MSFT', 'TSLA', 'GOOGL', 'AMZN', 'META'].includes(stock.symbol?.toUpperCase()));
-                const cardCurrencySymbol = stock.currencySymbol || (isIndianStock ? '₹' : '$');
-                const isUSD = cardCurrencySymbol === '$';
-
-                return (
-                  <div
-                    key={i}
-                    onClick={() => handleSelectCompany(stock.symbol)}
-                    className="bg-white hover:bg-[#fafafa] rounded-xl border border-black/[0.08] hover:border-black/[0.16] p-4 sm:p-5 transition-colors cursor-pointer flex flex-col justify-between space-y-3 group"
-                  >
-                    <div>
-                      {/* Header: Symbol & Sector */}
-                      <div className="flex items-center justify-between pb-1.5">
-                        <div className="flex items-center space-x-2">
-                          <span className="font-mono font-semibold text-neutral-900 text-sm sm:text-base group-hover:text-[#009973] transition-colors">
-                            {stock.symbol}
-                          </span>
-                          <span className="text-xs font-mono px-2 py-0.5 rounded-md bg-neutral-100 text-neutral-600">
-                            {stock.exchange || 'NSE'}
-                          </span>
-                        </div>
-                        <span className={`text-xs font-mono font-semibold inline-flex items-center px-2 py-0.5 rounded-md ${isPositive ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60' : 'bg-rose-50 text-rose-700 border border-rose-200/60'
-                          }`}>
-                          {isPositive ? '+' : ''}{Number(stock.changePercent || 0).toFixed(2)}%
-                        </span>
-                      </div>
-
-                      <p className="text-xs sm:text-[13px] text-neutral-500 truncate" title={stock.name}>
-                        {stock.name || stock.symbol}
-                      </p>
-                    </div>
-
-                    {/* Price & Intraday Range Indicator */}
-                    <div className="space-y-2">
-                      <div className="flex items-baseline justify-between font-mono">
-                        <span className="text-lg sm:text-xl font-semibold text-neutral-900 tabular-nums">
-                          {cardCurrencySymbol}{Number(stock.price || 0).toLocaleString(isUSD ? 'en-US' : 'en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                        </span>
-                        <span className="text-xs text-neutral-400">
-                          Vol: {stock.volume >= 10000000 ? `${(stock.volume / 10000000).toFixed(1)}Cr` : stock.volume >= 100000 ? `${(stock.volume / 100000).toFixed(1)}L` : String(stock.volume || 0)}
-                        </span>
-                      </div>
-
-                      {/* Day's Range Visual Bar */}
-                      <div className="space-y-1.5">
-                        <div className="h-1.5 bg-neutral-100 rounded-full overflow-hidden relative">
-                          <div
-                            className={`h-full rounded-full ${isPositive ? 'bg-emerald-500' : 'bg-rose-500'}`}
-                            style={{ width: `${posPct}%` }}
-                          />
-                        </div>
-                        <div className="flex items-center justify-between text-xs font-mono font-medium text-neutral-500">
-                          <span>L: {cardCurrencySymbol}{Number(stock.low || stock.price).toFixed(1)}</span>
-                          <span className="text-neutral-400 text-[11px] font-sans">Day range</span>
-                          <span>H: {cardCurrencySymbol}{Number(stock.high || stock.price).toFixed(1)}</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Footer Action */}
-                    <div className="pt-2.5 border-t border-black/[0.06] flex items-center justify-between text-xs sm:text-[13px]">
-                      <span className="text-neutral-500 font-mono text-xs">
-                        {stock.fiftyTwoWeekHigh ? `52W H: ${cardCurrencySymbol}${stock.fiftyTwoWeekHigh}` : stock.sector || 'Equities'}
-                      </span>
-                      <span className="text-[#009973] font-semibold flex items-center gap-0.5">
-                        <span>Analyze</span>
-                        <ChevronRight className="w-4 h-4" />
-                      </span>
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        )}
+          )}
         </div>
       </section>
 
       {/* Ad Slots: Dual Medium Rectangles (Desktop) / Single Rectangle (Mobile) */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 px-3 sm:px-0">
-        <GoogleAdSlot variant="rectangle" slotLabel="Featured Broker / Market Sponsor" />
-        <GoogleAdSlot variant="rectangle" slotLabel="Portfolio Analytics Sponsor" className="hidden md:flex" />
+        <GoogleAdSlot variant="rectangle" adSlot="6303077718" slotLabel="Featured Broker / Market Sponsor" />
+        <GoogleAdSlot variant="rectangle" adSlot="7506474019" slotLabel="Portfolio Analytics Sponsor" className="hidden md:flex" />
       </div>
 
       {/* 5. INDICES & CONSTITUENT COMPANIES BOARD */}

@@ -194,6 +194,7 @@ export default function App() {
         {!isStandaloneRoute && (
           <GoogleAdSlot
             variant="leaderboard"
+            adSlot="2451942518"
             slotLabel="Top Banner Advertisement"
             className="py-1 sm:pb-2 px-3 sm:px-0"
           />
