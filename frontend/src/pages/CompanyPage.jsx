@@ -371,23 +371,23 @@ export default function CompanyPage() {
   const isUSD = currencySymbol === '$';
 
   return (
-    <div className="space-y-0 sm:space-y-4 w-full max-w-[1720px] mx-auto pb-6 md:pb-8 font-sans">
+    <div className="space-y-2 sm:space-y-3 w-full max-w-[1720px] mx-auto pb-4 md:pb-6 font-sans">
 
       {/* 1. TOP HEADER & LIVE EXCHANGE TICK CARD */}
-      <div className="reveal-init bg-white sm:rounded-2xl border-b sm:border border-black/[0.08] px-4 py-4 sm:p-7 space-y-4 sm:space-y-5">
+      <div className="reveal-init bg-white sm:rounded-2xl border-b sm:border border-black/[0.08] px-3 py-3 sm:p-4 space-y-2.5 sm:space-y-3">
 
         {/* Main Header Container */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6 pb-4 sm:pb-6 border-b border-black/[0.06]">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 sm:gap-4 pb-2.5 sm:pb-3 border-b border-black/[0.06]">
 
           {/* Left Column: Identity & Badges */}
-          <div className="flex items-start space-x-3.5 sm:space-x-4 min-w-0">
-            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-[#fafafa] border border-black/[0.08] text-neutral-900 flex items-center justify-center font-semibold text-base sm:text-lg shrink-0 select-none">
+          <div className="flex items-start space-x-3 min-w-0">
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-[#fafafa] border border-black/[0.08] text-neutral-900 flex items-center justify-center font-semibold text-sm sm:text-base shrink-0 select-none">
               {data.symbol === 'RELIANCE' ? '₹' : (data.symbol === 'NVDA' ? '$' : data.symbol.substring(0, 2))}
             </div>
 
             <div className="space-y-1.5 min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="font-display text-xl sm:text-3xl lg:text-[34px] font-bold text-neutral-900 tracking-tight leading-tight">
+                <h1 className="font-display text-xl sm:text-2xl lg:text-[28px] font-bold text-neutral-900 tracking-tight leading-tight">
                   {data.name}
                 </h1>
                 <span className="text-xs sm:text-sm font-semibold text-neutral-600 bg-neutral-100 px-2.5 py-0.5 rounded-lg border border-black/[0.06]">
@@ -438,7 +438,7 @@ export default function CompanyPage() {
             <div className="flex items-center justify-between sm:justify-end gap-3.5 w-full sm:w-auto">
               <div className="text-left sm:text-right">
                 <div className="flex items-baseline sm:justify-end gap-2 font-mono">
-                  <span className="text-2xl sm:text-3xl lg:text-4xl font-semibold text-neutral-900 tracking-tight tabular-nums">
+                  <span className="text-xl sm:text-2xl lg:text-3xl font-semibold text-neutral-900 tracking-tight tabular-nums">
                     {currencySymbol}{Number(data.currentPrice).toLocaleString(isUSD ? 'en-US' : 'en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </span>
                   <span className={`inline-flex items-center gap-0.5 text-xs sm:text-sm font-semibold px-2.5 py-0.5 rounded-lg tabular-nums ${isPositive
@@ -502,41 +502,113 @@ export default function CompanyPage() {
         </div>
 
         {/* 2. KEY STATS MATRIX */}
-        <div className="reveal-init stagger-1 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-0.5">
-          <div className="bg-[#fafafa] hover:bg-neutral-100/70 p-3.5 rounded-xl border border-black/[0.06] transition-colors">
-            <span className="text-xs font-medium text-neutral-500 block truncate">Market cap</span>
-            <p className="font-mono font-semibold text-neutral-900 text-sm sm:text-base mt-1 tabular-nums truncate">{data.marketCap || '-'}</p>
+        <div className="reveal-init stagger-1 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 pt-0.5">
+          <div className="bg-[#fafafa] hover:bg-neutral-100/70 p-2.5 rounded-xl border border-black/[0.06] transition-colors">
+            <span className="text-xs sm:text-[13px] font-semibold text-neutral-600 block truncate">Market cap</span>
+            <p className="font-mono font-bold text-neutral-900 text-base sm:text-lg mt-0.5 tabular-nums truncate">{data.marketCap || '-'}</p>
           </div>
 
-          <div className="bg-[#fafafa] hover:bg-neutral-100/70 p-3.5 rounded-xl border border-black/[0.06] transition-colors">
-            <span className="text-xs font-medium text-neutral-500 block truncate">Stock P/E</span>
-            <p className="font-mono font-semibold text-neutral-900 text-sm sm:text-base mt-1 tabular-nums truncate">{data.stockPE || '24.5'}</p>
+          <div className="bg-[#fafafa] hover:bg-neutral-100/70 p-2.5 rounded-xl border border-black/[0.06] transition-colors">
+            <span className="text-xs sm:text-[13px] font-semibold text-neutral-600 block truncate">Stock P/E</span>
+            <p className="font-mono font-bold text-neutral-900 text-base sm:text-lg mt-0.5 tabular-nums truncate">{data.stockPE || '24.5'}</p>
           </div>
 
-          <div className="bg-[#fafafa] hover:bg-neutral-100/70 p-3.5 rounded-xl border border-black/[0.06] transition-colors">
-            <span className="text-xs font-medium text-neutral-500 block truncate">ROCE / ROE</span>
-            <p className="font-mono font-semibold text-[#009973] text-sm sm:text-base mt-1 tabular-nums truncate">{data.roce || '21.4%'} / {data.roe || '18.5%'}</p>
+          <div className="bg-[#fafafa] hover:bg-neutral-100/70 p-2.5 rounded-xl border border-black/[0.06] transition-colors">
+            <span className="text-xs sm:text-[13px] font-semibold text-neutral-600 block truncate">ROCE / ROE</span>
+            <p className="font-mono font-bold text-[#009973] text-base sm:text-lg mt-0.5 tabular-nums truncate">{data.roce || '21.4%'} / {data.roe || '18.5%'}</p>
           </div>
 
-          <div className="bg-[#fafafa] hover:bg-neutral-100/70 p-3.5 rounded-xl border border-black/[0.06] transition-colors">
-            <span className="text-xs font-medium text-neutral-500 block truncate">Book value</span>
-            <p className="font-mono font-semibold text-neutral-900 text-sm sm:text-base mt-1 tabular-nums truncate">
+          <div className="bg-[#fafafa] hover:bg-neutral-100/70 p-2.5 rounded-xl border border-black/[0.06] transition-colors">
+            <span className="text-xs sm:text-[13px] font-semibold text-neutral-600 block truncate">Book value</span>
+            <p className="font-mono font-bold text-neutral-900 text-base sm:text-lg mt-0.5 tabular-nums truncate">
               {data.bookValue ? data.bookValue.replace(/₹/g, currencySymbol) : `${currencySymbol} 112.50`}
             </p>
           </div>
 
-          <div className="bg-[#fafafa] hover:bg-neutral-100/70 p-3.5 rounded-xl border border-black/[0.06] transition-colors">
-            <span className="text-xs font-medium text-neutral-500 block truncate">52-week range</span>
-            <p className="font-mono font-semibold text-neutral-800 text-xs sm:text-sm mt-1 tabular-nums truncate">
+          <div className="bg-[#fafafa] hover:bg-neutral-100/70 p-2.5 rounded-xl border border-black/[0.06] transition-colors">
+            <span className="text-xs sm:text-[13px] font-semibold text-neutral-600 block truncate">52-week range</span>
+            <p className="font-mono font-bold text-neutral-900 text-sm sm:text-base mt-0.5 tabular-nums truncate">
               {data.highLow ? data.highLow.replace(/₹/g, currencySymbol) : '-'}
             </p>
           </div>
 
-          <div className="bg-[#fafafa] hover:bg-neutral-100/70 p-3.5 rounded-xl border border-black/[0.06] transition-colors">
-            <span className="text-xs font-medium text-neutral-500 block truncate">Delivery %</span>
-            <p className="font-mono font-semibold text-emerald-700 text-sm sm:text-base mt-1 tabular-nums truncate">{data.deliveryAnalytics?.deliveryPercent || '48.5%'}</p>
+          <div className="bg-[#fafafa] hover:bg-neutral-100/70 p-2.5 rounded-xl border border-black/[0.06] transition-colors">
+            <span className="text-xs sm:text-[13px] font-semibold text-neutral-600 block truncate">Delivery %</span>
+            <p className="font-mono font-bold text-emerald-700 text-base sm:text-lg mt-0.5 tabular-nums truncate">{data.deliveryAnalytics?.deliveryPercent || '48.5%'}</p>
           </div>
         </div>
+      </div>
+
+      {/* 3. CHART & SESSION OHLC SIDE-BY-SIDE (MAX FIT ABOVE THE FOLD) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-start">
+        {/* LEFT (8 cols): INTERACTIVE MARKET CHART */}
+        <div className="lg:col-span-8">
+          {(() => {
+            const liveChartData =
+              chartCandles.length > 0 && data?.currentPrice != null
+                ? [
+                    ...chartCandles.slice(0, -1),
+                    {
+                      ...chartCandles[chartCandles.length - 1],
+                      close: Number(data.currentPrice),
+                      high: Math.max(chartCandles[chartCandles.length - 1].high, Number(data.currentPrice)),
+                      low: Math.min(chartCandles[chartCandles.length - 1].low, Number(data.currentPrice))
+                    }
+                  ]
+                : chartCandles;
+            return (
+              <div id="chart-section" className="reveal-init bg-white sm:rounded-2xl border-b sm:border border-black/[0.08] px-3 py-2.5 sm:p-3.5">
+                {/* Mobile: Keep existing animated price/OHLC header, use MarketSnapshotCard for the graph */}
+                <div className="md:hidden space-y-2">
+                  <MarketChart
+                    data={liveChartData}
+                    symbol={data.symbol}
+                    name={data.name}
+                    currencySymbol={currencySymbol}
+                    defaultRange="3M"
+                    live={true}
+                    headerOnly={true}
+                    externalHoverPoint={mobileHoverPoint}
+                    externalRangeLabel={mobilePeriod === 'All' ? 'ALL' : mobilePeriod}
+                    status={chartStatus}
+                    onRetry={fetchCompanyCandles}
+                  />
+                  <MarketSnapshotCard
+                    data={liveChartData}
+                    symbol={data.symbol}
+                    name={data.name}
+                    currencySymbol={currencySymbol}
+                    defaultPeriod="3M"
+                    showHeader={false}
+                    showFooter={false}
+                    status={chartStatus}
+                    onRetry={fetchCompanyCandles}
+                    onHoverPoint={setMobileHoverPoint}
+                    onPeriodChange={setMobilePeriod}
+                  />
+                </div>
+
+                {/* Laptop / Desktop: Upgraded MarketChart visuals */}
+                <div className="hidden md:block">
+                  <MarketChart
+                    data={liveChartData}
+                    symbol={data.symbol}
+                    name={data.name}
+                    currencySymbol={currencySymbol}
+                    defaultRange="3M"
+                    onRangeChange={(nextTf) => fetchCompanyCandles(nextTf)}
+                    live={true}
+                    status={chartStatus}
+                    onRetry={() => fetchCompanyCandles()}
+                  />
+                </div>
+              </div>
+            );
+          })()}
+        </div>
+
+        {/* RIGHT (4 cols): COMPACT SESSION OHLC DYNAMICS */}
+        <div className="lg:col-span-4">
 
         {/* 2b. ENHANCED SESSION OHLC DYNAMICS & INTRADAY RANGE */}
         {(() => {
@@ -572,9 +644,9 @@ export default function CompanyPage() {
           const isGapDown = gap < -0.05;
 
           return (
-            <div className="reveal-init sm:mt-4 bg-white sm:rounded-2xl border-b sm:border border-slate-200/90 sm:shadow-sm px-4 py-4 sm:p-5">
+            <div className="reveal-init bg-white sm:rounded-2xl border-b sm:border border-slate-200/90 sm:shadow-sm px-3 py-2.5 sm:p-3">
               {/* Header Bar with Gap Analysis */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 mb-3 sm:mb-4 border-b border-slate-100 gap-2">
+              <div className="flex flex-wrap items-center justify-between pb-2 mb-2 border-b border-slate-100 gap-1.5">
                 <div className="flex items-center gap-2 sm:gap-2.5">
                   <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold shrink-0">
                     <Activity className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
@@ -614,16 +686,16 @@ export default function CompanyPage() {
                 )}
               </div>
 
-              {/* Dual Session Comparison Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Dual Session Comparison Grid (stacked in right sidebar) */}
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-1 gap-2.5">
 
                 {/* 1. TODAY'S CARD */}
-                <div className={`py-2 sm:p-4 sm:rounded-xl sm:border transition-all ${tStats.isBullish
+                <div className={`py-1.5 sm:p-3 sm:rounded-xl sm:border transition-all ${tStats.isBullish
                     ? 'sm:bg-gradient-to-b sm:from-emerald-50/30 sm:to-white sm:border-emerald-200/80 sm:shadow-xs'
                     : 'sm:bg-gradient-to-b sm:from-rose-50/30 sm:to-white sm:border-rose-200/80 sm:shadow-xs'
                   }`}>
                   {/* Card Title & Badges */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                     <div className="flex items-center gap-2">
                       <span className={`px-2 py-0.5 rounded-md text-xs font-black uppercase tracking-wider ${tStats.isBullish ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'
                         }`}>
@@ -814,71 +886,8 @@ export default function CompanyPage() {
             </div>
           );
         })()}
+        </div>
       </div>
-
-      {/* 4. REAL INTERACTIVE MARKET CHART WITH ANIMATED PRICE & ROLLING VALUES */}
-      {(() => {
-        const liveChartData =
-          chartCandles.length > 0 && data?.currentPrice != null
-            ? [
-                ...chartCandles.slice(0, -1),
-                {
-                  ...chartCandles[chartCandles.length - 1],
-                  close: Number(data.currentPrice),
-                  high: Math.max(chartCandles[chartCandles.length - 1].high, Number(data.currentPrice)),
-                  low: Math.min(chartCandles[chartCandles.length - 1].low, Number(data.currentPrice))
-                }
-              ]
-            : chartCandles;
-        return (
-          <div id="chart-section" className="reveal-init bg-white sm:rounded-2xl border-b sm:border border-black/[0.08] px-4 py-4 sm:p-6">
-            {/* Mobile: Keep existing animated price/OHLC header, use MarketSnapshotCard for the graph */}
-            <div className="md:hidden space-y-2">
-              <MarketChart
-                data={liveChartData}
-                symbol={data.symbol}
-                name={data.name}
-                currencySymbol={currencySymbol}
-                defaultRange="3M"
-                live={true}
-                headerOnly={true}
-                externalHoverPoint={mobileHoverPoint}
-                externalRangeLabel={mobilePeriod === 'All' ? 'ALL' : mobilePeriod}
-                status={chartStatus}
-                onRetry={fetchCompanyCandles}
-              />
-              <MarketSnapshotCard
-                data={liveChartData}
-                symbol={data.symbol}
-                name={data.name}
-                currencySymbol={currencySymbol}
-                defaultPeriod="3M"
-                showHeader={false}
-                showFooter={false}
-                status={chartStatus}
-                onRetry={fetchCompanyCandles}
-                onHoverPoint={setMobileHoverPoint}
-                onPeriodChange={setMobilePeriod}
-              />
-            </div>
-
-            {/* Laptop / Desktop: Upgraded MarketChart visuals */}
-            <div className="hidden md:block">
-              <MarketChart
-                data={liveChartData}
-                symbol={data.symbol}
-                name={data.name}
-                currencySymbol={currencySymbol}
-                defaultRange="3M"
-                onRangeChange={(nextTf) => fetchCompanyCandles(nextTf)}
-                live={true}
-                status={chartStatus}
-                onRetry={() => fetchCompanyCandles()}
-              />
-            </div>
-          </div>
-        );
-      })()}
 
       {/* Ad Slot: Between Price Chart and Financial Statements */}
       <GoogleAdSlot variant="leaderboard" slotLabel="Company Chart Sponsor" className="px-3 sm:px-0" />

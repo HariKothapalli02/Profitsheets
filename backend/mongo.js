@@ -26,7 +26,8 @@ const UserSchema = new mongoose.Schema({
   password: { type: String, required: true },
   passwordChangedAt: { type: Date },
   role: { type: String, enum: ['user', 'admin'], default: 'user' },
-  walletBalance: { type: Number, default: 500000.00 },
+  walletBalance: { type: Number, default: 0 },
+  paperPlan: { type: String, default: null },
   watchlist: [{ type: String }],
   createdAt: { type: Date, default: Date.now }
 });
@@ -428,6 +429,64 @@ export const mongoDao = {
     const u = data.users.find(usr => usr.id === userId);
     if (u) u.walletBalance = newBalance;
     writeLocal(data);
+  },
+
+  updateUserPaperPlan: async (userId, planName, newBalance) => {
+    userByIdCache.delete(userId);
+    allUsersCache = null;
+    if (!mongoDao.isConnected()) await initMongoDB();
+    if (mongoDao.isConnected()) {
+      return await UserModel.findOneAndUpdate(
+        { id: userId },
+        { $set: { paperPlan: planName, walletBalance: newBalance } },
+        { new: true }
+      ).lean();
+    }
+    const data = readLocal();
+    const u = data.users.find(usr => usr.id === userId);
+    if (u) {
+      u.paperPlan = planName;
+      u.walletBalance = newBalance;
+    }
+    writeLocal(data);
+    return u || null;
+  },
+
+  resetAllPaperAccounts: async () => {
+    userByIdCache.clear();
+    ordersCache.clear();
+    allUsersCache = null;
+    allOrdersCache.clear();
+    if (!mongoDao.isConnected()) await initMongoDB();
+    let clearedOrders = 0;
+    let updatedUsers = 0;
+    if (mongoDao.isConnected()) {
+      const uRes = await UserModel.updateMany({}, { $set: { walletBalance: 0, paperPlan: null } });
+      const oRes = await OrderModel.deleteMany({
+        $or: [
+          { isDemo: true },
+          { broker: { $regex: /demo|virtual/i } }
+        ]
+      });
+      updatedUsers = uRes.modifiedCount || 0;
+      clearedOrders = oRes.deletedCount || 0;
+    }
+    const data = readLocal();
+    if (Array.isArray(data.users)) {
+      data.users.forEach((u) => {
+        u.walletBalance = 0;
+        u.paperPlan = null;
+      });
+    }
+    if (Array.isArray(data.trades)) {
+      data.trades = data.trades.filter(
+        (t) =>
+          !t.isDemo &&
+          !(t.broker && (String(t.broker).toLowerCase().includes('demo') || String(t.broker).toLowerCase().includes('virtual')))
+      );
+    }
+    writeLocal(data);
+    return { updatedUsers, clearedOrders };
   },
 
   // Watchlist

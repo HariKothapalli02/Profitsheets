@@ -106,7 +106,7 @@ export default function HoldingsSection({ orders = [], ordersLoading = false, pa
   );
 
   return (
-    <section className="bg-white sm:rounded-2xl border-b sm:border border-black/[0.08] px-4 py-4 sm:p-7 space-y-5">
+    <section className="bg-white sm:rounded-2xl border-b sm:border border-black/[0.08] px-3 py-3 sm:p-4 space-y-3">
       {/* Kite Holdings Header & Controls */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 pb-4 border-b border-black/[0.08]">
         <div className="flex items-center gap-3">
@@ -174,21 +174,21 @@ export default function HoldingsSection({ orders = [], ordersLoading = false, pa
 
       {/* Kite 4-Metric Portfolio Summary Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 border border-black/[0.08] rounded-xl divide-x divide-y lg:divide-y-0 divide-black/[0.08] bg-[#fafafa]/60">
-        <div className="p-3.5 sm:p-4 space-y-1">
+        <div className="p-2.5 sm:p-3 space-y-0.5">
           <span className="text-xs font-medium text-neutral-800 block">Total investment</span>
           <p className="text-base sm:text-xl font-semibold font-mono text-neutral-900 tabular-nums">
             ₹{totalInvested.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </p>
         </div>
 
-        <div className="p-3.5 sm:p-4 space-y-1">
+        <div className="p-2.5 sm:p-3 space-y-0.5">
           <span className="text-xs font-medium text-neutral-800 block">Current value</span>
           <p className="text-base sm:text-xl font-semibold font-mono text-neutral-900 tabular-nums">
             ₹{totalCurrent.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </p>
         </div>
 
-        <div className="p-3.5 sm:p-4 space-y-1">
+        <div className="p-2.5 sm:p-3 space-y-0.5">
           <span className="text-xs font-medium text-neutral-800 block">Day&apos;s P&amp;L</span>
           <div className="flex items-baseline gap-1.5 flex-wrap font-mono">
             <p className={`text-base sm:text-xl font-semibold tabular-nums ${isDayGain ? 'text-[#009973]' : 'text-[#dc2626]'}`}>
@@ -200,7 +200,7 @@ export default function HoldingsSection({ orders = [], ordersLoading = false, pa
           </div>
         </div>
 
-        <div className="p-3.5 sm:p-4 space-y-1">
+        <div className="p-2.5 sm:p-3 space-y-0.5">
           <span className="text-xs font-medium text-neutral-800 block">Total P&amp;L</span>
           <div className="flex items-baseline gap-1.5 flex-wrap font-mono">
             <p className={`text-base sm:text-xl font-semibold tabular-nums ${isTotalGain ? 'text-[#009973]' : 'text-[#dc2626]'}`}>
@@ -215,8 +215,8 @@ export default function HoldingsSection({ orders = [], ordersLoading = false, pa
 
       {/* Portfolio Visualization Charts */}
       {holdings.length > 0 && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="rounded-xl border border-black/[0.08] bg-[#fafafa]/50 p-4 sm:p-5 space-y-3">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          <div className="rounded-xl border border-black/[0.08] bg-[#fafafa]/50 p-3 sm:p-4 space-y-2">
             <div className="flex items-center justify-between border-b border-black/[0.06] pb-2.5">
               <div>
                 <h4 className="text-sm font-bold text-neutral-900">Portfolio Allocation</h4>
@@ -234,7 +234,7 @@ export default function HoldingsSection({ orders = [], ordersLoading = false, pa
             />
           </div>
 
-          <div className="rounded-xl border border-black/[0.08] bg-[#fafafa]/50 p-4 sm:p-5 space-y-3">
+          <div className="rounded-xl border border-black/[0.08] bg-[#fafafa]/50 p-3 sm:p-4 space-y-2">
             <div className="flex items-center justify-between border-b border-black/[0.06] pb-2.5">
               <div>
                 <h4 className="text-sm font-bold text-neutral-900">Holdings P&amp;L Breakdown</h4>
@@ -260,22 +260,24 @@ export default function HoldingsSection({ orders = [], ordersLoading = false, pa
           ))}
         </div>
       ) : filteredHoldings.length === 0 ? (
-        <div className="py-12 px-4 text-center space-y-3 bg-[#fafafa] border border-black/[0.08] rounded-xl">
-          <p className="font-display text-lg sm:text-2xl font-semibold text-neutral-900">
+        <div className="py-6 px-4 text-center space-y-2 bg-[#fafafa] border border-black/[0.08] rounded-xl">
+          <p className="font-display text-base sm:text-xl font-semibold text-neutral-900">
             {holdings.length === 0 ? 'No Active Holdings Yet' : 'No Matching Holdings'}
           </p>
           <p className="text-xs sm:text-sm text-neutral-800 max-w-md mx-auto leading-relaxed">
             {holdings.length === 0
-              ? 'Place a Demo (Virtual Cash) BUY order on any stock to see your Kite-style portfolio table, live LTP, and P&L here.'
+              ? realOnlyLocked
+                ? 'Place a real Zerodha Kite BUY order on any stock to view your live portfolio holdings, LTP, and P&L here.'
+                : 'Place a Demo (Virtual Cash) BUY order on any stock to see your Kite-style portfolio table, live LTP, and P&L here.'
               : 'Try clearing your symbol filter.'}
           </p>
           {holdings.length === 0 && (
             <div className="pt-1">
               <Link
-                to="/company/RELIANCE"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#009973] hover:bg-[#007f5f] text-white text-sm font-semibold transition-colors"
+                to={realOnlyLocked ? '/' : '/company/RELIANCE'}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#009973] hover:bg-[#007f5f] text-white text-xs sm:text-sm font-semibold transition-colors"
               >
-                <span>Start Paper Trading</span>
+                <span>{realOnlyLocked ? 'Explore Stocks' : 'Start Paper Trading'}</span>
                 <ArrowUpRight className="w-4 h-4" />
               </Link>
             </div>

@@ -32,7 +32,9 @@ import {
   Mail,
   KeyRound,
   Clock,
-  Newspaper
+  Newspaper,
+  CreditCard,
+  Star
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
@@ -68,6 +70,53 @@ const DEFAULT_TRENDING = [
   { label: 'ICICI Bank', sym: 'ICICIBANK' },
   { label: 'Lalithaa', sym: 'LALITHAA' }
 ];
+const DEFAULT_MOVERS = [
+  'LALITHAA', 'RELIANCE', 'TCS', 'INFY', 'HDFCBANK', 'ICICIBANK',
+  'TATAMOTORS', 'SBIN', 'ITC', 'BHARTIARTL', 'LT', 'TATASTEEL',
+  'BAJFINANCE', 'ASIANPAINT', 'MARUTI', 'HINDUNILVR', 'AAPL', 'NVDA', 'MSFT', 'TSLA'
+];
+
+const DEFAULT_PRICING_CONFIG = {
+  enabled: true,
+  currencySymbol: '₹',
+  title: 'Paper Trading Virtual Cash Plans',
+  description: 'Choose the virtual capital plan that fits your practice goals\nAll plans include live NSE & BSE charts, Admin Picks, and instant simulated execution.',
+  plans: [
+    {
+      name: 'BASE PLAN',
+      price: '0',
+      yearlyPrice: '0',
+      period: 'free',
+      features: ['₹10,000 Virtual Cash', 'Live NSE & BSE candlestick charts', 'Admin Picks & Watchlist', 'Day\'s & full order history', 'Educational market access'],
+      description: 'Free starter plan with ₹10,000 virtual cash to begin practicing',
+      buttonText: 'Start Free (₹10,000)',
+      href: '/paper-trading',
+      isPopular: false,
+    },
+    {
+      name: 'PRO PLAN',
+      price: '299',
+      yearlyPrice: '239',
+      period: 'per month',
+      features: ['₹2,00,000 Virtual Cash', 'Admin Curated Swing & Intraday Picks', 'Unlimited watchlist & multi-timeframe charts', 'Priority strategy alerts & analytics', 'Advanced P&L breakdown & reports'],
+      description: 'Best for active traders scaling strategies with ₹2,00,000 virtual cash',
+      buttonText: 'Get ₹2,00,000 Cash',
+      href: '/support',
+      isPopular: true,
+    },
+    {
+      name: 'ELITE PLAN',
+      price: '1000',
+      yearlyPrice: '799',
+      period: 'per month',
+      features: ['₹10,00,000 Virtual Cash', 'Everything in Pro Plan', 'Unlimited Virtual Capital resets', 'Dedicated mentoring & custom screeners', '1-hour priority support response'],
+      description: 'Maximum ₹10,00,000 virtual capital for serious simulation & desks',
+      buttonText: 'Get ₹10,00,000 Cash',
+      href: '/support',
+      isPopular: false,
+    },
+  ],
+};
 
 const TABS = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
@@ -76,7 +125,8 @@ const TABS = [
   { id: 'logs', label: 'OTP & Audit Logs', icon: KeyRound },
   { id: 'news', label: 'News', icon: Newspaper },
   { id: 'paper', label: 'Paper Picks', icon: Sparkles },
-  { id: 'homepage', label: 'Homepage', icon: SlidersHorizontal }
+  { id: 'homepage', label: 'Homepage', icon: SlidersHorizontal },
+  { id: 'pricing', label: 'Plans & Pricing', icon: CreditCard }
 ];
 
 export default function AdminPage() {
@@ -151,7 +201,13 @@ export default function AdminPage() {
   const [marqueeResults, setMarqueeResults] = useState([]);
   const [horizonSymbols, setHorizonSymbols] = useState(DEFAULT_HORIZON);
   const [trendingChips, setTrendingChips] = useState(DEFAULT_TRENDING);
+  const [marketMoverSymbols, setMarketMoverSymbols] = useState(DEFAULT_MOVERS);
+  const [moverInput, setMoverInput] = useState('');
   const [savingHomepage, setSavingHomepage] = useState(false);
+
+  // Pricing Plans Config state
+  const [pricingConfig, setPricingConfig] = useState(DEFAULT_PRICING_CONFIG);
+  const [savingPricing, setSavingPricing] = useState(false);
   const [horizonQuery, setHorizonQuery] = useState('');
   const [horizonResults, setHorizonResults] = useState([]);
   const [trendingQuery, setTrendingQuery] = useState('');
@@ -207,6 +263,7 @@ export default function AdminPage() {
       if (Array.isArray(hpRes.data?.marqueeItems)) setMarqueeItems(hpRes.data.marqueeItems);
       if (Array.isArray(hpRes.data?.horizonSymbols)) setHorizonSymbols(hpRes.data.horizonSymbols);
       if (Array.isArray(hpRes.data?.trendingChips)) setTrendingChips(hpRes.data.trendingChips);
+      if (Array.isArray(hpRes.data?.marketMoverSymbols)) setMarketMoverSymbols(hpRes.data.marketMoverSymbols);
     } catch (_) {}
   }, [isAdmin]);
 
@@ -247,6 +304,16 @@ export default function AdminPage() {
     } catch (_) {}
   }, [isAdmin]);
 
+  const loadPricingConfig = useCallback(async () => {
+    if (!isAdmin) return;
+    try {
+      const res = await axios.get('/api/config/pricing');
+      if (res.data && Array.isArray(res.data.plans)) {
+        setPricingConfig(res.data);
+      }
+    } catch (_) {}
+  }, [isAdmin]);
+
   useEffect(() => {
     if (!isAdmin) return;
     loadOverview();
@@ -256,7 +323,8 @@ export default function AdminPage() {
     loadSecurityLogs();
     loadManualNews();
     loadPaperSuggestions();
-  }, [isAdmin, loadOverview, loadUsers, loadOrders, loadHomepageConfig, loadSecurityLogs, loadManualNews, loadPaperSuggestions]);
+    loadPricingConfig();
+  }, [isAdmin, loadOverview, loadUsers, loadOrders, loadHomepageConfig, loadSecurityLogs, loadManualNews, loadPaperSuggestions, loadPricingConfig]);
 
   // Debounced search for Paper Trading Suggestions
   useEffect(() => {
@@ -356,15 +424,52 @@ export default function AdminPage() {
     setMarqueeResults([]);
   };
 
+  const addMoverSymbol = (sym) => {
+    const clean = String(sym || '').trim().toUpperCase();
+    if (!clean || marketMoverSymbols.includes(clean)) return;
+    setMarketMoverSymbols((prev) => [...prev, clean].slice(0, 30));
+    setMoverInput('');
+  };
+
+  const handleSavePricing = async () => {
+    setSavingPricing(true);
+    setFeedback(null);
+    try {
+      const res = await axios.post('/api/config/pricing', pricingConfig);
+      if (res.data && Array.isArray(res.data.plans)) {
+        setPricingConfig({
+          enabled: res.data.enabled !== false,
+          currencySymbol: res.data.currencySymbol || '₹',
+          title: res.data.title || DEFAULT_PRICING_CONFIG.title,
+          description: res.data.description || DEFAULT_PRICING_CONFIG.description,
+          plans: res.data.plans,
+        });
+      }
+      setFeedback({ type: 'success', msg: 'Paper Trading pricing plans saved & published!' });
+    } catch (err) {
+      setFeedback({ type: 'error', msg: err.response?.data?.error || 'Failed to save pricing plans.' });
+    } finally {
+      setSavingPricing(false);
+    }
+  };
+
+  const updatePlanField = (idx, field, val) => {
+    setPricingConfig((prev) => ({
+      ...prev,
+      plans: prev.plans.map((p, i) => (i === idx ? { ...p, [field]: val } : p)),
+    }));
+  };
+
   const handleSaveHomepage = async () => {
     setSavingHomepage(true);
     setFeedback(null);
     try {
-      const res = await axios.post('/api/config/homepage', { marqueeItems, horizonSymbols, trendingChips });
+      const res = await axios.post('/api/config/homepage', { marqueeItems, horizonSymbols, trendingChips, marketMoverSymbols });
       if (Array.isArray(res.data.marqueeItems)) setMarqueeItems(res.data.marqueeItems);
       setHorizonSymbols(res.data.horizonSymbols);
       setTrendingChips(res.data.trendingChips);
-      setFeedback({ type: 'success', msg: 'Homepage marquee, stock cards & trending chips published!' });
+      if (Array.isArray(res.data.marketMoverSymbols)) setMarketMoverSymbols(res.data.marketMoverSymbols);
+      setFeedback({ type: 'success', msg: 'Homepage marquee, market movers, stock cards & trending chips published!' });
     } catch (err) {
       setFeedback({ type: 'error', msg: err.response?.data?.error || 'Failed to save homepage configuration.' });
     } finally {
@@ -583,12 +688,12 @@ export default function AdminPage() {
   const topAccountsData = useMemo(
     () =>
       [...usersList]
-        .sort((a, b) => Number(b.walletBalance ?? 500000) - Number(a.walletBalance ?? 500000))
+        .sort((a, b) => Number(b.walletBalance ?? 0) - Number(a.walletBalance ?? 0))
         .slice(0, 6)
         .map((u) => ({
           label: u.name || u.email,
           sublabel: u.isAdmin ? 'Admin' : 'Trader',
-          value: Number(u.walletBalance ?? 500000),
+          value: Number(u.walletBalance ?? 0),
           color: u.isAdmin ? '#6366f1' : '#009973',
         })),
     [usersList]
@@ -1154,7 +1259,7 @@ export default function AdminPage() {
                         </div>
                         <div className="text-right shrink-0">
                           <span className="font-mono font-bold text-slate-900 block">
-                            ₹{Number(u.walletBalance ?? 500000).toLocaleString('en-IN')}
+                            ₹{Number(u.walletBalance ?? 0).toLocaleString('en-IN')}
                           </span>
                           <span className={`text-[10px] font-mono uppercase ${u.isAdmin ? 'text-emerald-700 font-bold' : 'text-slate-400'}`}>
                             {u.isAdmin ? 'admin' : 'user'}
@@ -1288,7 +1393,7 @@ export default function AdminPage() {
                                 </button>
                               </div>
                             ) : (
-                              <span>₹{Number(u.walletBalance ?? 500000).toLocaleString('en-IN')}</span>
+                              <span>₹{Number(u.walletBalance ?? 0).toLocaleString('en-IN')}</span>
                             )}
                           </td>
                           <td className="py-3 px-3 text-right font-mono text-slate-700">{u.ordersCount ?? 0}</td>
@@ -1296,7 +1401,7 @@ export default function AdminPage() {
                             <div className="inline-flex items-center gap-1.5">
                               <button
                                 type="button"
-                                onClick={() => handleResetBalance(u.id, Number(u.walletBalance ?? 500000) + 100000)}
+                                onClick={() => handleResetBalance(u.id, Number(u.walletBalance ?? 0) + 100000)}
                                 className="px-2 py-1 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-[11px] font-semibold text-emerald-700 cursor-pointer"
                                 title="Add ₹1,00,000 virtual cash"
                               >
@@ -1306,7 +1411,7 @@ export default function AdminPage() {
                                 type="button"
                                 onClick={() => {
                                   setEditingBalanceId(u.id);
-                                  setBalanceInput(String(u.walletBalance ?? 500000));
+                                  setBalanceInput(String(u.walletBalance ?? 0));
                                 }}
                                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-700 cursor-pointer"
                               >
@@ -2021,6 +2126,7 @@ export default function AdminPage() {
                       setMarqueeItems(DEFAULT_MARQUEE);
                       setHorizonSymbols(DEFAULT_HORIZON);
                       setTrendingChips(DEFAULT_TRENDING);
+                      setMarketMoverSymbols(DEFAULT_MOVERS);
                       setFeedback({ type: 'info', msg: 'Reset to default marquee & stocks. Click "Save Changes" to publish.' });
                     }}
                     className="px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 flex items-center gap-1.5 cursor-pointer"
@@ -2319,6 +2425,294 @@ export default function AdminPage() {
                     ))}
                   </div>
                 </div>
+              </div>
+
+              {/* Market Movers & Bluechips Editor */}
+              <div className="bg-white rounded-2xl border border-slate-200/90 p-5 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                  <div className="flex items-center gap-2">
+                    <TrendingUp className="w-4 h-4 text-[#00b386]" />
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-900">Market Movers &amp; Bluechips ({marketMoverSymbols.length})</h3>
+                      <p className="text-[11px] text-slate-500">Controls the stocks displayed in the Homepage &quot;Market movers &amp; bluechips&quot; section (up to 30 symbols).</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={moverInput}
+                    onChange={(e) => setMoverInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        addMoverSymbol(moverInput);
+                      }
+                    }}
+                    placeholder="Enter symbol (e.g. ZOMATO, WIPRO, NVDA) and press Add..."
+                    className="flex-1 bg-slate-50 rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-[#00b386]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => addMoverSymbol(moverInput)}
+                    className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer shrink-0"
+                  >
+                    + Add Stock
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-72 overflow-y-auto">
+                  {marketMoverSymbols.map((sym, idx) => (
+                    <div key={sym} className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/80 text-xs">
+                      <span className="font-mono font-bold text-slate-900">{sym}</span>
+                      <div className="flex items-center gap-1">
+                        <button type="button" onClick={() => moveItem(marketMoverSymbols, setMarketMoverSymbols, idx, -1)} disabled={idx === 0} className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30 cursor-pointer">
+                          <ArrowUp className="w-3.5 h-3.5" />
+                        </button>
+                        <button type="button" onClick={() => moveItem(marketMoverSymbols, setMarketMoverSymbols, idx, 1)} disabled={idx === marketMoverSymbols.length - 1} className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30 cursor-pointer">
+                          <ArrowDown className="w-3.5 h-3.5" />
+                        </button>
+                        <button type="button" onClick={() => setMarketMoverSymbols((prev) => prev.filter((s) => s !== sym))} className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer">
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 8: PLANS & PRICING EDITOR (PAPER TRADING) */}
+          {activeTab === 'pricing' && (
+            <div className="space-y-6">
+              <div className="bg-white rounded-2xl border border-slate-200/90 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <h2 className="text-base font-bold text-slate-900">Paper Trading Plans &amp; Pricing</h2>
+                  <p className="text-xs text-slate-500">Customize plans, monthly/yearly pricing, features, and visibility shown on the Paper Trading page.</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPricingConfig(DEFAULT_PRICING_CONFIG);
+                      setFeedback({ type: 'info', msg: 'Reset pricing plans to defaults. Click "Save Plans" to publish.' });
+                    }}
+                    className="px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Reset Defaults</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPricingConfig((prev) => ({
+                        ...prev,
+                        plans: [
+                          ...prev.plans,
+                          {
+                            name: `PLAN ${prev.plans.length + 1}`,
+                            price: '299',
+                            yearlyPrice: '239',
+                            period: 'per month',
+                            description: 'Custom plan description',
+                            buttonText: 'Get Started',
+                            href: '/support',
+                            isPopular: false,
+                            features: ['Feature 1', 'Feature 2'],
+                          },
+                        ],
+                      }))
+                    }
+                    className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-800 flex items-center gap-1 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add Plan</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSavePricing}
+                    disabled={savingPricing}
+                    className="px-4 py-2 rounded-xl bg-[#00b386] hover:bg-[#009973] disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Save className="w-3.5 h-3.5" />
+                    <span>{savingPricing ? 'Saving...' : 'Save Plans'}</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Section Header Settings */}
+              <div className="bg-white rounded-2xl border border-slate-200/90 p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                  <h3 className="text-sm font-bold text-slate-900">Section Header &amp; Visibility</h3>
+                  <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={pricingConfig.enabled !== false}
+                      onChange={(e) => setPricingConfig((prev) => ({ ...prev, enabled: e.target.checked }))}
+                      className="w-4 h-4 accent-[#009973] rounded"
+                    />
+                    <span>Show Pricing Section on Paper Trading</span>
+                  </label>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                  <div className="md:col-span-3">
+                    <label className="text-[11px] font-bold text-slate-500 uppercase block mb-1">Section Title</label>
+                    <input
+                      type="text"
+                      value={pricingConfig.title}
+                      onChange={(e) => setPricingConfig((prev) => ({ ...prev, title: e.target.value }))}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-900 focus:bg-white focus:border-[#009973] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-500 uppercase block mb-1">Currency Symbol</label>
+                    <input
+                      type="text"
+                      value={pricingConfig.currencySymbol}
+                      onChange={(e) => setPricingConfig((prev) => ({ ...prev, currencySymbol: e.target.value }))}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-mono text-slate-900 focus:bg-white focus:border-[#009973] focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-bold text-slate-500 uppercase block mb-1">Section Description</label>
+                  <textarea
+                    rows={2}
+                    value={pricingConfig.description}
+                    onChange={(e) => setPricingConfig((prev) => ({ ...prev, description: e.target.value }))}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-900 focus:bg-white focus:border-[#009973] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {/* Plans List Editor */}
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                {pricingConfig.plans.map((plan, idx) => (
+                  <div
+                    key={idx}
+                    className={`bg-white rounded-2xl border p-5 space-y-3 ${
+                      plan.isPopular ? 'border-2 border-[#009973]' : 'border-slate-200/90'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+                      <span className="text-xs font-mono font-bold text-slate-700">Plan #{idx + 1}</span>
+                      <div className="flex items-center gap-2">
+                        <label className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#009973] cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(plan.isPopular)}
+                            onChange={(e) => updatePlanField(idx, 'isPopular', e.target.checked)}
+                            className="accent-[#009973]"
+                          />
+                          <Star className="w-3 h-3" />
+                          <span>Popular</span>
+                        </label>
+                        {pricingConfig.plans.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPricingConfig((prev) => ({
+                                ...prev,
+                                plans: prev.plans.filter((_, i) => i !== idx),
+                              }))
+                            }
+                            className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                            title="Delete Plan"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div className="col-span-2">
+                        <label className="text-[10px] font-bold text-slate-500 uppercase block mb-1">Plan Name</label>
+                        <input
+                          type="text"
+                          value={plan.name}
+                          onChange={(e) => updatePlanField(idx, 'name', e.target.value)}
+                          className="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-bold text-slate-900"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10px] font-bold text-slate-500 uppercase block mb-1">Monthly Price</label>
+                        <input
+                          type="text"
+                          value={plan.price}
+                          onChange={(e) => updatePlanField(idx, 'price', e.target.value)}
+                          className="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-mono text-slate-900"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10px] font-bold text-slate-500 uppercase block mb-1">Annual Price/mo</label>
+                        <input
+                          type="text"
+                          value={plan.yearlyPrice}
+                          onChange={(e) => updatePlanField(idx, 'yearlyPrice', e.target.value)}
+                          className="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-mono text-slate-900"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10px] font-bold text-slate-500 uppercase block mb-1">Period Label</label>
+                        <input
+                          type="text"
+                          value={plan.period}
+                          onChange={(e) => updatePlanField(idx, 'period', e.target.value)}
+                          className="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-900"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10px] font-bold text-slate-500 uppercase block mb-1">Button Text</label>
+                        <input
+                          type="text"
+                          value={plan.buttonText}
+                          onChange={(e) => updatePlanField(idx, 'buttonText', e.target.value)}
+                          className="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-900"
+                        />
+                      </div>
+                      <div className="col-span-2">
+                        <label className="text-[10px] font-bold text-slate-500 uppercase block mb-1">Button Link (href)</label>
+                        <input
+                          type="text"
+                          value={plan.href}
+                          onChange={(e) => updatePlanField(idx, 'href', e.target.value)}
+                          className="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-mono text-slate-900"
+                        />
+                      </div>
+                      <div className="col-span-2">
+                        <label className="text-[10px] font-bold text-slate-500 uppercase block mb-1">Short Description</label>
+                        <input
+                          type="text"
+                          value={plan.description}
+                          onChange={(e) => updatePlanField(idx, 'description', e.target.value)}
+                          className="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-900"
+                        />
+                      </div>
+                      <div className="col-span-2">
+                        <label className="text-[10px] font-bold text-slate-500 uppercase block mb-1">
+                          Features (one per line)
+                        </label>
+                        <textarea
+                          rows={5}
+                          value={(plan.features || []).join('\n')}
+                          onChange={(e) =>
+                            updatePlanField(
+                              idx,
+                              'features',
+                              e.target.value.split('\n')
+                            )
+                          }
+                          className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-900 leading-relaxed"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           )}

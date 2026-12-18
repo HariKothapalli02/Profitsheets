@@ -86,7 +86,8 @@ app.use((req, res, next) => {
       req.path.startsWith('/api/news/') ||
       req.path === '/api/config/homepage' ||
       req.path === '/api/config/categories' ||
-      req.path === '/api/config/paper-suggestions')
+      req.path === '/api/config/paper-suggestions' ||
+      req.path === '/api/config/pricing')
   ) {
     res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=60');
   }
@@ -150,7 +151,8 @@ function sanitizeUser(user) {
     mobile: user.mobile || '',
     role: isAdminUser(user) ? 'admin' : (user.role || 'user'),
     isAdmin: isAdminUser(user),
-    walletBalance: user.walletBalance ?? 500000.00,
+    walletBalance: user.walletBalance ?? 0,
+    paperPlan: user.paperPlan || null,
     createdAt: user.createdAt
   };
 }
@@ -454,7 +456,7 @@ app.post('/api/auth/signup/verify', async (req, res) => {
       email,
       mobile,
       password,
-      walletBalance: 500000.00,
+      walletBalance: 0,
       watchlist: [],
       createdAt: new Date()
     };
@@ -505,7 +507,7 @@ app.post('/api/auth/register', async (req, res) => {
       email: cleanEmail,
       ...(cleanMobile ? { mobile: cleanMobile } : {}),
       password: hashedPassword,
-      walletBalance: 500000.00,
+      walletBalance: 0,
       watchlist: [],
       createdAt: new Date()
     };
@@ -773,19 +775,26 @@ app.get('/api/auth/me', authenticateToken, async (req, res) => {
 // LIVE 100% ACCURATE REAL-TIME STOCK MARKET DATA (YAHOO FINANCE)
 // -------------------------------------------------------------
 
-// Popular Stocks with Real-Time Pricing
+// Popular Stocks / Market Movers & Bluechips with Real-Time Pricing (Admin-configurable)
 app.get('/api/stocks/popular', async (req, res) => {
   try {
+    const saved = await mongoDao.getSetting('homepage_config', DEFAULT_HOMEPAGE_CONFIG);
+    const configuredSymbols = Array.isArray(saved?.marketMoverSymbols) && saved.marketMoverSymbols.length > 0
+      ? saved.marketMoverSymbols.map((s) => String(s).trim().toUpperCase()).filter(Boolean)
+      : POPULAR_SYMBOLS.map((p) => p.symbol);
+
+    const popularMap = new Map(POPULAR_SYMBOLS.map((p) => [p.symbol.toUpperCase(), p]));
     const quotes = await Promise.all(
-      POPULAR_SYMBOLS.map(async (item) => {
+      configuredSymbols.slice(0, 30).map(async (sym) => {
         try {
-          const q = await fetchLiveQuote(item.yahoo);
+          const meta = popularMap.get(sym);
+          const q = await fetchLiveQuote(meta ? meta.yahoo : sym);
           return {
             ...q,
-            symbol: item.symbol,
-            name: item.name,
-            sector: item.sector,
-            exchange: item.exchange
+            symbol: sym,
+            name: meta?.name || q?.name || sym,
+            sector: meta?.sector || q?.sector || 'Equities',
+            exchange: meta?.exchange || q?.exchange || 'NSE'
           };
         } catch (err) {
           return null;
@@ -1660,7 +1669,7 @@ app.post('/api/user/orders', authenticateToken, async (req, res) => {
     if (!demoUser) {
       return res.status(404).json({ error: 'User account not found' });
     }
-    const currentBalance = Number(demoUser.walletBalance ?? 500000);
+    const currentBalance = Number(demoUser.walletBalance ?? 0);
     if (actionUpper === 'BUY' && totalVal > currentBalance) {
       return res.status(400).json({
         error: `Insufficient virtual cash balance (₹${currentBalance.toLocaleString('en-IN')}). Required: ₹${totalVal.toLocaleString('en-IN')}.`
@@ -1730,7 +1739,7 @@ app.post('/api/user/orders', authenticateToken, async (req, res) => {
 
   // Update user virtual wallet balance ONLY if order is confirmed/executed (Virtual Demo)
   if (balanceApplied && demoUser) {
-    let currentBalance = Number(demoUser.walletBalance ?? 500000);
+    let currentBalance = Number(demoUser.walletBalance ?? 0);
     if (orderObj.action === 'BUY') {
       currentBalance = Math.max(0, currentBalance - orderObj.total);
     } else {
@@ -1796,7 +1805,7 @@ const handleOrderStatusUpdate = async (req, res) => {
 
   // Exact wallet balance synchronization:
   const user = await mongoDao.findUserById(req.user.id);
-  let updatedWalletBalance = user?.walletBalance || 500000;
+  let updatedWalletBalance = user?.walletBalance ?? 0;
 
   if (normalizedStatus === 'COMPLETE' && !order.balanceApplied) {
     updates.balanceApplied = true;
@@ -1884,7 +1893,7 @@ app.post('/api/kite/postback', async (req, res) => {
         updates.balanceApplied = true;
         const user = await mongoDao.findUserById(order.userId);
         if (user) {
-          let currentBalance = user.walletBalance || 500000;
+          let currentBalance = user.walletBalance ?? 0;
           if (order.action === 'BUY') {
             currentBalance = Math.max(0, currentBalance - updates.total);
           } else {
@@ -1912,9 +1921,66 @@ app.post('/api/user/trades', authenticateToken, async (req, res) => {
 });
 
 app.post('/api/user/reset-balance', authenticateToken, async (req, res) => {
-  const { amount = 500000.00 } = req.body;
+  const { amount = 0 } = req.body;
   await mongoDao.updateUserBalance(req.user.id, Number(amount));
   res.json({ message: 'Virtual cash balance reset successfully', walletBalance: Number(amount) });
+});
+
+function resolvePlanVirtualCash(plan) {
+  if (!plan) return 10000;
+  if (Number(plan.virtualCash) > 0) return Number(plan.virtualCash);
+  const textPool = [
+    ...(Array.isArray(plan.features) ? plan.features : []),
+    plan.description || '',
+    plan.buttonText || '',
+  ].join(' ');
+  const m = textPool.match(/(?:₹|\$|rs\.?\s*)\s*([0-9,]+)\s*(?:virtual\s*cash|cash|capital)?/i);
+  if (m && m[1]) {
+    const parsed = Number(m[1].replace(/,/g, ''));
+    if (!Number.isNaN(parsed) && parsed > 0) return parsed;
+  }
+  const priceNum = Number(plan.price || 0);
+  if (priceNum >= 1000) return 1000000;
+  if (priceNum >= 200) return 200000;
+  return 10000;
+}
+
+app.post('/api/user/paper-plan', authenticateToken, async (req, res) => {
+  try {
+    const planName = String(req.body?.planName || '').trim().toUpperCase();
+    if (!planName) return res.status(400).json({ error: 'Plan name is required' });
+
+    const cfg = await mongoDao.getSetting('pricing_config', DEFAULT_PRICING_CONFIG);
+    const plans = Array.isArray(cfg?.plans) && cfg.plans.length > 0 ? cfg.plans : DEFAULT_PRICING_CONFIG.plans;
+    const matched = plans.find((p) => String(p.name || '').trim().toUpperCase() === planName) || plans[0];
+    const virtualCash = resolvePlanVirtualCash(matched);
+
+    const updatedUser = await mongoDao.updateUserPaperPlan(req.user.id, matched.name, virtualCash);
+    res.json({
+      message: `${matched.name} activated with ₹${virtualCash.toLocaleString('en-IN')} virtual cash`,
+      user: sanitizeUser(updatedUser),
+      paperPlan: matched.name,
+      walletBalance: virtualCash,
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to activate paper trading plan' });
+  }
+});
+
+app.post('/api/admin/reset-paper-accounts', authenticateToken, requireAdmin, async (req, res) => {
+  try {
+    const result = await mongoDao.resetAllPaperAccounts();
+    logAuditEvent(req, {
+      category: 'ADMIN',
+      action: 'PAPER_ACCOUNTS_RESET',
+      status: 'SUCCESS',
+      target: `${result.updatedUsers} users`,
+      details: `Cleared ${result.clearedOrders} paper orders and reset all virtual cash to 0`
+    });
+    res.json({ message: 'All users virtual cash and paper stocks reset to 0', ...result });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to reset paper accounts' });
+  }
 });
 
 app.delete('/api/user/orders', authenticateToken, async (req, res) => {
@@ -1954,7 +2020,8 @@ const DEFAULT_HOMEPAGE_CONFIG = {
     { label: 'SBI', sym: 'SBIN' },
     { label: 'ICICI Bank', sym: 'ICICIBANK' },
     { label: 'Lalithaa', sym: 'LALITHAA' }
-  ]
+  ],
+  marketMoverSymbols: POPULAR_SYMBOLS.map((p) => p.symbol)
 };
 
 app.get('/api/config/homepage', async (req, res) => {
@@ -1979,8 +2046,11 @@ app.get('/api/config/homepage', async (req, res) => {
             sym: String(c.sym || c.symbol).trim().toUpperCase()
           }))
       : DEFAULT_HOMEPAGE_CONFIG.trendingChips;
+    const marketMoverSymbols = Array.isArray(saved?.marketMoverSymbols) && saved.marketMoverSymbols.length > 0
+      ? saved.marketMoverSymbols.map((s) => String(s).trim().toUpperCase()).filter(Boolean)
+      : DEFAULT_HOMEPAGE_CONFIG.marketMoverSymbols;
 
-    res.json({ marqueeItems, horizonSymbols, trendingChips });
+    res.json({ marqueeItems, horizonSymbols, trendingChips, marketMoverSymbols });
   } catch (err) {
     res.json(DEFAULT_HOMEPAGE_CONFIG);
   }
@@ -1988,7 +2058,7 @@ app.get('/api/config/homepage', async (req, res) => {
 
 app.post('/api/config/homepage', authenticateToken, requireAdmin, async (req, res) => {
   try {
-    const { marqueeItems, horizonSymbols, trendingChips } = req.body || {};
+    const { marqueeItems, horizonSymbols, trendingChips, marketMoverSymbols } = req.body || {};
 
     const cleanMarquee = Array.isArray(marqueeItems)
       ? marqueeItems
@@ -2014,10 +2084,15 @@ app.post('/api/config/homepage', authenticateToken, requireAdmin, async (req, re
           .slice(0, 16)
       : DEFAULT_HOMEPAGE_CONFIG.trendingChips;
 
+    const cleanMovers = Array.isArray(marketMoverSymbols) && marketMoverSymbols.length > 0
+      ? [...new Set(marketMoverSymbols.map((s) => String(s).trim().toUpperCase()).filter(Boolean))].slice(0, 30)
+      : DEFAULT_HOMEPAGE_CONFIG.marketMoverSymbols;
+
     const payload = {
       marqueeItems: cleanMarquee,
       horizonSymbols: cleanHorizon,
-      trendingChips: cleanTrending
+      trendingChips: cleanTrending,
+      marketMoverSymbols: cleanMovers
     };
 
     await mongoDao.setSetting('homepage_config', payload);
@@ -2043,7 +2118,7 @@ app.get('/api/admin/overview', authenticateToken, requireAdmin, async (req, res)
 
     const totalUsers = users.length;
     const adminUsers = users.filter((u) => isAdminUser(u)).length;
-    const totalDemoCashPool = users.reduce((sum, u) => sum + Number(u.walletBalance ?? 500000), 0);
+    const totalDemoCashPool = users.reduce((sum, u) => sum + Number(u.walletBalance ?? 0), 0);
 
     const totalOrders = orders.length;
     const demoOrders = orders.filter((o) => String(o.broker || '').toLowerCase().includes('demo')).length;
@@ -2360,6 +2435,130 @@ app.post('/api/config/paper-suggestions', authenticateToken, requireAdmin, async
     res.json({ message: 'Paper trading suggestions saved', suggestions: cleaned });
   } catch (err) {
     res.status(500).json({ error: 'Failed to save paper trading suggestions' });
+  }
+});
+
+// -------------------------------------------------------------
+// ADMIN PRICING & PLANS CONFIG (FOR PAPER TRADING & SUBSCRIPTIONS)
+// -------------------------------------------------------------
+const DEFAULT_PRICING_CONFIG = {
+  enabled: true,
+  currencySymbol: '₹',
+  title: 'Paper Trading Virtual Cash Plans',
+  description: 'Choose the virtual capital plan that fits your practice goals\nAll plans include live NSE & BSE charts, Admin Picks, and instant simulated execution.',
+  plans: [
+    {
+      name: 'BASE PLAN',
+      price: '0',
+      yearlyPrice: '0',
+      period: 'free',
+      features: [
+        '₹10,000 Virtual Cash',
+        'Live NSE & BSE candlestick charts',
+        'Admin Picks & Watchlist',
+        'Day\'s & full order history',
+        'Educational market access',
+      ],
+      description: 'Free starter plan with ₹10,000 virtual cash to begin practicing',
+      buttonText: 'Start Free (₹10,000)',
+      href: '/paper-trading',
+      isPopular: false,
+    },
+    {
+      name: 'PRO PLAN',
+      price: '299',
+      yearlyPrice: '239',
+      period: 'per month',
+      features: [
+        '₹2,00,000 Virtual Cash',
+        'Admin Curated Swing & Intraday Picks',
+        'Unlimited watchlist & multi-timeframe charts',
+        'Priority strategy alerts & analytics',
+        'Advanced P&L breakdown & reports',
+      ],
+      description: 'Best for active traders scaling strategies with ₹2,00,000 virtual cash',
+      buttonText: 'Get ₹2,00,000 Cash',
+      href: '/support',
+      isPopular: true,
+    },
+    {
+      name: 'ELITE PLAN',
+      price: '1000',
+      yearlyPrice: '799',
+      period: 'per month',
+      features: [
+        '₹10,00,000 Virtual Cash',
+        'Everything in Pro Plan',
+        'Unlimited Virtual Capital resets',
+        'Dedicated mentoring & custom screeners',
+        '1-hour priority support response',
+      ],
+      description: 'Maximum ₹10,00,000 virtual capital for serious simulation & desks',
+      buttonText: 'Get ₹10,00,000 Cash',
+      href: '/support',
+      isPopular: false,
+    },
+  ],
+};
+
+app.get('/api/config/pricing', async (req, res) => {
+  try {
+    const saved = await mongoDao.getSetting('pricing_config', DEFAULT_PRICING_CONFIG);
+    const plans = Array.isArray(saved?.plans) && saved.plans.length > 0 ? saved.plans : DEFAULT_PRICING_CONFIG.plans;
+    res.json({
+      enabled: saved?.enabled !== false,
+      currencySymbol: String(saved?.currencySymbol || DEFAULT_PRICING_CONFIG.currencySymbol).slice(0, 4),
+      title: String(saved?.title || DEFAULT_PRICING_CONFIG.title),
+      description: String(saved?.description || DEFAULT_PRICING_CONFIG.description),
+      plans,
+    });
+  } catch (err) {
+    res.json(DEFAULT_PRICING_CONFIG);
+  }
+});
+
+app.post('/api/config/pricing', authenticateToken, requireAdmin, async (req, res) => {
+  try {
+    const body = req.body || {};
+    const rawPlans = Array.isArray(body.plans) ? body.plans : [];
+    const cleanedPlans = rawPlans
+      .filter((p) => p && String(p.name || '').trim())
+      .map((p) => ({
+        name: String(p.name || '').trim().toUpperCase().slice(0, 32),
+        price: String(p.price ?? '0').trim().slice(0, 16),
+        yearlyPrice: String(p.yearlyPrice ?? p.price ?? '0').trim().slice(0, 16),
+        period: String(p.period || 'per month').trim().slice(0, 24),
+        description: String(p.description || '').trim().slice(0, 180),
+        buttonText: String(p.buttonText || 'Get Started').trim().slice(0, 36),
+        href: String(p.href || '/support').trim().slice(0, 160),
+        isPopular: Boolean(p.isPopular),
+        features: Array.isArray(p.features)
+          ? p.features.map((f) => String(f || '').trim()).filter(Boolean).slice(0, 15)
+          : [],
+      }))
+      .slice(0, 8);
+
+    const payload = {
+      enabled: body.enabled !== false,
+      currencySymbol: String(body.currencySymbol || '₹').trim().slice(0, 4) || '₹',
+      title: String(body.title || DEFAULT_PRICING_CONFIG.title).trim().slice(0, 120),
+      description: String(body.description || DEFAULT_PRICING_CONFIG.description).trim().slice(0, 400),
+      plans: cleanedPlans.length > 0 ? cleanedPlans : DEFAULT_PRICING_CONFIG.plans,
+    };
+
+    await mongoDao.setSetting('pricing_config', payload);
+
+    logAuditEvent(req, {
+      category: 'ADMIN',
+      action: 'PRICING_CONFIG_UPDATED',
+      status: 'SUCCESS',
+      target: `${payload.plans.length} plans`,
+      details: payload.plans.map((p) => `${p.name}(${payload.currencySymbol}${p.price})`).join(', ')
+    });
+
+    res.json({ message: 'Pricing plans saved', ...payload });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to save pricing configuration' });
   }
 });
 

@@ -33,6 +33,8 @@ export default function HeroStockParticles() {
     let width = 0;
     let height = 0;
     let particles = [];
+    let isVisible = true;
+    let lastFrameMs = 0;
     const mouse = { x: -9999, y: -9999, active: false };
 
     const initParticles = () => {
@@ -68,6 +70,13 @@ export default function HeroStockParticles() {
     };
 
     const drawFrame = (time) => {
+      animId = null;
+      if (!prefersReducedMotion && (!isVisible || document.hidden)) return;
+      if (!prefersReducedMotion && time !== 0 && time - lastFrameMs < 33) {
+        animId = window.requestAnimationFrame(drawFrame);
+        return;
+      }
+      lastFrameMs = time;
       ctx.clearRect(0, 0, width, height);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -103,7 +112,7 @@ export default function HeroStockParticles() {
         ctx.fillText(p.label, p.x, p.y);
       }
 
-      if (!prefersReducedMotion && !document.hidden) {
+      if (!prefersReducedMotion && isVisible && !document.hidden) {
         animId = window.requestAnimationFrame(drawFrame);
       }
     };
@@ -120,7 +129,7 @@ export default function HeroStockParticles() {
     };
 
     const handleVisibility = () => {
-      if (!document.hidden && !prefersReducedMotion && animId === null) {
+      if (!document.hidden && isVisible && !prefersReducedMotion && animId === null) {
         animId = window.requestAnimationFrame(drawFrame);
       } else if (document.hidden && animId !== null) {
         window.cancelAnimationFrame(animId);
@@ -136,6 +145,23 @@ export default function HeroStockParticles() {
     }
 
     const parent = canvas.parentElement;
+    const io =
+      typeof IntersectionObserver !== 'undefined'
+        ? new IntersectionObserver(
+            (entries) => {
+              isVisible = Boolean(entries[0]?.isIntersecting);
+              if (!isVisible && animId !== null) {
+                window.cancelAnimationFrame(animId);
+                animId = null;
+              } else if (isVisible && !document.hidden && !prefersReducedMotion && animId === null) {
+                animId = window.requestAnimationFrame(drawFrame);
+              }
+            },
+            { threshold: 0.01 }
+          )
+        : null;
+    if (io) io.observe(canvas);
+
     window.addEventListener('resize', resize);
     document.addEventListener('visibilitychange', handleVisibility);
     parent?.addEventListener('mousemove', handleMouseMove, { passive: true });
@@ -143,6 +169,7 @@ export default function HeroStockParticles() {
 
     return () => {
       if (animId !== null) window.cancelAnimationFrame(animId);
+      if (io) io.disconnect();
       window.removeEventListener('resize', resize);
       document.removeEventListener('visibilitychange', handleVisibility);
       parent?.removeEventListener('mousemove', handleMouseMove);

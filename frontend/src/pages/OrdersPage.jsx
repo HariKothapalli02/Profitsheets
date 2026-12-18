@@ -297,7 +297,7 @@ export default function OrdersPage({ onGoToMarkets, modeLock = null }) {
   );
 
   return (
-    <div className="space-y-4 sm:space-y-6 px-4 sm:px-0 pb-6 sm:pb-8">
+    <div className="space-y-3 px-4 sm:px-0 pb-4">
       {/* Zerodha Kite Callback Status Notification Banner */}
       {kiteStatusNotice && (
         <div className={`p-4 rounded-2xl border flex items-start justify-between shadow-xs animate-in fade-in duration-200 ${
@@ -326,7 +326,7 @@ export default function OrdersPage({ onGoToMarkets, modeLock = null }) {
       )}
 
       {/* Header Banner */}
-      <div className="reveal-init bg-white sm:rounded-2xl -mx-4 sm:mx-0 px-4 py-4 sm:p-8 border-b sm:border border-black/[0.08] flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="reveal-init bg-white sm:rounded-2xl -mx-4 sm:mx-0 px-3 py-3 sm:p-4 border-b sm:border border-black/[0.08] flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
           <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-lg bg-[#fafafa] border border-black/[0.06] text-neutral-700 text-xs font-medium mb-2.5">
             <Database className="w-4 h-4 text-[#009973]" />
@@ -362,20 +362,20 @@ export default function OrdersPage({ onGoToMarkets, modeLock = null }) {
       </div>
 
       {/* KPI Stats Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 sm:gap-4">
-        <div className="bg-white rounded-2xl p-4 sm:p-6 border border-black/[0.08]">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+        <div className="bg-white rounded-2xl p-3 sm:p-3.5 border border-black/[0.08]">
           <span className="text-xs sm:text-[13px] text-neutral-500 font-medium block">Total orders</span>
           <p className="text-2xl sm:text-3xl font-semibold font-mono text-neutral-900 mt-1.5">{ordersInSelectedMode.length}</p>
           <span className="text-xs text-[#009973] font-medium block truncate mt-1">{completedOrders.length} completed</span>
         </div>
 
-        <div className="bg-amber-50/40 rounded-2xl p-4 sm:p-6 border border-amber-200/70">
+        <div className="bg-amber-50/40 rounded-2xl p-3 sm:p-3.5 border border-amber-200/70">
           <span className="text-xs sm:text-[13px] text-amber-800 font-medium block">Pending Kite</span>
           <p className="text-2xl sm:text-3xl font-semibold text-amber-700 font-mono mt-1.5">{pendingOrders.length}</p>
           <span className="text-xs text-amber-700 font-medium block truncate mt-1">Awaiting fill</span>
         </div>
 
-        <div className="bg-white rounded-2xl p-4 sm:p-6 border border-black/[0.08]">
+        <div className="bg-white rounded-2xl p-3 sm:p-3.5 border border-black/[0.08]">
           <span className="text-xs sm:text-[13px] text-neutral-500 font-medium block">Buy volume</span>
           <p className="text-xl sm:text-3xl font-semibold text-[#009973] font-mono mt-1.5 truncate">
             ₹{Number(totalBuyVolume).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
@@ -383,7 +383,7 @@ export default function OrdersPage({ onGoToMarkets, modeLock = null }) {
           <span className="text-xs text-neutral-500 font-medium block truncate mt-1">Allocated capital</span>
         </div>
 
-        <div className="bg-white rounded-2xl p-4 sm:p-6 border border-black/[0.08]">
+        <div className="bg-white rounded-2xl p-3 sm:p-3.5 border border-black/[0.08]">
           <span className="text-xs sm:text-[13px] text-neutral-500 font-medium block">Sell volume</span>
           <p className="text-xl sm:text-3xl font-semibold text-[#dc2626] font-mono mt-1.5 truncate">
             ₹{Number(totalSellVolume).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
@@ -480,8 +480,8 @@ export default function OrdersPage({ onGoToMarkets, modeLock = null }) {
 
       {/* Order Analytics Charts */}
       {ordersInSelectedMode.length > 0 && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-100 shadow-sm p-4 sm:p-5 space-y-3">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
+          <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-100 shadow-sm p-3 sm:p-3.5 space-y-2">
             <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
               <div>
                 <h3 className="text-sm font-bold text-slate-900">Order Value Activity</h3>
@@ -500,7 +500,7 @@ export default function OrdersPage({ onGoToMarkets, modeLock = null }) {
             />
           </div>
 
-          <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-100 shadow-sm p-4 sm:p-5 space-y-3">
+          <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-100 shadow-sm p-3 sm:p-3.5 space-y-2">
             <div className="flex items-center justify-between border-b border-slate-100 pb-2.5 gap-2">
               <div>
                 <h3 className="text-sm font-bold text-slate-900">Order Breakdown</h3>

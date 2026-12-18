@@ -481,7 +481,7 @@ export default function Navbar() {
                   <div className="text-right">
                     <span className="text-xs text-neutral-500 block">Virtual fund</span>
                     <span className="font-mono font-semibold text-emerald-600 block">
-                      ₹{Number(user.walletBalance || 500000).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                      ₹{Number(user.walletBalance ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
                     </span>
                   </div>
                 </div>

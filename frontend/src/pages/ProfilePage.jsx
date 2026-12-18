@@ -115,10 +115,17 @@ export default function ProfilePage() {
     return null;
   }
 
-  const balance = Number(user.walletBalance || 500000);
-  const startingFund = 500000;
-  const pnl = balance - startingFund;
-  const pnlPct = ((pnl / startingFund) * 100).toFixed(2);
+  const balance = Number(user.walletBalance ?? 0);
+  const planNameUpper = String(user.paperPlan || '').toUpperCase();
+  const startingFund = planNameUpper.includes('ELITE')
+    ? 1000000
+    : planNameUpper.includes('PRO')
+    ? 200000
+    : planNameUpper.includes('BASE')
+    ? 10000
+    : balance;
+  const pnl = startingFund > 0 ? balance - startingFund : 0;
+  const pnlPct = startingFund > 0 ? ((pnl / startingFund) * 100).toFixed(2) : '0.00';
   const isProfit = pnl >= 0;
 
   // Order stats calculations
@@ -349,11 +356,11 @@ export default function ProfilePage() {
             <div className="grid grid-cols-2 gap-2.5 text-xs font-mono pt-1">
               <div className="bg-[#fafafa] p-2.5 rounded-lg border border-black/[0.06]">
                 <span className="text-neutral-500 block text-xs font-sans">Initial fund</span>
-                <span className="font-semibold text-neutral-800">₹5,00,000</span>
+                <span className="font-semibold text-neutral-800">₹{startingFund.toLocaleString('en-IN')}</span>
               </div>
               <div className="bg-[#fafafa] p-2.5 rounded-lg border border-black/[0.06]">
                 <span className="text-neutral-500 block text-xs font-sans">Max risk/trade (2%)</span>
-                <span className="font-semibold text-indigo-700">₹10,000</span>
+                <span className="font-semibold text-indigo-700">₹{Math.round(startingFund * 0.02).toLocaleString('en-IN')}</span>
               </div>
             </div>
           </div>
@@ -404,7 +411,7 @@ export default function ProfilePage() {
             </div>
 
             <p className="text-xs text-neutral-500 leading-relaxed">
-              Realized P&amp;L tracked against the ₹5,00,000 baseline with circuit-breaker protection.
+              Realized P&amp;L tracked against your ₹{startingFund.toLocaleString('en-IN')} plan baseline with circuit-breaker protection.
             </p>
           </div>
         </div>

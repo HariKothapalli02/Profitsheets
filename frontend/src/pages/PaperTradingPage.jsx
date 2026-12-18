@@ -25,6 +25,7 @@ import OrderExecutionModal from '../components/OrderExecutionModal';
 import MarketChart from '../components/ui/market-chart';
 import { computeHoldingsFromOrders, enrichHoldingsWithQuotes } from '../utils/holdings';
 import { fetchWatchlist, getStoredWatchlist } from '../utils/watchlist';
+import { Pricing } from '../components/blocks/pricing';
 
 const CONSENT_MESSAGES = [
   {
@@ -63,14 +64,19 @@ const isVirtualOrder = (o) =>
 export default function PaperTradingPage() {
   const { user, token, loading: authLoading, fetchCurrentUser } = useAuth();
 
-  // Sidebar: 'WATCHLIST' | 'PICKS'
-  const [sidebarTab, setSidebarTab] = useState('WATCHLIST');
+  // Sidebar: 'PICKS' | 'WATCHLIST'
+  const [sidebarTab, setSidebarTab] = useState('PICKS');
   const [watchlistQuotes, setWatchlistQuotes] = useState([]);
   const [watchlistLoading, setWatchlistLoading] = useState(true);
 
   // Admin Suggested Stocks
   const [suggestions, setSuggestions] = useState([]);
   const [suggestionsLoading, setSuggestionsLoading] = useState(true);
+
+  // Admin-configurable Pricing Plans
+  const [pricingConfig, setPricingConfig] = useState(null);
+  const [showPlansGate, setShowPlansGate] = useState(false);
+  const [activatingPlan, setActivatingPlan] = useState(false);
 
   // Search inside sidebar
   const [paperSearch, setPaperSearch] = useState('');
@@ -96,21 +102,28 @@ export default function PaperTradingPage() {
   const [tradeStock, setTradeStock] = useState(null);
   const [tradeAction, setTradeAction] = useState('BUY');
 
-  // Educational Purpose Consent Modal (English, Hindi, Telugu)
-  const [showConsentModal, setShowConsentModal] = useState(() => {
-    try {
-      return typeof window !== 'undefined' && window.sessionStorage.getItem('ps_paper_consent_accepted') !== '1';
-    } catch (_) {
-      return true;
-    }
-  });
+  // Educational Purpose Consent Modal (once per account, English/Hindi/Telugu)
+  const consentStorageKey = user ? `ps_paper_consent_${String(user.id || user.email || 'user').toLowerCase()}` : null;
+  const [showConsentModal, setShowConsentModal] = useState(false);
   const [consentLang, setConsentLang] = useState('ALL');
   const [consentChecked, setConsentChecked] = useState(false);
+
+  useEffect(() => {
+    if (!consentStorageKey) return;
+    try {
+      const accepted = window.localStorage.getItem(consentStorageKey) === '1';
+      setShowConsentModal(!accepted);
+    } catch (_) {
+      setShowConsentModal(false);
+    }
+  }, [consentStorageKey]);
 
   const handleAcceptConsent = () => {
     if (!consentChecked) return;
     try {
-      window.sessionStorage.setItem('ps_paper_consent_accepted', '1');
+      if (consentStorageKey) {
+        window.localStorage.setItem(consentStorageKey, '1');
+      }
     } catch (_) {}
     setShowConsentModal(false);
   };
@@ -300,6 +313,12 @@ export default function PaperTradingPage() {
   useEffect(() => {
     loadWatchlistSidebar();
     fetchAdminSuggestions();
+    axios
+      .get('/api/config/pricing')
+      .then((res) => {
+        if (res.data) setPricingConfig(res.data);
+      })
+      .catch(() => {});
   }, [loadWatchlistSidebar, fetchAdminSuggestions]);
 
   useEffect(() => {
@@ -386,12 +405,16 @@ export default function PaperTradingPage() {
     [paperOrders]
   );
   const todaysPaperHistory = useMemo(() => {
-    const todayStr = new Date().toISOString().slice(0, 10);
-    const todayList = paperOrders.filter((o) => {
-      const d = o.timestamp || o.createdAt;
-      return d && new Date(d).toISOString().slice(0, 10) === todayStr;
+    const toLocalDayKey = (dt) => {
+      const d = new Date(dt);
+      if (Number.isNaN(d.getTime())) return '';
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
+    const todayKey = toLocalDayKey(new Date());
+    return paperOrders.filter((o) => {
+      const raw = o.timestamp || o.createdAt;
+      return raw && toLocalDayKey(raw) === todayKey;
     });
-    return todayList.length > 0 ? todayList : paperOrders.slice(0, 20);
   }, [paperOrders]);
 
   const totalActivePnl = useMemo(
@@ -416,7 +439,7 @@ export default function PaperTradingPage() {
         </div>
         <h1 className="font-display text-2xl font-bold text-slate-900">Paper Trading Terminal</h1>
         <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
-          Sign in to practice trading with ₹5,00,000 virtual cash, live candlestick charts, and active paper positions.
+          Sign in to practice trading with ₹10,000 free virtual cash (or upgrade plans), live candlestick charts, and active paper positions.
         </p>
         <div className="flex items-center justify-center gap-3 pt-2">
           <Link
@@ -436,9 +459,54 @@ export default function PaperTradingPage() {
     );
   }
 
-  const walletBalance = Number(user.walletBalance ?? 500000);
+  const walletBalance = Number(user.walletBalance ?? 0);
   const sidebarList = sidebarTab === 'WATCHLIST' ? watchlistQuotes : suggestions;
   const activeCurrSym = activeStock?.currency === 'USD' ? '$' : '₹';
+
+  const handleSelectPlan = async (plan) => {
+    if (!plan || activatingPlan) return;
+    setActivatingPlan(true);
+    try {
+      await axios.post('/api/user/paper-plan', { planName: plan.name });
+      await fetchCurrentUser();
+      setShowPlansGate(false);
+    } catch (err) {
+      alert(err.response?.data?.error || 'Could not activate plan');
+    } finally {
+      setActivatingPlan(false);
+    }
+  };
+
+  const mustChoosePlan = Boolean(!user.paperPlan && pricingConfig?.enabled !== false && pricingConfig?.plans?.length > 0);
+  const showPricingFirst = mustChoosePlan || showPlansGate;
+
+  if (showPricingFirst && pricingConfig?.plans?.length > 0) {
+    return (
+      <div className="w-full max-w-[1720px] mx-auto space-y-4 pb-10 font-sans">
+        {user.paperPlan && (
+          <div className="flex items-center justify-between px-4 sm:px-0">
+            <span className="text-xs font-semibold text-slate-500">
+              Current Plan: <strong className="text-slate-900">{user.paperPlan}</strong>
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowPlansGate(false)}
+              className="px-3.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 cursor-pointer"
+            >
+              Back to Terminal
+            </button>
+          </div>
+        )}
+        <Pricing
+          plans={pricingConfig.plans}
+          title={pricingConfig.title}
+          description={pricingConfig.description}
+          currencySymbol={pricingConfig.currencySymbol || '₹'}
+          onSelectPlan={handleSelectPlan}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="w-full max-w-[1720px] mx-auto space-y-3 pb-10 font-sans">
@@ -460,6 +528,16 @@ export default function PaperTradingPage() {
             <GraduationCap className="w-3.5 h-3.5" />
             <span>Educational Consent</span>
           </button>
+          {pricingConfig?.enabled !== false && pricingConfig?.plans?.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowPlansGate(true)}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200/80 text-slate-800 text-[11px] font-bold cursor-pointer transition-colors"
+            >
+              <span>{user.paperPlan || 'Plans'}</span>
+              <ArrowUpRight className="w-3 h-3" />
+            </button>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
@@ -484,15 +562,6 @@ export default function PaperTradingPage() {
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => setSidebarTab('WATCHLIST')}
-                className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                  sidebarTab === 'WATCHLIST' ? 'bg-white text-[#009973]' : 'text-white/90 hover:bg-white/15'
-                }`}
-              >
-                Watchlist
-              </button>
-              <button
-                type="button"
                 onClick={() => setSidebarTab('PICKS')}
                 className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                   sidebarTab === 'PICKS' ? 'bg-white text-[#009973]' : 'text-white/90 hover:bg-white/15'
@@ -500,6 +569,15 @@ export default function PaperTradingPage() {
               >
                 <Sparkles className="w-3 h-3" />
                 <span>Admin Picks ({suggestions.length})</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSidebarTab('WATCHLIST')}
+                className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                  sidebarTab === 'WATCHLIST' ? 'bg-white text-[#009973]' : 'text-white/90 hover:bg-white/15'
+                }`}
+              >
+                Watchlist
               </button>
             </div>
             <button
@@ -877,7 +955,7 @@ export default function PaperTradingPage() {
                   </div>
                 ) : (
                   <div className="overflow-x-auto">
-                    <table className="w-full min-w-[780px] text-left border-collapse">
+                    <table className="w-full min-w-[860px] text-left border-collapse">
                       <thead>
                         <tr className="bg-[#fafafa] border-b border-slate-200 text-[11px] font-semibold text-slate-600">
                           <th className="py-2.5 px-4">Actions</th>
@@ -886,6 +964,7 @@ export default function PaperTradingPage() {
                           <th className="py-2.5 px-3 text-right">Quantity</th>
                           <th className="py-2.5 px-3 text-right">Entry Price</th>
                           <th className="py-2.5 px-3 text-right">Investment</th>
+                          <th className="py-2.5 px-3 text-right">Current Value</th>
                           <th className="py-2.5 px-3 text-right">LTP</th>
                           <th className="py-2.5 px-4 text-right">Profit/Loss</th>
                         </tr>
@@ -947,6 +1026,9 @@ export default function PaperTradingPage() {
                               </td>
                               <td className="py-2.5 px-3 text-right text-slate-700 tabular-nums">
                                 {currSym}{pos.buyValue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                              </td>
+                              <td className="py-2.5 px-3 text-right font-bold text-slate-900 tabular-nums">
+                                {currSym}{Number(pos.currentValue ?? pos.shares * pos.ltp).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                               </td>
                               <td className="py-2.5 px-3 text-right font-bold text-slate-900 tabular-nums">
                                 {currSym}{pos.ltp.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
@@ -1117,32 +1199,30 @@ export default function PaperTradingPage() {
         />
       )}
 
-      {/* Educational Purpose Consent Modal (English, Hindi, Telugu) */}
+      {/* Educational Purpose Consent Modal (Minimized, English, Hindi, Telugu) */}
       {showConsentModal &&
         typeof document !== 'undefined' &&
         createPortal(
-          <div className="fixed inset-0 z-[120] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="bg-white w-full max-w-2xl rounded-3xl border border-slate-200 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200 max-h-[90vh] flex flex-col">
-              <div className="px-6 py-4 bg-gradient-to-r from-[#081e30] to-[#0b2a42] text-white flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-400 flex items-center justify-center shrink-0">
-                    <GraduationCap className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-emerald-300 font-bold block">
-                      Paper Trading Disclaimer
-                    </span>
-                    <h2 className="font-display text-lg sm:text-xl font-bold text-white leading-tight">
-                      Educational Purpose Consent
-                    </h2>
-                  </div>
+          <div className="fixed inset-0 z-[120] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3">
+            <div className="bg-white w-full max-w-md rounded-2xl border border-slate-200 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200 max-h-[88vh] flex flex-col">
+              <div className="px-4 py-3 bg-gradient-to-r from-[#081e30] to-[#0b2a42] text-white flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-400/30 text-emerald-400 flex items-center justify-center shrink-0">
+                  <GraduationCap className="w-4 h-4" />
+                </div>
+                <div>
+                  <span className="text-[9px] font-mono uppercase tracking-[0.16em] text-emerald-300 font-bold block">
+                    Paper Trading Disclaimer
+                  </span>
+                  <h2 className="font-display text-sm sm:text-base font-bold text-white leading-tight">
+                    Educational Purpose Consent
+                  </h2>
                 </div>
               </div>
 
-              {/* Language Switcher */}
-              <div className="px-6 pt-4 pb-2 flex flex-wrap items-center gap-1.5 border-b border-slate-100">
+              {/* Compact Language Switcher */}
+              <div className="px-4 pt-2.5 pb-2 flex flex-wrap items-center gap-1 border-b border-slate-100">
                 {[
-                  { id: 'ALL', label: 'All (EN / हिं / తె)' },
+                  { id: 'ALL', label: 'All' },
                   { id: 'en', label: 'English' },
                   { id: 'hi', label: 'हिन्दी' },
                   { id: 'te', label: 'తెలుగు' },
@@ -1151,9 +1231,9 @@ export default function PaperTradingPage() {
                     key={tab.id}
                     type="button"
                     onClick={() => setConsentLang(tab.id)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
                       consentLang === tab.id
-                        ? 'bg-[#009973] text-white shadow-2xs'
+                        ? 'bg-[#009973] text-white'
                         : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70'
                     }`}
                   >
@@ -1162,28 +1242,30 @@ export default function PaperTradingPage() {
                 ))}
               </div>
 
-              <div className="p-6 space-y-3.5 overflow-y-auto flex-1">
+              <div className="p-4 space-y-2 overflow-y-auto flex-1">
                 {CONSENT_MESSAGES.filter((m) => consentLang === 'ALL' || consentLang === m.id).map((m) => (
                   <div
                     key={m.id}
-                    className="p-4 rounded-2xl border border-slate-200/90 bg-slate-50/70 space-y-1.5"
+                    className="px-3 py-2.5 rounded-xl border border-slate-200/80 bg-slate-50/70 space-y-0.5"
                   >
-                    <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#009973]">
-                      {m.label}
-                    </span>
-                    <h3 className="text-sm font-bold text-slate-900">{m.title}</h3>
-                    <p className="text-xs sm:text-[13px] text-slate-600 leading-relaxed">{m.body}</p>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#009973]">
+                        {m.label}
+                      </span>
+                    </div>
+                    <h3 className="text-xs font-bold text-slate-900">{m.title}</h3>
+                    <p className="text-[11px] text-slate-600 leading-snug">{m.body}</p>
                   </div>
                 ))}
 
-                <label className="flex items-start gap-3 p-3.5 rounded-2xl border border-emerald-200 bg-emerald-50/60 cursor-pointer select-none">
+                <label className="flex items-center gap-2.5 p-2.5 rounded-xl border border-emerald-200 bg-emerald-50/60 cursor-pointer select-none">
                   <input
                     type="checkbox"
                     checked={consentChecked}
                     onChange={(e) => setConsentChecked(e.target.checked)}
-                    className="mt-0.5 w-4 h-4 accent-[#009973] rounded cursor-pointer shrink-0"
+                    className="w-4 h-4 accent-[#009973] rounded cursor-pointer shrink-0"
                   />
-                  <span className="text-xs font-semibold text-slate-800 leading-relaxed">
+                  <span className="text-[11px] font-semibold text-slate-800 leading-snug">
                     {consentLang === 'hi'
                       ? CONSENT_MESSAGES[1].ack
                       : consentLang === 'te'
@@ -1193,21 +1275,21 @@ export default function PaperTradingPage() {
                 </label>
               </div>
 
-              <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="px-4 py-3 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-2">
                 <Link
                   to="/"
-                  className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 text-center"
+                  className="px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-[11px] font-semibold text-slate-700 text-center"
                 >
-                  Back to Home
+                  Back
                 </Link>
                 <button
                   type="button"
                   disabled={!consentChecked}
                   onClick={handleAcceptConsent}
-                  className="px-6 py-2.5 rounded-xl bg-[#009973] hover:bg-[#007f5f] disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  className="px-4 py-2 rounded-lg bg-[#009973] hover:bg-[#007f5f] disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                 >
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>I Agree &amp; Continue to Paper Trading</span>
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>I Agree &amp; Continue</span>
                 </button>
               </div>
             </div>

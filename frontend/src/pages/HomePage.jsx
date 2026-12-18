@@ -33,6 +33,7 @@ import GoogleAdSlot from '../components/GoogleAdSlot';
 import MarketIndicesBoard from '../components/MarketIndicesBoard';
 import { computeHoldingsFromOrders, enrichHoldingsWithQuotes } from '../utils/holdings';
 import HeroStockParticles from '../components/HeroStockParticles';
+import CandlestickAsciiCanvas from '../components/ui/CandlestickAsciiCanvas';
 
 export default function HomePage() {
   const navigate = useNavigate();
@@ -468,8 +469,9 @@ export default function HomePage() {
         </div>
       )}
 
-      {/* 2. HERO SECTION (Unboxed on Page Canvas with Soft Stock Symbol Scatter) */}
-      <section className="reveal-init stagger-1 relative overflow-hidden rounded-2xl py-4 sm:py-9 text-center space-y-5 sm:space-y-8">
+      {/* 2. HERO SECTION (Unboxed on Page Canvas with Candlestick Lego Canvas2D + Stock Scatter) */}
+      <section className="reveal-init stagger-1 relative overflow-hidden rounded-2xl py-2 sm:py-4 text-center space-y-3 sm:space-y-4">
+        <CandlestickAsciiCanvas className="absolute inset-0 w-full h-full opacity-30 sm:opacity-35" />
         <HeroStockParticles />
         <div className="relative z-10 w-full space-y-4 sm:space-y-6">
 
@@ -922,10 +924,10 @@ export default function HomePage() {
       <GoogleAdSlot variant="billboard" slotLabel="Market Overview Sponsor" className="px-3 sm:px-0" />
 
       {/* 4. LIVE MARKET MOVERS (Direct Section Header + Cards on Canvas) */}
-      <section className="reveal-init space-y-5">
+      <section className="reveal-init space-y-3">
 
         {/* Section Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-black/[0.08]">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-black/[0.08]">
           <div className="flex items-center justify-between sm:justify-start gap-3">
             <div>
               <div className="flex items-center space-x-2">

@@ -9,8 +9,11 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@number-flow/react": "^0.6.2",
     "axios": "^1.7.9",
+    "canvas-confetti": "^1.9.4",
     "clsx": "^2.1.1",
+    "cobe": "^2.2.1",
     "framer-motion": "^15.0.1",
     "lucide-react": "^0.475.0",
     "react": "^18.3.1",

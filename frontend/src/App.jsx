@@ -10,6 +10,8 @@ import HeroText from './components/ui/hero-shutter-text';
 import { ReceiptCheckout } from './components/ui/receipt-checkout';
 import GoogleAdSlot from './components/GoogleAdSlot';
 import { ADMIN_PORTAL_PATH } from './utils/adminRoute';
+import ErrorBoundary from './components/ErrorBoundary';
+import CosmicNotFound from './components/ui/cosmic-404';
 
 import HomePage from './pages/HomePage';
 import OrdersPage from './pages/OrdersPage';
@@ -23,13 +25,39 @@ const AboutPage = lazy(() => import('./pages/AboutPage'));
 const SupportPage = lazy(() => import('./pages/SupportPage'));
 const AdminPage = lazy(() => import('./pages/AdminPage'));
 
+const INTRO_SESSION_KEY = 'ps_intro_seen_at';
+const INTRO_TTL_MS = 30 * 60 * 1000; // Re-show entry animation after 30 mins or on a new browser session
+
+function shouldShowEntryIntro(isStandalone) {
+  if (isStandalone || typeof window === 'undefined') return false;
+  try {
+    const raw = window.sessionStorage.getItem(INTRO_SESSION_KEY);
+    if (!raw) return true;
+    const seenAt = Number(raw);
+    if (!Number.isFinite(seenAt)) return true;
+    return Date.now() - seenAt > INTRO_TTL_MS;
+  } catch {
+    return false;
+  }
+}
+
 export default function App() {
   const location = useLocation();
   const isAuthRoute = location.pathname === '/login' || location.pathname === '/signup';
   const isAdminRoute = location.pathname.startsWith(ADMIN_PORTAL_PATH);
   const isStandaloneRoute = isAuthRoute || isAdminRoute;
-  const [showIntro, setShowIntro] = useState(() => !isStandaloneRoute);
+  const [showIntro, setShowIntro] = useState(() => shouldShowEntryIntro(isStandaloneRoute));
   const [orderReceipt, setOrderReceipt] = useState(null);
+
+  useEffect(() => {
+    if (showIntro && !isStandaloneRoute) {
+      try {
+        window.sessionStorage.setItem(INTRO_SESSION_KEY, String(Date.now()));
+      } catch {
+        // ignore storage restrictions
+      }
+    }
+  }, [showIntro, isStandaloneRoute]);
 
   useEffect(() => {
     const handleOrderReceipt = (e) => {
@@ -142,18 +170,19 @@ export default function App() {
         className={
           isStandaloneRoute
             ? 'flex-1 w-full'
-            : 'flex-1 w-full max-w-[1720px] mx-auto px-0 sm:px-6 lg:px-8 xl:px-10 pt-[72px] md:pt-0 pb-24 sm:py-6'
+            : 'flex-1 w-full max-w-[1720px] mx-auto px-0 sm:px-3 lg:px-4 pt-[64px] md:pt-0 pb-16 sm:py-2'
         }
       >
         {!isStandaloneRoute && (
           <GoogleAdSlot
             variant="leaderboard"
             slotLabel="Top Banner Advertisement"
-            className="py-2 sm:pb-4 px-3 sm:px-0"
+            className="py-1 sm:pb-2 px-3 sm:px-0"
           />
         )}
-        <Suspense fallback={<div className="py-16 text-center text-sm text-neutral-400">Loading...</div>}>
-          <Routes>
+        <ErrorBoundary>
+          <Suspense fallback={<div className="py-16 text-center text-sm text-neutral-400">Loading...</div>}>
+            <Routes>
           {/* 1. Root Homepage */}
           <Route path="/" element={<HomePage />} />
           <Route path="/markets" element={<Navigate to="/" replace />} />
@@ -183,15 +212,16 @@ export default function App() {
           <Route path="/about" element={<AboutPage />} />
           <Route path="/support" element={<SupportPage />} />
 
-          {/* Fallback to homepage */}
-          <Route path="*" element={<Navigate to="/" replace />} />
+          {/* 404 Cosmic Not Found Page */}
+          <Route path="*" element={<CosmicNotFound />} />
           </Routes>
-        </Suspense>
+          </Suspense>
+        </ErrorBoundary>
         {!isStandaloneRoute && (
           <GoogleAdSlot
             variant="billboard"
             slotLabel="Bottom Page Advertisement"
-            className="pt-5 pb-2 px-3 sm:px-0"
+            className="pt-3 pb-1 px-3 sm:px-0"
           />
         )}
       </main>

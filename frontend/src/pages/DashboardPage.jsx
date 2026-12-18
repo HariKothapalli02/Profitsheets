@@ -133,9 +133,9 @@ export default function DashboardPage({ defaultTab = 'all' }) {
   const showWatchlist = activeTab === 'all' || activeTab === 'watchlist';
 
   return (
-    <div className="w-full max-w-[1720px] mx-auto space-y-6 pb-10 font-sans">
+    <div className="w-full max-w-[1720px] mx-auto space-y-3 pb-6 font-sans">
       {/* Header */}
-      <div className="bg-white sm:rounded-2xl border-b sm:border border-black/[0.08] px-4 py-4 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="bg-white sm:rounded-2xl border-b sm:border border-black/[0.08] px-4 py-3 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="space-y-1">
           <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-900 text-white text-[11px] font-bold">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />

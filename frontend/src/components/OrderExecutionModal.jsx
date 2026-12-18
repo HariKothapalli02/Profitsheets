@@ -253,7 +253,7 @@ export default function OrderExecutionModal({
 
   const priceToUse = orderType === 'MARKET' ? currentPrice : Number(customPrice || currentPrice);
   const estimatedOrderValue = (quantity * priceToUse).toFixed(2);
-  const walletBalance = Number(user?.walletBalance || 500000);
+  const walletBalance = Number(user?.walletBalance ?? 0);
 
   const isBuy = action === 'BUY';
   const themeBgColor = isBuy ? 'bg-[#00965e]' : 'bg-[#df1d44]'; // Authentic Kite Green & Kite Red
@@ -996,7 +996,7 @@ export default function OrderExecutionModal({
                 const isInsufficientBudget =
                   executionMode === 'DEMO' &&
                   action === 'BUY' &&
-                  Number(estimatedOrderValue) > Number(user?.walletBalance ?? 500000);
+                  Number(estimatedOrderValue) > Number(user?.walletBalance ?? 0);
                 return (
                   <div className={`p-3 rounded-xl border space-y-1.5 ${
                     isInsufficientBudget ? 'bg-rose-50/70 border-rose-200' : 'bg-slate-50 border-slate-200/80'
@@ -1133,7 +1133,7 @@ export default function OrderExecutionModal({
                   const isInsufficientBudget =
                     executionMode === 'DEMO' &&
                     action === 'BUY' &&
-                    Number(estimatedOrderValue) > Number(user?.walletBalance ?? 500000);
+                    Number(estimatedOrderValue) > Number(user?.walletBalance ?? 0);
                   return (
                     <button
                       type="button"

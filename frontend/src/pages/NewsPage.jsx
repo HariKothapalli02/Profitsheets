@@ -47,7 +47,7 @@ export default function NewsPage() {
     const otherNews = news.filter((item) => String(item.id) !== String(id)).slice(0, 3);
 
     return (
-      <div className="space-y-6 px-3 sm:px-0 pb-6">
+      <div className="space-y-3 px-3 sm:px-0 pb-4">
         <div className="flex items-center justify-between">
           <button
             type="button"
@@ -67,7 +67,7 @@ export default function NewsPage() {
             <div className="h-4 bg-slate-100 rounded w-5/6 animate-pulse" />
           </div>
         ) : !article ? (
-          <div className="bg-white rounded-3xl border border-slate-200 p-14 text-center space-y-3">
+          <div className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 text-center space-y-2">
             <Newspaper className="w-10 h-10 text-slate-300 mx-auto" />
             <h2 className="font-display text-xl font-bold text-slate-900">Article Not Found</h2>
             <p className="text-xs text-slate-500">This news post may have been removed by the administrator.</p>
@@ -159,9 +159,9 @@ export default function NewsPage() {
   }
 
   return (
-    <div className="space-y-6 px-3 sm:px-0 pb-6">
+    <div className="space-y-3 px-3 sm:px-0 pb-4">
       {/* Header Banner */}
-      <div className="bg-gradient-to-br from-emerald-50/90 via-teal-50/40 to-white rounded-3xl p-6 sm:p-8 border border-emerald-100 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-gradient-to-br from-emerald-50/90 via-teal-50/40 to-white rounded-2xl p-4 sm:p-5 border border-emerald-100 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
           <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-emerald-100/80 text-[#009973] text-xs font-bold mb-2">
             <Newspaper className="w-3.5 h-3.5" />
@@ -207,7 +207,7 @@ export default function NewsPage() {
 
       {/* News Feed Grid */}
       {loading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
           {[1, 2, 3].map((i) => (
             <div key={i} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3 shadow-xs">
               <div className="h-44 bg-slate-100 rounded-xl animate-pulse" />
@@ -217,13 +217,13 @@ export default function NewsPage() {
           ))}
         </div>
       ) : filteredNews.length === 0 ? (
-        <div className="bg-white rounded-3xl border border-slate-200/80 p-16 text-center text-slate-500 shadow-sm">
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-8 text-center text-slate-500 shadow-sm">
           <Newspaper className="w-10 h-10 text-slate-300 mx-auto mb-3" />
           <p className="text-base font-bold text-slate-900">No news published yet.</p>
           <p className="text-xs text-slate-400 mt-1">Articles published by the Admin will appear here.</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
           {filteredNews.map((item, idx) => (
             <Link
               key={item.id || idx}
@@ -231,7 +231,7 @@ export default function NewsPage() {
               className="group bg-white rounded-3xl border border-slate-200/90 overflow-hidden shadow-[0_4px_20px_-4px_rgba(0,0,0,0.05)] hover:shadow-[0_16px_32px_-8px_rgba(0,153,115,0.14)] hover:border-emerald-300 transition-all duration-300 flex flex-col justify-between"
             >
               <div>
-                <div className="h-48 w-full bg-slate-100 overflow-hidden relative">
+                <div className="h-40 w-full bg-slate-100 overflow-hidden relative">
                   {item.image ? (
                     <img
                       src={item.image}
@@ -251,7 +251,7 @@ export default function NewsPage() {
                   </span>
                 </div>
 
-                <div className="p-5">
+                <div className="p-3.5 sm:p-4">
                   <div className="flex items-center space-x-2 text-[10px] text-slate-400 mb-2 font-mono">
                     <Clock className="w-3 h-3 text-slate-400" />
                     <span>{formatDate(item.datetime)}</span>
