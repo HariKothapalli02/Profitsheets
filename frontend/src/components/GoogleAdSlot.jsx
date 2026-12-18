@@ -19,27 +19,32 @@ import React, { useEffect, useRef } from 'react';
 const VARIANT_CONFIG = {
   leaderboard: {
     label: 'Leaderboard Ad',
-    containerClass: 'w-full max-w-[320px] sm:max-w-[728px] h-[50px] sm:h-[90px]',
-    adFormat: 'horizontal',
+    containerClass: 'w-full max-w-full sm:max-w-[728px] min-h-[50px] sm:min-h-[90px]',
+    adFormat: 'auto',
   },
   billboard: {
     label: 'Billboard Ad',
-    containerClass: 'w-full max-w-[320px] sm:max-w-[970px] h-[100px] sm:h-[90px]',
-    adFormat: 'horizontal',
+    containerClass: 'w-full max-w-full sm:max-w-[970px] min-h-[90px]',
+    adFormat: 'auto',
   },
   rectangle: {
     label: 'Medium Rectangle Ad',
-    containerClass: 'w-[300px] max-w-full h-[250px]',
-    adFormat: 'rectangle',
+    containerClass: 'w-full max-w-[336px] min-h-[250px]',
+    adFormat: 'auto',
   },
   'large-rectangle': {
     label: 'Large Rectangle Ad',
-    containerClass: 'w-[300px] sm:w-[336px] max-w-full h-[250px] sm:h-[280px]',
-    adFormat: 'rectangle',
+    containerClass: 'w-full max-w-[336px] min-h-[250px] sm:min-h-[280px]',
+    adFormat: 'auto',
+  },
+  multiplex: {
+    label: 'Recommended Sponsored Grid',
+    containerClass: 'w-full max-w-full min-h-[250px]',
+    adFormat: 'autorelaxed',
   },
   native: {
     label: 'In-Feed Sponsored Ad',
-    containerClass: 'w-full max-w-[320px] sm:max-w-[970px] h-[100px] sm:h-[90px]',
+    containerClass: 'w-full max-w-full sm:max-w-[970px] min-h-[90px]',
     adFormat: 'fluid',
   },
 };
@@ -106,32 +111,25 @@ export default function GoogleAdSlot({
       setUnfilled(true);
     }
 
-    // If AdSense didn't fill the slot (e.g. localhost or adblocker), collapse blank box
-    const fallbackTimer = setTimeout(() => {
-      if (insEl && insEl.innerHTML.trim() === '' && insEl.getAttribute('data-ad-status') !== 'filled') {
-        setUnfilled(true);
-      }
-    }, 3500);
-
     return () => {
-      clearTimeout(fallbackTimer);
       if (observer) observer.disconnect();
     };
-  }, [hasLiveAdSense, resolvedClient, adSlot]);
+  }, [hasLiveAdSense, resolvedClient, adSlot, variant]);
 
   // 1. Live Google AdSense unit
   if (hasLiveAdSense) {
     if (unfilled) return null;
     return (
-      <div className={`w-full flex flex-col items-center justify-center overflow-hidden ${className}`}>
+      <div className={`w-full flex flex-col items-center justify-center ${className}`}>
         <span className="text-[10px] font-mono uppercase tracking-widest text-neutral-400 mb-1 select-none">
           Advertisement
         </span>
-        <div className={`${cfg.containerClass} mx-auto flex items-center justify-center overflow-hidden rounded-xl bg-neutral-100/60 border border-black/[0.05]`}>
+        <div className={`${cfg.containerClass} mx-auto flex items-center justify-center rounded-xl`}>
           <ins
+            key={`${resolvedClient}-${adSlot}-${variant}`}
             ref={insRef}
-            className="adsbygoogle block w-full h-full"
-            style={{ display: 'block' }}
+            className="adsbygoogle block w-full"
+            style={{ display: 'block', width: '100%' }}
             data-ad-client={resolvedClient}
             data-ad-slot={adSlot}
             data-ad-format={cfg.adFormat}

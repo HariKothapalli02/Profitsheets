@@ -3,6 +3,7 @@ import { Link, useParams, useNavigate } from 'react-router-dom';
 import { Newspaper, Clock, RefreshCw, ArrowLeft, ChevronRight } from 'lucide-react';
 import axios from 'axios';
 import { NewsGridSkeleton, NewsDetailSkeleton } from '../components/LoadingAnimations';
+import GoogleAdSlot from '../components/GoogleAdSlot';
 
 export default function NewsPage() {
   const { id } = useParams();
@@ -263,6 +264,8 @@ export default function NewsPage() {
           ))}
         </div>
       )}
+
+      <GoogleAdSlot variant="billboard" adSlot="4598923859" slotLabel="News Feed Sponsor" />
     </div>
   );
 }

@@ -23,6 +23,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import OrderExecutionModal from '../components/OrderExecutionModal';
 import MarketChart from '../components/ui/market-chart';
+import GoogleAdSlot from '../components/GoogleAdSlot';
 import { computeHoldingsFromOrders, enrichHoldingsWithQuotes } from '../utils/holdings';
 import { fetchWatchlist, getStoredWatchlist } from '../utils/watchlist';
 import { Pricing } from '../components/blocks/pricing';
@@ -1187,6 +1188,8 @@ export default function PaperTradingPage() {
           </div>
         </div>
       </div>
+
+      <GoogleAdSlot variant="billboard" adSlot="6766553086" slotLabel="Paper Trading Sponsor" className="pt-1" />
 
       {/* Paper-Trading-Only Order Execution Modal */}
       {tradeStock && (

@@ -1270,7 +1270,7 @@ export default function HomePage() {
       {/* Ad Slots: Dual Medium Rectangles (Desktop) / Single Rectangle (Mobile) */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 px-3 sm:px-0">
         <GoogleAdSlot variant="rectangle" adSlot="6303077718" slotLabel="Featured Broker / Market Sponsor" />
-        <GoogleAdSlot variant="rectangle" adSlot="7506474019" slotLabel="Portfolio Analytics Sponsor" className="hidden md:flex" />
+        <GoogleAdSlot variant="rectangle" adSlot="7506474019" slotLabel="Portfolio Analytics Sponsor" />
       </div>
 
       {/* 5. INDICES & CONSTITUENT COMPANIES BOARD */}

@@ -238,7 +238,8 @@ export default function App() {
         </ErrorBoundary>
         {!isStandaloneRoute && (
           <GoogleAdSlot
-            variant="billboard"
+            variant="multiplex"
+            adSlot="3210010513"
             slotLabel="Bottom Page Advertisement"
             className="pt-3 pb-1 px-3 sm:px-0"
           />

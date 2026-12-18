@@ -13,6 +13,7 @@ import { useAuth } from '../context/AuthContext';
 import HoldingsSection from '../components/HoldingsSection';
 import OrdersPage from './OrdersPage';
 import WatchlistPage from './WatchlistPage';
+import GoogleAdSlot from '../components/GoogleAdSlot';
 import { getStoredWatchlist } from '../utils/watchlist';
 
 const TABS = [
@@ -219,6 +220,8 @@ export default function DashboardPage({ defaultTab = 'all' }) {
 
       {/* 3. WATCHLIST */}
       {showWatchlist && <WatchlistPage />}
+
+      <GoogleAdSlot variant="billboard" adSlot="4598923859" slotLabel="Dashboard Sponsor" />
     </div>
   );
 }

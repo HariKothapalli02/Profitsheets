@@ -13,6 +13,7 @@ import {
   CheckCircle2,
   Wallet
 } from 'lucide-react';
+import GoogleAdSlot from '../components/GoogleAdSlot';
 
 export default function AboutPage() {
   return (
@@ -190,6 +191,7 @@ export default function AboutPage() {
         </div>
       </section>
 
+      <GoogleAdSlot variant="billboard" adSlot="4598923859" slotLabel="About Page Sponsor" />
     </div>
   );
 }
