@@ -46,7 +46,9 @@ const VARIANT_CONFIG = {
 
 function ensureAdSenseScript(client) {
   if (typeof document === 'undefined' || !client || client.includes('XXXX')) return;
-  const existing = document.querySelector('script[data-ps-adsense="true"]');
+  const existing = document.querySelector(
+    'script[data-ps-adsense="true"], script[src*="pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"]'
+  );
   if (existing) return;
   const script = document.createElement('script');
   script.async = true;
@@ -66,6 +68,7 @@ export default function GoogleAdSlot({
   className = '',
 }) {
   const insRef = useRef(null);
+  const [unfilled, setUnfilled] = React.useState(false);
   const cfg = VARIANT_CONFIG[variant] || VARIANT_CONFIG.leaderboard;
   const resolvedClient = adClient || import.meta.env.VITE_ADSENSE_CLIENT || 'ca-pub-4276578180024665';
   const hasLiveAdSense = Boolean(
@@ -77,19 +80,48 @@ export default function GoogleAdSlot({
 
   useEffect(() => {
     if (!hasLiveAdSense) return;
+    setUnfilled(false);
     ensureAdSenseScript(resolvedClient);
+    const insEl = insRef.current;
+    if (!insEl) return;
+
+    const observer =
+      typeof MutationObserver !== 'undefined'
+        ? new MutationObserver(() => {
+            if (insEl.getAttribute('data-ad-status') === 'unfilled') {
+              setUnfilled(true);
+            }
+          })
+        : null;
+    if (observer) {
+      observer.observe(insEl, { attributes: true, attributeFilter: ['data-ad-status'] });
+    }
+
     try {
-      if (typeof window !== 'undefined' && insRef.current && !insRef.current.dataset.adLoaded) {
-        insRef.current.dataset.adLoaded = 'true';
+      if (typeof window !== 'undefined' && !insEl.dataset.adLoaded) {
+        insEl.dataset.adLoaded = 'true';
         (window.adsbygoogle = window.adsbygoogle || []).push({});
       }
     } catch (_) {
-      // Ignore AdSense push errors when blocked by adblockers
+      setUnfilled(true);
     }
+
+    // If AdSense didn't fill the slot (e.g. localhost or adblocker), collapse blank box
+    const fallbackTimer = setTimeout(() => {
+      if (insEl && insEl.innerHTML.trim() === '' && insEl.getAttribute('data-ad-status') !== 'filled') {
+        setUnfilled(true);
+      }
+    }, 3500);
+
+    return () => {
+      clearTimeout(fallbackTimer);
+      if (observer) observer.disconnect();
+    };
   }, [hasLiveAdSense, resolvedClient, adSlot]);
 
   // 1. Live Google AdSense unit
   if (hasLiveAdSense) {
+    if (unfilled) return null;
     return (
       <div className={`w-full flex flex-col items-center justify-center overflow-hidden ${className}`}>
         <span className="text-[10px] font-mono uppercase tracking-widest text-neutral-400 mb-1 select-none">
