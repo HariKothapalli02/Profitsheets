@@ -200,7 +200,7 @@ export default function CompanyPage() {
     const pollLiveQuote = async () => {
       if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
       try {
-        const res = await axios.get(`/api/stocks/quote?symbol=${encodeURIComponent(currentSymbol)}`, { timeout: 8000 });
+        const res = await axios.get(`/api/stocks/quote?symbol=${encodeURIComponent(currentSymbol)}`, { timeout: 8000, skipCache: true });
         const q = res.data;
         if (!isMounted || !q || q.currentPrice === undefined) return;
         setData((prev) => {
@@ -238,7 +238,7 @@ export default function CompanyPage() {
       } catch (_) { }
     };
 
-    const intervalId = setInterval(pollLiveQuote, 10000);
+    const intervalId = setInterval(pollLiveQuote, 5000);
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
         pollLiveQuote();

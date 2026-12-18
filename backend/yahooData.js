@@ -12,7 +12,7 @@ const cache = {
   search: new Map()
 };
 
-const QUOTE_TTL = 45 * 1000; // 45 seconds fresh cache
+const QUOTE_TTL = 15 * 1000; // 15 seconds shared fresh cache across all users
 const STALE_TTL = 5 * 60 * 1000; // 5 minutes stale-while-revalidate window
 const CANDLE_TTL = 3 * 60 * 1000; // 3 minutes fresh candle cache
 const SEARCH_TTL = 5 * 60 * 1000; // 5 minutes search cache
