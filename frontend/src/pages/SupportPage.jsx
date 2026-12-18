@@ -13,6 +13,7 @@ import {
   AlertCircle,
   ExternalLink
 } from 'lucide-react';
+import GoogleAdSlot from '../components/GoogleAdSlot';
 
 export default function SupportPage() {
   const [formData, setFormData] = useState({
@@ -262,6 +263,7 @@ export default function SupportPage() {
         </div>
       </section>
 
+      <GoogleAdSlot variant="billboard" adSlot="4598923859" slotLabel="Support Page Sponsor" />
     </div>
   );
 }

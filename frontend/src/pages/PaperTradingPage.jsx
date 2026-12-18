@@ -509,6 +509,7 @@ export default function PaperTradingPage() {
           currencySymbol={pricingConfig.currencySymbol || '₹'}
           onSelectPlan={handleSelectPlan}
         />
+        <GoogleAdSlot variant="billboard" adSlot="4598923859" slotLabel="Paper Trading Plans Sponsor" className="px-3 sm:px-0" />
       </div>
     );
   }
