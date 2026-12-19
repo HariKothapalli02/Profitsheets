@@ -12,9 +12,10 @@ const cache = {
   search: new Map()
 };
 
-const QUOTE_TTL = 15 * 1000; // 15 seconds shared fresh cache across all users
+const QUOTE_TTL = 10 * 1000; // 10 seconds shared fresh cache across all users
 const STALE_TTL = 5 * 60 * 1000; // 5 minutes stale-while-revalidate window
-const CANDLE_TTL = 3 * 60 * 1000; // 3 minutes fresh candle cache
+const INTRADAY_CANDLE_TTL = 10 * 1000; // 10 seconds fresh cache for 5M / 1H / 1D intraday charts
+const CANDLE_TTL = 60 * 1000; // 60 seconds fresh cache for daily/multi-year charts
 const SEARCH_TTL = 5 * 60 * 1000; // 5 minutes search cache
 const inFlightQuotes = new Map();
 const inFlightCandles = new Map();
@@ -396,9 +397,12 @@ export async function fetchLiveCandles(symbol, timeframe = '1M') {
   const cleanSym = (symbol || 'RELIANCE').trim().toUpperCase().replace('.NS', '').replace('.BO', '');
   const cacheKey = `${cleanSym}_${timeframe}`;
   const cached = cache.candles.get(cacheKey);
+  const effectiveCandleTtl = ['5M', '1H', '1D'].includes(String(timeframe || '').toUpperCase())
+    ? INTRADAY_CANDLE_TTL
+    : CANDLE_TTL;
   if (cached) {
     const age = Date.now() - cached.ts;
-    if (age < CANDLE_TTL) {
+    if (age < effectiveCandleTtl) {
       return cached.data;
     }
     if (age < STALE_TTL) {

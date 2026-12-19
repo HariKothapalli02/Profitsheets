@@ -72,6 +72,7 @@ export default function CompanyPage() {
   const [mobileHoverPoint, setMobileHoverPoint] = useState(null);
   const [mobilePeriod, setMobilePeriod] = useState('3M');
   const topTradeRef = useRef(null);
+  const activeChartTfRef = useRef('3M');
 
   const showToast = (message, type = 'success') => {
     setToast({ message, type });
@@ -103,12 +104,17 @@ export default function CompanyPage() {
     return () => window.removeEventListener('watchlist_updated', handleWatchlistUpdated);
   }, [currentSymbol, user, token]);
 
-  const fetchCompanyCandles = async (tf = '3Y') => {
-    const cleanTf = String(tf || '3Y').toUpperCase();
+  const fetchCompanyCandles = async (tf = activeChartTfRef.current, options = {}) => {
+    const { silent = false } = options || {};
+    const cleanTf = String(tf || activeChartTfRef.current || '3Y').toUpperCase();
+    activeChartTfRef.current = cleanTf;
     const apiTf = ['5M', '1H', '1D'].includes(cleanTf) ? cleanTf : '3Y';
-    setChartStatus('loading');
+    if (!silent) setChartStatus('loading');
     try {
-      const res = await axios.get(`/api/stocks/candles?symbol=${encodeURIComponent(currentSymbol)}&timeframe=${apiTf}`, { timeout: 12000 });
+      const res = await axios.get(`/api/stocks/candles?symbol=${encodeURIComponent(currentSymbol)}&timeframe=${apiTf}`, {
+        timeout: 12000,
+        skipCache: silent
+      });
       const raw = res.data?.candles || [];
       if (raw.length > 0) {
         const normalized = raw.map((c) => ({
@@ -121,14 +127,16 @@ export default function CompanyPage() {
         }));
         setChartCandles(normalized);
         setChartStatus('ready');
-      } else {
+      } else if (!silent) {
         setChartCandles([]);
         setChartStatus('empty');
       }
     } catch (err) {
       console.warn('Candle fetch failed:', err.message);
-      setChartCandles([]);
-      setChartStatus('error');
+      if (!silent) {
+        setChartCandles([]);
+        setChartStatus('error');
+      }
     }
   };
 
@@ -192,20 +200,24 @@ export default function CompanyPage() {
     if (currentSymbol) addRecentSearch(currentSymbol);
   }, [currentSymbol]);
 
-  // Automatic 10-second live price polling (paused when browser tab is hidden)
+  // Automatic 10-second live price & chart polling (paused when browser tab is hidden)
   useEffect(() => {
     if (!currentSymbol) return;
     let isMounted = true;
 
-    const pollLiveQuote = async () => {
+    const pollLiveQuoteAndChart = async () => {
       if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
       try {
-        const res = await axios.get(`/api/stocks/quote?symbol=${encodeURIComponent(currentSymbol)}`, { timeout: 8000, skipCache: true });
-        const q = res.data;
+        const [quoteRes] = await Promise.all([
+          axios.get(`/api/stocks/quote?symbol=${encodeURIComponent(currentSymbol)}`, { timeout: 8000, skipCache: true }),
+          fetchCompanyCandles(activeChartTfRef.current, { silent: true })
+        ]);
+        const q = quoteRes.data;
         if (!isMounted || !q || q.currentPrice === undefined) return;
+        const nextPrice = Number(q.currentPrice);
         setData((prev) => {
           if (!prev) return prev;
-          const nextPrice = q.currentPrice ?? prev.currentPrice;
+          const resolvedPrice = Number.isFinite(nextPrice) ? nextPrice : prev.currentPrice;
           const nextChange = q.change ?? prev.change;
           const nextChangePct = q.changePercent ?? prev.changePercent;
           const nextPrevClose = q.previousClose ?? prev.previousClose;
@@ -215,7 +227,7 @@ export default function CompanyPage() {
           const nextVol = q.volume ?? prev.volume;
 
           if (
-            prev.currentPrice === nextPrice &&
+            prev.currentPrice === resolvedPrice &&
             prev.changePercent === nextChangePct &&
             prev.todayHigh === nextHigh &&
             prev.todayLow === nextLow
@@ -225,7 +237,7 @@ export default function CompanyPage() {
 
           return {
             ...prev,
-            currentPrice: nextPrice,
+            currentPrice: resolvedPrice,
             change: nextChange,
             changePercent: nextChangePct,
             previousClose: nextPrevClose,
@@ -235,13 +247,28 @@ export default function CompanyPage() {
             volume: nextVol
           };
         });
+        if (Number.isFinite(nextPrice) && nextPrice > 0) {
+          setChartCandles((prev) => {
+            if (!Array.isArray(prev) || prev.length === 0) return prev;
+            const last = prev[prev.length - 1];
+            if (last.close === nextPrice) return prev;
+            const next = prev.slice();
+            next[next.length - 1] = {
+              ...last,
+              close: nextPrice,
+              high: Math.max(last.high, nextPrice),
+              low: Math.min(last.low, nextPrice)
+            };
+            return next;
+          });
+        }
       } catch (_) { }
     };
 
-    const intervalId = setInterval(pollLiveQuote, 5000);
+    const intervalId = setInterval(pollLiveQuoteAndChart, 10000);
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
-        pollLiveQuote();
+        pollLiveQuoteAndChart();
       }
     };
     document.addEventListener('visibilitychange', handleVisibility);

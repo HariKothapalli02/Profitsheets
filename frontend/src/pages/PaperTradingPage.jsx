@@ -120,7 +120,6 @@ export default function PaperTradingPage() {
   }, [consentStorageKey]);
 
   const handleAcceptConsent = () => {
-    if (!consentChecked) return;
     try {
       if (consentStorageKey) {
         window.localStorage.setItem(consentStorageKey, '1');
@@ -151,16 +150,17 @@ export default function PaperTradingPage() {
   }, [paperSearch]);
 
   // Fetch candles for active chart
-  const fetchActiveCandles = useCallback(async (sym, tf = '5M') => {
+  const fetchActiveCandles = useCallback(async (sym, tf = '5M', options = {}) => {
     if (!sym) return;
+    const { silent = false } = options || {};
     const cleanTf = String(tf || '5M').toUpperCase();
-    setActiveTf(cleanTf);
+    if (!silent) setActiveTf(cleanTf);
     const apiTf = ['5M', '1H', '1D'].includes(cleanTf) ? cleanTf : '3Y';
-    setChartStatus('loading');
+    if (!silent) setChartStatus('loading');
     try {
       const res = await axios.get(
         `/api/stocks/candles?symbol=${encodeURIComponent(sym)}&timeframe=${apiTf}`,
-        { timeout: 12000 }
+        { timeout: 12000, skipCache: silent }
       );
       const raw = res.data?.candles || [];
       if (raw.length > 0) {
@@ -175,15 +175,75 @@ export default function PaperTradingPage() {
           }))
         );
         setChartStatus('ready');
-      } else {
+      } else if (!silent) {
         setChartCandles([]);
         setChartStatus('empty');
       }
     } catch (_) {
-      setChartCandles([]);
-      setChartStatus('error');
+      if (!silent) {
+        setChartCandles([]);
+        setChartStatus('error');
+      }
     }
   }, []);
+
+  // Automatic 10-second live price & chart refresh on Paper Trading terminal (paused when tab is hidden)
+  useEffect(() => {
+    const sym = activeStock?.symbol;
+    if (!sym) return;
+    let isMounted = true;
+
+    const pollPaperLive = async () => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      try {
+        const [quoteRes] = await Promise.all([
+          axios.get(`/api/stocks/quote?symbol=${encodeURIComponent(sym)}`, { timeout: 8000, skipCache: true }),
+          fetchActiveCandles(sym, activeTf, { silent: true })
+        ]);
+        const q = quoteRes.data;
+        if (!isMounted || !q) return;
+        const nextPrice = Number(q.currentPrice ?? q.price);
+        setActiveStock((prev) => {
+          if (!prev || prev.symbol !== sym) return prev;
+          return {
+            ...prev,
+            ...q,
+            currentPrice: Number.isFinite(nextPrice) && nextPrice > 0 ? nextPrice : prev.currentPrice,
+            price: Number.isFinite(nextPrice) && nextPrice > 0 ? nextPrice : prev.price,
+          };
+        });
+        if (Number.isFinite(nextPrice) && nextPrice > 0) {
+          setChartCandles((prev) => {
+            if (!Array.isArray(prev) || prev.length === 0) return prev;
+            const last = prev[prev.length - 1];
+            if (last.close === nextPrice) return prev;
+            const next = prev.slice();
+            next[next.length - 1] = {
+              ...last,
+              close: nextPrice,
+              high: Math.max(last.high, nextPrice),
+              low: Math.min(last.low, nextPrice),
+            };
+            return next;
+          });
+        }
+      } catch (_) {}
+    };
+
+    const intervalId = setInterval(pollPaperLive, 10000);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        pollPaperLive();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      isMounted = false;
+      clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [activeStock?.symbol, activeTf, fetchActiveCandles]);
 
   const selectChartStock = useCallback(
     async (stockOrSymbol) => {
@@ -1206,97 +1266,65 @@ export default function PaperTradingPage() {
         />
       )}
 
-      {/* Educational Purpose Consent Modal (Minimized, English, Hindi, Telugu) */}
+      {/* Important Educational Consent Modal (English, Hindi, Telugu) */}
       {showConsentModal &&
         typeof document !== 'undefined' &&
         createPortal(
-          <div className="fixed inset-0 z-[120] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3">
-            <div className="bg-white w-full max-w-md rounded-2xl border border-slate-200 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200 max-h-[88vh] flex flex-col">
-              <div className="px-4 py-3 bg-gradient-to-r from-[#081e30] to-[#0b2a42] text-white flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-400/30 text-emerald-400 flex items-center justify-center shrink-0">
-                  <GraduationCap className="w-4 h-4" />
-                </div>
-                <div>
-                  <span className="text-[9px] font-mono uppercase tracking-[0.16em] text-emerald-300 font-bold block">
-                    Paper Trading Disclaimer
-                  </span>
-                  <h2 className="font-display text-sm sm:text-base font-bold text-white leading-tight">
-                    Educational Purpose Consent
-                  </h2>
-                </div>
-              </div>
-
-              {/* Compact Language Switcher */}
-              <div className="px-4 pt-2.5 pb-2 flex flex-wrap items-center gap-1 border-b border-slate-100">
-                {[
-                  { id: 'ALL', label: 'All' },
-                  { id: 'en', label: 'English' },
-                  { id: 'hi', label: 'हिन्दी' },
-                  { id: 'te', label: 'తెలుగు' },
-                ].map((tab) => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setConsentLang(tab.id)}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
-                      consentLang === tab.id
-                        ? 'bg-[#009973] text-white'
-                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
-
-              <div className="p-4 space-y-2 overflow-y-auto flex-1">
-                {CONSENT_MESSAGES.filter((m) => consentLang === 'ALL' || consentLang === m.id).map((m) => (
-                  <div
-                    key={m.id}
-                    className="px-3 py-2.5 rounded-xl border border-slate-200/80 bg-slate-50/70 space-y-0.5"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#009973]">
-                        {m.label}
-                      </span>
-                    </div>
-                    <h3 className="text-xs font-bold text-slate-900">{m.title}</h3>
-                    <p className="text-[11px] text-slate-600 leading-snug">{m.body}</p>
-                  </div>
-                ))}
-
-                <label className="flex items-center gap-2.5 p-2.5 rounded-xl border border-emerald-200 bg-emerald-50/60 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={consentChecked}
-                    onChange={(e) => setConsentChecked(e.target.checked)}
-                    className="w-4 h-4 accent-[#009973] rounded cursor-pointer shrink-0"
-                  />
-                  <span className="text-[11px] font-semibold text-slate-800 leading-snug">
-                    {consentLang === 'hi'
-                      ? CONSENT_MESSAGES[1].ack
-                      : consentLang === 'te'
-                      ? CONSENT_MESSAGES[2].ack
-                      : CONSENT_MESSAGES[0].ack}
-                  </span>
-                </label>
-              </div>
-
-              <div className="px-4 py-3 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-2">
-                <Link
-                  to="/"
-                  className="px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-[11px] font-semibold text-slate-700 text-center"
-                >
-                  Back
-                </Link>
+          <div className="fixed inset-0 z-[120] bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-3">
+            <div className="bg-white w-full max-w-[540px] rounded-md shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200 max-h-[90vh] flex flex-col">
+              {/* Green Header Bar */}
+              <div className="px-5 py-3.5 bg-[#00a878] text-white flex items-center justify-between">
+                <h2 className="text-lg sm:text-xl font-semibold tracking-tight text-white">
+                  Important!
+                </h2>
                 <button
                   type="button"
-                  disabled={!consentChecked}
                   onClick={handleAcceptConsent}
-                  className="px-4 py-2 rounded-lg bg-[#009973] hover:bg-[#007f5f] disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                  aria-label="Close"
+                  className="text-white/90 hover:text-white transition-colors p-1 cursor-pointer"
                 >
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>I Agree &amp; Continue</span>
+                  <X className="w-5 h-5 stroke-[2.5]" />
+                </button>
+              </div>
+
+              {/* Centered Red Disclaimer Body */}
+              <div className="px-6 py-5 sm:px-8 sm:py-6 text-center space-y-4 overflow-y-auto flex-1 text-[#ef1a1a]">
+                <div className="inline-flex items-center justify-center gap-2 text-sm sm:text-base font-bold tracking-wide uppercase">
+                  <span className="inline-block w-3.5 h-3.5 rounded-[2px] bg-[#ef1a1a] shrink-0" />
+                  <span>PLEASE READ THIS CAREFULLY</span>
+                </div>
+
+                <p className="text-sm sm:text-[15px] leading-relaxed font-normal">
+                  ProfitSheets is a paper trading platform for education purpose. Please note that we do not give any investment ideas or take investments.
+                </p>
+
+                <p className="text-sm sm:text-[15px] leading-relaxed font-normal">
+                  If anyone approaches you for investment using ProfitSheets name, we are not responsible and liable for it. Please report immediately at{' '}
+                  <a
+                    href="mailto:support@profitsheets.com"
+                    className="underline hover:text-red-700"
+                  >
+                    support@profitsheets.com
+                  </a>
+                </p>
+
+                <p className="text-sm sm:text-[15px] leading-relaxed font-normal">
+                  कृपया ध्यान दें, हम अपने users से किसी भी प्रकार की investment नहीं मांगते। अगर आप से कोई ProfitSheets का नाम ले कर investment मांग रहा है तो ना दें। अगर आप फिर भी ऐसे व्यक्ति को पैसा देते हैं तो ProfitSheets की कोई ज़िम्मेदारी नहीं है।
+                </p>
+
+                <p className="text-sm sm:text-[15px] leading-relaxed font-normal">
+                  దయచేసి గమనించండి, మేము మా వినియోగదారుల నుండి ఎలాంటి పెట్టుబడిని (investment) అడగము. ProfitSheets పేరుతో ఎవరైనా మిమ్మల్ని పెట్టుబడి అడిగితే ఇవ్వకండి. అయినప్పటికీ మీరు అలాంటి వ్యక్తికి డబ్బు ఇస్తే ProfitSheets కు ఎటువంటి బాధ్యత ఉండదు.
+                </p>
+              </div>
+
+              {/* Bottom Centered OK Button */}
+              <div className="px-5 py-3.5 bg-white border-t border-slate-200 flex items-center justify-center">
+                <button
+                  type="button"
+                  onClick={handleAcceptConsent}
+                  className="px-6 py-2 rounded bg-[#2fa37c] hover:bg-[#258a68] text-white text-sm font-medium transition-colors cursor-pointer min-w-[76px]"
+                >
+                  OK
                 </button>
               </div>
             </div>
