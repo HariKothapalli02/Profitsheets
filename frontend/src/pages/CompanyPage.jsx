@@ -934,7 +934,7 @@ export default function CompanyPage() {
       </div>
 
       {/* Ad Slot: Between Price Chart and Financial Statements */}
-      <GoogleAdSlot variant="leaderboard" adSlot="2451942518" slotLabel="Company Chart Sponsor" className="px-3 sm:px-0" />
+      <GoogleAdSlot variant="billboard" adSlot="6766553086" slotLabel="Company Chart Sponsor" className="px-3 sm:px-0" />
 
       {/* 5. AUDITED FINANCIAL STATEMENTS & OFFICIAL BSE FILINGS (SCREENER COMPREHENSIVE SUITE) */}
       <div className="reveal-init bg-white sm:rounded-xl border-b sm:border border-slate-200/90 sm:shadow-xs px-4 py-4 sm:p-6 space-y-4 sm:space-y-5">

@@ -130,6 +130,8 @@ export default function AboutPage() {
         </div>
       </section>
 
+      <GoogleAdSlot variant="rectangle" adSlot="6303077718" slotLabel="About Mid Sponsor" />
+
       {/* 3. ARCHITECTURE & SECURITY */}
       <section className="reveal-init bg-white rounded-xl border border-slate-200/90 p-4 shadow-xs space-y-3">
         <div className="space-y-1">

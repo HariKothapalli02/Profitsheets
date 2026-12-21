@@ -15,6 +15,10 @@
     }
   }
 
+  html {
+    height: 100%;
+  }
+
   html, body {
     margin: 0;
     padding: 0;
@@ -34,7 +38,15 @@
     overscroll-behavior-y: auto;
   }
 
+  body {
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+  }
+
   #root {
+    flex: 1 0 auto;
     min-height: 100vh;
     min-height: 100dvh;
     display: flex;
@@ -42,11 +54,25 @@
   }
 
   .ps-app-shell {
+    flex: 1 0 auto;
     min-height: 100vh !important;
     min-height: 100dvh !important;
-    display: flex;
-    flex-direction: column;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+
+  #app-main-scroll {
     flex: 1 0 auto;
+  }
+
+  /* Collapse any unfilled Google AdSense Auto Ad slots so they never leave blank space below the footer */
+  ins.adsbygoogle[data-ad-status="unfilled"],
+  .google-auto-placed:has(ins[data-ad-status="unfilled"]) {
+    display: none !important;
+    height: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
   }
 
   input, textarea, select, [contenteditable="true"] {

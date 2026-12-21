@@ -202,6 +202,9 @@ export default function NewsPage() {
         </div>
       )}
 
+      {/* Mid-page News Sponsor */}
+      <GoogleAdSlot variant="rectangle" adSlot="6303077718" slotLabel="News Desk Sponsor" />
+
       {/* News Feed Grid */}
       {loading ? (
         <NewsGridSkeleton count={6} />

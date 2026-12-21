@@ -193,6 +193,7 @@ export default function App() {
       >
         {!isStandaloneRoute && (
           <GoogleAdSlot
+            key={`top-ad-${location.pathname}`}
             variant="leaderboard"
             adSlot="2451942518"
             slotLabel="Top Banner Advertisement"
@@ -238,6 +239,7 @@ export default function App() {
         </ErrorBoundary>
         {!isStandaloneRoute && (
           <GoogleAdSlot
+            key={`bot-ad-${location.pathname}`}
             variant="multiplex"
             adSlot="3210010513"
             slotLabel="Bottom Page Advertisement"
