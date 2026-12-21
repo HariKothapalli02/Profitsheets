@@ -674,7 +674,11 @@ export default function NeoStoxOrderTicket({
             <div className="text-[11px] leading-snug">
               Confirm <strong className={isBuy ? 'text-emerald-400' : 'text-rose-400'}>{side}</strong>{' '}
               <strong className="font-mono">{cleanQty}</strong> × <strong>{stock.symbol}</strong> ({effectiveProduct} · {orderType}) at{' '}
-              <strong className="font-mono">{curr}{effectivePrice.toFixed(2)}</strong>?
+              <strong className="font-mono">{curr}{effectivePrice.toFixed(2)}</strong>
+              <span className="block text-[10px] text-emerald-300 font-mono mt-0.5">
+                {isBuy ? 'Amount to Spend: ' : 'Order Value: '}
+                {curr}{(isBuy ? requiredMargin : orderValue).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </span>
             </div>
             <div className="grid grid-cols-2 gap-1.5">
               <button
@@ -690,7 +694,7 @@ export default function NeoStoxOrderTicket({
                   isBuy ? 'bg-[#009973] hover:bg-[#007f5f]' : 'bg-rose-600 hover:bg-rose-700'
                 }`}
               >
-                Confirm {side}
+                Confirm {side} · {curr}{(isBuy ? requiredMargin : orderValue).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </button>
             </div>
           </div>
@@ -704,13 +708,16 @@ export default function NeoStoxOrderTicket({
                 : 'bg-rose-600 hover:bg-rose-700'
             }`}
           >
-            <Zap className="w-3.5 h-3.5" />
+            <Zap className="w-3.5 h-3.5 shrink-0" />
             <span>
               {submitting
                 ? 'Routing Order...'
                 : `Review ${side} ${cleanQty} ${stock.symbol} (${effectiveProduct}${
                     isIntradayBlocked ? ' · AMO' : ''
-                  })`}
+                  }) · ${curr}${(isBuy ? requiredMargin : orderValue).toLocaleString('en-IN', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}`}
             </span>
           </button>
         )}
