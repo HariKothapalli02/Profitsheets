@@ -785,19 +785,36 @@ export default function OrderExecutionModal({
                     PRODUCT
                   </label>
                   <div className="grid grid-cols-2 p-0.5 bg-slate-100 rounded-lg text-[11px] font-bold">
-                    {['CNC', 'MIS'].map((prod) => (
-                      <button
-                        key={prod}
-                        type="button"
-                        onClick={() => setProduct(prod)}
-                        title={prod === 'CNC' ? 'Delivery (Long-Term)' : 'Intraday (Same Day)'}
-                        className={`py-1.5 rounded-md transition-all cursor-pointer ${
-                          product === prod ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                        }`}
-                      >
-                        {prod}
-                      </button>
-                    ))}
+                    {['CNC', 'MIS'].map((prod) => {
+                      const misBlocked = prod === 'MIS' && !marketSession.isOpen;
+                      return (
+                        <button
+                          key={prod}
+                          type="button"
+                          disabled={misBlocked}
+                          onClick={() => {
+                            if (misBlocked) return;
+                            setProduct(prod);
+                          }}
+                          title={
+                            misBlocked
+                              ? 'Intraday (MIS) is closed outside NSE/BSE market hours (9:15 AM – 3:30 PM IST, Mon–Fri)'
+                              : prod === 'CNC'
+                              ? 'Delivery (Long-Term / AMO)'
+                              : 'Intraday (Same Day)'
+                          }
+                          className={`py-1.5 rounded-md transition-all ${
+                            misBlocked
+                              ? 'text-slate-400 cursor-not-allowed opacity-60'
+                              : product === prod
+                              ? 'bg-slate-900 text-white shadow-xs cursor-pointer'
+                              : 'text-slate-600 hover:text-slate-900 cursor-pointer'
+                          }`}
+                        >
+                          {prod}{misBlocked ? ' 🔒' : ''}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               </div>

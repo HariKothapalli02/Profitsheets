@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
@@ -19,13 +19,20 @@ import {
   Eye,
   EyeOff,
   LogOut,
+  Layers,
+  Plus,
+  Target,
+  BarChart3,
+  Activity,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import OrderExecutionModal from '../components/OrderExecutionModal';
 import MarketChart from '../components/ui/market-chart';
 import GoogleAdSlot from '../components/GoogleAdSlot';
+import NeoStoxOrderTicket from '../components/paper/NeoStoxOrderTicket';
+import NeoStoxAnalyticsTab from '../components/paper/NeoStoxAnalyticsTab';
 import { computeHoldingsFromOrders, enrichHoldingsWithQuotes } from '../utils/holdings';
-import { fetchWatchlist, getStoredWatchlist } from '../utils/watchlist';
+import { fetchWatchlist, getStoredWatchlist, addWatchlistSymbol } from '../utils/watchlist';
 import { Pricing } from '../components/blocks/pricing';
 
 const CONSENT_MESSAGES = [
@@ -90,6 +97,37 @@ export default function PaperTradingPage() {
   const [chartStatus, setChartStatus] = useState('loading');
   const [activeTf, setActiveTf] = useState('5M');
   const [showGraph, setShowGraph] = useState(true);
+  const candleReqIdRef = useRef(0);
+  const activeSymbolRef = useRef('');
+  activeSymbolRef.current = String(activeStock?.symbol || '').toUpperCase();
+
+  // NeoStox Terminal Controls (Inline Order Ticket, SL/Target, Privacy Toggle)
+  const [hideBalance, setHideBalance] = useState(false);
+  const [showOrderPanel, setShowOrderPanel] = useState(true);
+  const [editingRiskPos, setEditingRiskPos] = useState(null);
+  const [riskSlInput, setRiskSlInput] = useState('');
+  const [riskTargetInput, setRiskTargetInput] = useState('');
+  const [autoCloseNotice, setAutoCloseNotice] = useState(null);
+  const autoClosingRef = useRef(new Set());
+  const [riskLevels, setRiskLevels] = useState(() => {
+    try {
+      return JSON.parse(window.localStorage.getItem('ps_paper_risk_levels') || '{}') || {};
+    } catch {
+      return {};
+    }
+  });
+
+  const handleSaveRiskLevels = useCallback((symbol, levels) => {
+    const sym = String(symbol || '').toUpperCase();
+    if (!sym) return;
+    setRiskLevels((prev) => {
+      const next = { ...prev, [sym]: levels };
+      try {
+        window.localStorage.setItem('ps_paper_risk_levels', JSON.stringify(next));
+      } catch (_) {}
+      return next;
+    });
+  }, []);
 
   // Orders & Active Paper Positions
   const [orders, setOrders] = useState([]);
@@ -149,23 +187,31 @@ export default function PaperTradingPage() {
     return () => clearTimeout(t);
   }, [paperSearch]);
 
-  // Fetch candles for active chart
+  // Fetch candles for active chart (with stale-response race guard)
   const fetchActiveCandles = useCallback(async (sym, tf = '5M', options = {}) => {
     if (!sym) return;
     const { silent = false } = options || {};
+    const targetSym = String(sym).trim().toUpperCase();
     const cleanTf = String(tf || '5M').toUpperCase();
-    if (!silent) setActiveTf(cleanTf);
+    if (!silent) {
+      setActiveTf(cleanTf);
+      setChartStatus('loading');
+    }
     const apiTf = ['5M', '1H', '1D'].includes(cleanTf) ? cleanTf : '3Y';
-    if (!silent) setChartStatus('loading');
+    const reqId = ++candleReqIdRef.current;
     try {
       const res = await axios.get(
-        `/api/stocks/candles?symbol=${encodeURIComponent(sym)}&timeframe=${apiTf}`,
+        `/api/stocks/candles?symbol=${encodeURIComponent(targetSym)}&timeframe=${apiTf}${silent ? `&fresh=1&_t=${Date.now()}` : ''}`,
         { timeout: 12000, skipCache: silent }
       );
+      // Discard out-of-order responses if user switched stock or timeframe while request was in flight
+      if (reqId !== candleReqIdRef.current) return;
+      if (activeSymbolRef.current && targetSym !== activeSymbolRef.current) return;
+
       const raw = res.data?.candles || [];
       if (raw.length > 0) {
-        setChartCandles(
-          raw.map((c) => ({
+        const normalized = raw
+          .map((c) => ({
             t: c.t || (c.time ? c.time * 1000 : Date.now()),
             open: Number(c.open || c.close || 0),
             high: Number(c.high || c.close || 0),
@@ -173,13 +219,18 @@ export default function PaperTradingPage() {
             close: Number(c.close || 0),
             volume: Number(c.volume || 0),
           }))
-        );
-        setChartStatus('ready');
+          .filter((c) => Number.isFinite(c.close) && c.close > 0)
+          .sort((a, b) => a.t - b.t);
+        if (normalized.length > 0) {
+          setChartCandles(normalized);
+          setChartStatus('ready');
+        }
       } else if (!silent) {
         setChartCandles([]);
         setChartStatus('empty');
       }
     } catch (_) {
+      if (reqId !== candleReqIdRef.current) return;
       if (!silent) {
         setChartCandles([]);
         setChartStatus('error');
@@ -197,7 +248,7 @@ export default function PaperTradingPage() {
       if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
       try {
         const [quoteRes] = await Promise.all([
-          axios.get(`/api/stocks/quote?symbol=${encodeURIComponent(sym)}`, { timeout: 8000, skipCache: true }),
+          axios.get(`/api/stocks/quote?symbol=${encodeURIComponent(sym)}&fresh=1&_t=${Date.now()}`, { timeout: 8000, skipCache: true }),
           fetchActiveCandles(sym, activeTf, { silent: true })
         ]);
         const q = quoteRes.data;
@@ -409,26 +460,146 @@ export default function PaperTradingPage() {
   };
 
   // Exit a single active paper position at LTP
-  const handleExitPosition = async (pos) => {
+  const handleExitPosition = useCallback(async (pos, reasonLabel = '') => {
     if (!pos || pos.shares <= 0) return;
+    const sym = String(pos.symbol || '').toUpperCase();
     try {
       await axios.post('/api/user/orders', {
-        symbol: pos.symbol,
+        symbol: sym,
         action: 'SELL',
         quantity: Number(pos.shares),
         price: Number(pos.ltp || pos.avgPrice || 0),
         exchange: pos.exchange || 'NSE',
         orderType: 'MARKET',
         product: pos.product || 'CNC',
-        broker: 'Virtual Demo',
+        broker: reasonLabel ? `ProfitSheets Virtual Demo (${reasonLabel})` : 'Virtual Demo',
         isDemo: true,
       });
+      handleSaveRiskLevels(sym, { sl: null, target: null });
       await fetchCurrentUser();
       await fetchPaperOrders();
+      return true;
     } catch (err) {
-      alert(err.response?.data?.error || 'Could not exit position');
+      if (!reasonLabel) {
+        alert(err.response?.data?.error || 'Could not exit position');
+      }
+      return false;
     }
-  };
+  }, [fetchCurrentUser, fetchPaperOrders, handleSaveRiskLevels]);
+
+  // 10-second live LTP refresh for ALL open positions (so SL & Target monitor works for every holding)
+  const openSymbolsKey = useMemo(
+    () =>
+      enrichedPositions
+        .map((p) => String(p.symbol || '').toUpperCase())
+        .filter(Boolean)
+        .sort()
+        .join(','),
+    [enrichedPositions]
+  );
+
+  useEffect(() => {
+    if (!openSymbolsKey) return;
+    let mounted = true;
+    const symbols = openSymbolsKey.split(',').filter(Boolean);
+
+    const refreshPositionsLtp = async () => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      try {
+        const res = await axios.post('/api/stocks/batch', { symbols }, { skipCache: true });
+        const quotes = res.data?.stocks || [];
+        if (!mounted || quotes.length === 0) return;
+        const quoteMap = new Map(
+          quotes.map((q) => [String(q.symbol || '').toUpperCase(), q])
+        );
+        setEnrichedPositions((prev) =>
+          prev.map((pos) => {
+            const q = quoteMap.get(String(pos.symbol || '').toUpperCase());
+            const nextLtp = Number(q?.currentPrice ?? q?.price);
+            if (!Number.isFinite(nextLtp) || nextLtp <= 0 || nextLtp === pos.ltp) return pos;
+            const currentValue = Number((nextLtp * pos.shares).toFixed(2));
+            const pnl = Number((currentValue - pos.buyValue).toFixed(2));
+            const netChgPct = pos.buyValue > 0 ? Number(((pnl / pos.buyValue) * 100).toFixed(2)) : 0;
+            return { ...pos, ltp: nextLtp, currentValue, pnl, netChgPct };
+          })
+        );
+      } catch (_) {}
+    };
+
+    const intervalId = setInterval(refreshPositionsLtp, 10000);
+    return () => {
+      mounted = false;
+      clearInterval(intervalId);
+    };
+  }, [openSymbolsKey]);
+
+  // Keep matching open position's LTP synced immediately whenever activeStock price ticks
+  useEffect(() => {
+    const sym = String(activeStock?.symbol || '').toUpperCase();
+    const nextLtp = Number(activeStock?.currentPrice ?? activeStock?.price);
+    if (!sym || !Number.isFinite(nextLtp) || nextLtp <= 0) return;
+    setEnrichedPositions((prev) => {
+      let changed = false;
+      const next = prev.map((pos) => {
+        if (String(pos.symbol || '').toUpperCase() !== sym || pos.ltp === nextLtp) return pos;
+        changed = true;
+        const currentValue = Number((nextLtp * pos.shares).toFixed(2));
+        const pnl = Number((currentValue - pos.buyValue).toFixed(2));
+        const netChgPct = pos.buyValue > 0 ? Number(((pnl / pos.buyValue) * 100).toFixed(2)) : 0;
+        return { ...pos, ltp: nextLtp, currentValue, pnl, netChgPct };
+      });
+      return changed ? next : prev;
+    });
+  }, [activeStock?.symbol, activeStock?.currentPrice, activeStock?.price]);
+
+  // Automatic Stop-Loss & Target Square-Off Engine
+  useEffect(() => {
+    if (!enrichedPositions.length) return;
+
+    enrichedPositions.forEach((pos) => {
+      const sym = String(pos.symbol || '').toUpperCase();
+      const ltp = Number(pos.ltp || 0);
+      if (!sym || pos.shares <= 0 || ltp <= 0) return;
+      if (autoClosingRef.current.has(sym)) return;
+
+      const risk = riskLevels[sym];
+      if (!risk) return;
+
+      const targetNum = Number(risk.target || 0);
+      const slNum = Number(risk.sl || 0);
+      const targetHit = targetNum > 0 && ltp >= targetNum;
+      const slHit = slNum > 0 && ltp <= slNum;
+
+      if (!targetHit && !slHit) return;
+
+      const triggerType = targetHit ? 'TARGET' : 'SL';
+      const reason = targetHit
+        ? `Target ₹${targetNum.toFixed(2)} Hit`
+        : `Stop-Loss ₹${slNum.toFixed(2)} Hit`;
+
+      autoClosingRef.current.add(sym);
+      handleExitPosition(pos, reason)
+        .then((ok) => {
+          if (ok) {
+            setAutoCloseNotice({
+              type: triggerType,
+              symbol: sym,
+              qty: pos.shares,
+              price: ltp,
+              reason,
+              time: new Date().toLocaleTimeString('en-IN', {
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+              }),
+            });
+          }
+        })
+        .finally(() => {
+          autoClosingRef.current.delete(sym);
+        });
+    });
+  }, [enrichedPositions, riskLevels, handleExitPosition]);
 
   // Exit all active paper positions
   const handleExitAll = async () => {
@@ -482,6 +653,24 @@ export default function PaperTradingPage() {
     () => enrichedPositions.reduce((sum, p) => sum + Number(p.pnl || 0), 0),
     [enrichedPositions]
   );
+
+  const totalInvested = useMemo(
+    () => enrichedPositions.reduce((sum, p) => sum + Number(p.buyValue || 0), 0),
+    [enrichedPositions]
+  );
+
+  const totalCurrentVal = useMemo(
+    () => enrichedPositions.reduce((sum, p) => sum + Number(p.currentValue ?? p.shares * p.ltp), 0),
+    [enrichedPositions]
+  );
+
+  const activeAvailableShares = useMemo(() => {
+    if (!activeStock?.symbol) return 0;
+    const match = enrichedPositions.find(
+      (p) => String(p.symbol || '').toUpperCase() === String(activeStock.symbol).toUpperCase()
+    );
+    return match ? Number(match.shares || 0) : 0;
+  }, [activeStock?.symbol, enrichedPositions]);
 
   if (authLoading) {
     return (
@@ -575,12 +764,44 @@ export default function PaperTradingPage() {
 
   return (
     <div className="w-full max-w-[1720px] mx-auto space-y-3 pb-10 font-sans">
-      {/* TERMINAL TOP STRIP */}
-      <div className="bg-white sm:rounded-2xl border-b sm:border border-black/[0.08] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2.5">
+      {/* AUTO TARGET / STOP-LOSS EXECUTION BANNER */}
+      {autoCloseNotice && (
+        <div
+          className={`sm:rounded-2xl border px-4 py-2.5 flex items-center justify-between gap-3 text-xs shadow-xs animate-in fade-in duration-200 ${
+            autoCloseNotice.type === 'TARGET'
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+              : 'bg-rose-50 border-rose-200 text-rose-900'
+          }`}
+        >
+          <div className="flex items-center gap-2 font-semibold">
+            <CheckCircle2
+              className={`w-4 h-4 shrink-0 ${
+                autoCloseNotice.type === 'TARGET' ? 'text-[#009973]' : 'text-rose-600'
+              }`}
+            />
+            <span>
+              <strong>{autoCloseNotice.type === 'TARGET' ? 'TARGET REACHED:' : 'STOP-LOSS HIT:'}</strong>{' '}
+              Auto-sold <span className="font-mono font-bold">{autoCloseNotice.qty} {autoCloseNotice.symbol}</span> @{' '}
+              <span className="font-mono font-bold">₹{Number(autoCloseNotice.price).toFixed(2)}</span> ({autoCloseNotice.reason} · {autoCloseNotice.time})
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setAutoCloseNotice(null)}
+            className="p-1 rounded hover:bg-black/5 cursor-pointer shrink-0"
+            aria-label="Dismiss notice"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* NEOSTOX TERMINAL TOP MARGIN & CONTROLS BAR */}
+      <div className="bg-white sm:rounded-2xl border-b sm:border border-black/[0.08] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#009973]/10 text-[#009973] text-[11px] font-bold">
             <ShieldCheck className="w-3.5 h-3.5" />
-            <span>PAPER TRADING TERMINAL</span>
+            <span>PAPER TERMINAL</span>
           </div>
           <button
             type="button"
@@ -591,7 +812,7 @@ export default function PaperTradingPage() {
             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-semibold cursor-pointer transition-colors"
           >
             <GraduationCap className="w-3.5 h-3.5" />
-            <span>Educational Consent</span>
+            <span>Disclaimer</span>
           </button>
           {pricingConfig?.enabled !== false && pricingConfig?.plans?.length > 0 && (
             <button
@@ -605,41 +826,68 @@ export default function PaperTradingPage() {
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="px-3.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center gap-2.5">
-            <Wallet className="w-4 h-4 text-[#009973]" />
-            <div className="flex items-baseline gap-2">
-              <span className="text-[11px] font-semibold text-slate-500">Virtual Money:</span>
-              <span className="text-sm font-bold font-mono text-[#009973] tabular-nums">
-                ₹{walletBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-              </span>
-            </div>
+        {/* NeoStox Account Margin Summary */}
+        <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
+          <div className="px-3 py-1.5 rounded-xl bg-emerald-50/70 border border-emerald-200/70 flex items-center gap-2">
+            <Wallet className="w-3.5 h-3.5 text-[#009973]" />
+            <span className="font-sans text-[11px] font-semibold text-slate-600">Available:</span>
+            <span className="font-bold text-[#009973] tabular-nums">
+              {hideBalance ? '••••••' : `₹${walletBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+            </span>
           </div>
+          <div className="hidden sm:flex px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200/80 items-center gap-2">
+            <span className="font-sans text-[11px] font-semibold text-slate-500">Invested:</span>
+            <span className="font-bold text-slate-800 tabular-nums">
+              {hideBalance ? '••••••' : `₹${totalInvested.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+            </span>
+          </div>
+          <div className="hidden md:flex px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200/80 items-center gap-2">
+            <span className="font-sans text-[11px] font-semibold text-slate-500">Current:</span>
+            <span className="font-bold text-slate-900 tabular-nums">
+              {hideBalance ? '••••••' : `₹${totalCurrentVal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+            </span>
+          </div>
+          <div className="px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center gap-1.5">
+            <span className="font-sans text-[11px] font-semibold text-slate-500">P&amp;L:</span>
+            <span className={`font-bold tabular-nums ${totalActivePnl >= 0 ? 'text-[#009973]' : 'text-rose-600'}`}>
+              {hideBalance
+                ? '••••'
+                : `${totalActivePnl >= 0 ? '+' : '-'}₹${Math.abs(totalActivePnl).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setHideBalance((v) => !v)}
+            className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 cursor-pointer"
+            title={hideBalance ? 'Show balances' : 'Hide balances'}
+          >
+            {hideBalance ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+          </button>
         </div>
       </div>
 
       {/* MAIN 2-COLUMN NEOSTOX-STYLE WORKSPACE */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
         {/* LEFT SIDEBAR: WATCHLIST, ADMIN PICKS & BIG SEARCH */}
-        <aside className="lg:col-span-3 bg-white sm:rounded-2xl border border-black/[0.08] overflow-hidden">
+        <aside className="lg:col-span-3 mx-2.5 sm:mx-0 bg-white rounded-2xl border border-black/[0.08] overflow-hidden shadow-2xs">
           {/* Green Watchlist Header */}
-          <div className="bg-[#009973] text-white px-3.5 py-2.5 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
+          <div className="bg-[#009973] text-white px-2.5 sm:px-3 py-2 flex items-center justify-between gap-2">
+            <div className="flex-1 grid grid-cols-2 gap-1 bg-black/15 p-0.5 rounded-xl sm:flex sm:flex-initial sm:bg-transparent sm:p-0 sm:gap-1.5 min-w-0">
               <button
                 type="button"
                 onClick={() => setSidebarTab('PICKS')}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                  sidebarTab === 'PICKS' ? 'bg-white text-[#009973]' : 'text-white/90 hover:bg-white/15'
+                className={`inline-flex items-center justify-center gap-1 px-2.5 py-1.5 sm:py-1 rounded-lg text-[11px] sm:text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                  sidebarTab === 'PICKS' ? 'bg-white text-[#009973] shadow-2xs' : 'text-white/90 hover:bg-white/15'
                 }`}
               >
-                <Sparkles className="w-3 h-3" />
+                <Sparkles className="w-3 h-3 shrink-0" />
                 <span>Admin Picks ({suggestions.length})</span>
               </button>
               <button
                 type="button"
                 onClick={() => setSidebarTab('WATCHLIST')}
-                className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                  sidebarTab === 'WATCHLIST' ? 'bg-white text-[#009973]' : 'text-white/90 hover:bg-white/15'
+                className={`inline-flex items-center justify-center px-2.5 py-1.5 sm:py-1 rounded-lg text-[11px] sm:text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                  sidebarTab === 'WATCHLIST' ? 'bg-white text-[#009973] shadow-2xs' : 'text-white/90 hover:bg-white/15'
                 }`}
               >
                 Watchlist
@@ -651,8 +899,9 @@ export default function PaperTradingPage() {
                 loadWatchlistSidebar();
                 fetchAdminSuggestions();
               }}
-              className="p-1 rounded hover:bg-white/15 cursor-pointer"
+              className="p-1.5 rounded-lg bg-white/15 hover:bg-white/25 transition-colors cursor-pointer shrink-0"
               title="Refresh quotes"
+              aria-label="Refresh quotes"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${watchlistLoading || suggestionsLoading ? 'animate-spin' : ''}`} />
             </button>
@@ -705,6 +954,17 @@ export default function PaperTradingPage() {
                         <span className="text-[11px] text-slate-500 truncate block">{item.name}</span>
                       </button>
                       <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await addWatchlistSymbol(item.symbol, token);
+                            loadWatchlistSidebar();
+                          }}
+                          className="p-1.5 rounded bg-emerald-50 hover:bg-emerald-100 text-[#009973] cursor-pointer"
+                          title="Add to Watchlist"
+                        >
+                          <Plus className="w-3 h-3" />
+                        </button>
                         <Link
                           to={`/company/${item.symbol}?mode=paper`}
                           onClick={() => {
@@ -743,7 +1003,7 @@ export default function PaperTradingPage() {
           </div>
 
           {/* Watchlist / Admin Picks Rows */}
-          <div className="divide-y divide-slate-100 max-h-[540px] overflow-y-auto">
+          <div className="divide-y divide-slate-100 max-h-[260px] lg:max-h-[540px] overflow-y-auto">
             {sidebarList.length === 0 ? (
               <div className="p-6 text-center text-xs text-slate-400">
                 {sidebarTab === 'PICKS' ? 'No admin stock suggestions yet.' : 'Loading watchlist quotes...'}
@@ -823,92 +1083,119 @@ export default function PaperTradingPage() {
           </div>
         </aside>
 
-        {/* RIGHT WORKSPACE: CHART + ACTIVE POSITIONS / ORDERS DOCK */}
+        {/* RIGHT WORKSPACE: NEOSTOX CHART + QUICK ORDER TICKET + MARKET DEPTH + BOTTOM DOCK */}
         <div className="lg:col-span-9 space-y-3">
-          {/* LIVE CHART PANEL */}
-          {showGraph && (
-            <div className="bg-white sm:rounded-2xl border border-black/[0.08] overflow-hidden">
-              {activeStock ? (
-                <>
-                  <div className="px-4 py-2.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-[#fafafa]/70">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono font-bold text-sm sm:text-base text-slate-900">
-                            {activeStock.symbol}
+          {/* LIVE CHART + INLINE ORDER TICKET & 5-LEVEL DEPTH */}
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-start">
+            {showGraph && (
+              <div className={`${showOrderPanel ? 'xl:col-span-8' : 'xl:col-span-12'} bg-white sm:rounded-2xl border border-black/[0.08] overflow-hidden`}>
+                {activeStock ? (
+                  <>
+                    <div className="px-3.5 py-2.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-[#fafafa]/70">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono font-bold text-sm sm:text-base text-slate-900">
+                              {activeStock.symbol}
+                            </span>
+                            <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-slate-200/70 text-slate-700">
+                              {activeStock.exchange || 'NSE'}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-500 truncate max-w-[180px] sm:max-w-[260px]">{activeStock.name}</p>
+                        </div>
+                        <div className="font-mono tabular-nums pl-2 border-l border-slate-200">
+                          <span className="text-sm font-bold text-slate-900 block">
+                            {activeCurrSym}{Number(activeStock.currentPrice || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                           </span>
-                          <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-slate-200/70 text-slate-700">
-                            {activeStock.exchange || 'NSE'} · STOCK
+                          <span className={`text-[11px] font-semibold ${Number(activeStock.changePercent || 0) >= 0 ? 'text-[#009973]' : 'text-rose-600'}`}>
+                            {Number(activeStock.changePercent || 0) >= 0 ? '+' : ''}{Number(activeStock.changePercent || 0).toFixed(2)}%
                           </span>
                         </div>
-                        <p className="text-[11px] text-slate-500 truncate">{activeStock.name}</p>
+                        {/* OHLC Strip (Desktop) */}
+                        <div className="hidden md:flex items-center gap-3 pl-3 border-l border-slate-200 text-[10px] font-mono text-slate-500">
+                          {activeStock.open > 0 && (
+                            <span>O: <strong className="text-slate-800">{activeCurrSym}{Number(activeStock.open).toFixed(2)}</strong></span>
+                          )}
+                          {activeStock.high > 0 && (
+                            <span>H: <strong className="text-[#009973]">{activeCurrSym}{Number(activeStock.high).toFixed(2)}</strong></span>
+                          )}
+                          {activeStock.low > 0 && (
+                            <span>L: <strong className="text-rose-600">{activeCurrSym}{Number(activeStock.low).toFixed(2)}</strong></span>
+                          )}
+                        </div>
                       </div>
-                      <div className="font-mono tabular-nums pl-2 border-l border-slate-200">
-                        <span className="text-sm font-bold text-slate-900 block">
-                          {activeCurrSym}{Number(activeStock.currentPrice || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                        </span>
-                        <span className={`text-[11px] font-semibold ${Number(activeStock.changePercent || 0) >= 0 ? 'text-[#009973]' : 'text-rose-600'}`}>
-                          {Number(activeStock.changePercent || 0) >= 0 ? '+' : ''}{Number(activeStock.changePercent || 0).toFixed(2)}%
-                        </span>
+
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setShowOrderPanel((v) => !v)}
+                          className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-bold cursor-pointer transition-colors ${
+                            showOrderPanel
+                              ? 'bg-[#009973]/10 border-[#009973]/30 text-[#009973]'
+                              : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                          }`}
+                        >
+                          Order Panel
+                        </button>
+                        <Link
+                          to={`/company/${activeStock.symbol}?mode=paper`}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold transition-colors"
+                        >
+                          <span>Full View</span>
+                          <ArrowUpRight className="w-3 h-3" />
+                        </Link>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => openPaperTrade(activeStock, 'BUY')}
-                        className="px-3.5 py-1.5 rounded-lg bg-[#009973] hover:bg-[#007f5f] text-white text-xs font-bold cursor-pointer transition-colors"
-                      >
-                        Paper BUY
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => openPaperTrade(activeStock, 'SELL')}
-                        className="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer transition-colors"
-                      >
-                        Paper SELL
-                      </button>
-                      <Link
-                        to={`/company/${activeStock.symbol}?mode=paper`}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors"
-                      >
-                        <span>Company Page</span>
-                        <ArrowUpRight className="w-3.5 h-3.5" />
-                      </Link>
+                    <div className="p-2 sm:p-3">
+                      <MarketChart
+                        data={chartCandles}
+                        symbol={activeStock.symbol}
+                        name={activeStock.name}
+                        currencySymbol={activeCurrSym}
+                        defaultRange="5M"
+                        onRangeChange={(nextTf) => fetchActiveCandles(activeStock.symbol, nextTf)}
+                        live={true}
+                        status={chartStatus}
+                        onRetry={() => fetchActiveCandles(activeStock.symbol, activeTf)}
+                      />
                     </div>
+                  </>
+                ) : (
+                  <div className="h-64 flex items-center justify-center text-xs text-slate-400">
+                    Select a stock from the Watchlist to view live candlestick chart.
                   </div>
+                )}
+              </div>
+            )}
 
-                  <div className="p-2 sm:p-3">
-                    <MarketChart
-                      data={chartCandles}
-                      symbol={activeStock.symbol}
-                      name={activeStock.name}
-                      currencySymbol={activeCurrSym}
-                      defaultRange="5M"
-                      onRangeChange={(nextTf) => fetchActiveCandles(activeStock.symbol, nextTf)}
-                      live={true}
-                      status={chartStatus}
-                      onRetry={() => fetchActiveCandles(activeStock.symbol, activeTf)}
-                    />
-                  </div>
-                </>
-              ) : (
-                <div className="h-64 flex items-center justify-center text-xs text-slate-400">
-                  Select a stock from the Watchlist to view live candlestick chart.
-                </div>
-              )}
-            </div>
-          )}
+            {/* NEOSTOX RIGHT TERMINAL: INLINE QUICK ORDER TICKET */}
+            {showOrderPanel && (
+              <div className={`${showGraph ? 'xl:col-span-4' : 'xl:col-span-12 max-w-md mx-auto w-full'} space-y-3`}>
+                <NeoStoxOrderTicket
+                  stock={activeStock}
+                  walletBalance={walletBalance}
+                  availableShares={activeAvailableShares}
+                  onSetRiskLevels={handleSaveRiskLevels}
+                  onOrderSuccess={() => {
+                    fetchCurrentUser();
+                    fetchPaperOrders();
+                  }}
+                />
+              </div>
+            )}
+          </div>
 
           {/* BOTTOM TERMINAL DOCK: ACTIVE POSITIONS / PENDING ORDERS / DAY'S HISTORY */}
-          <div className="bg-white sm:rounded-2xl border border-black/[0.08] overflow-hidden">
+          <div className="mx-2.5 sm:mx-0 bg-white rounded-2xl border border-black/[0.08] overflow-hidden">
             {/* Terminal Tabs + Live P/L Summary + Hide/Show Graph */}
-            <div className="px-3 sm:px-4 pt-2.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-[#fafafa]/60">
-              <div className="flex items-center gap-1">
+            <div className="px-2.5 sm:px-4 pt-2 border-b border-slate-200 flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2 bg-[#fafafa]/60">
+              <div className="flex items-center gap-1 overflow-x-auto no-scrollbar w-full sm:w-auto -mb-px">
                 <button
                   type="button"
                   onClick={() => setBottomTab('POSITIONS')}
-                  className={`px-3.5 py-2 rounded-t-xl text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
+                  className={`px-3 py-2 rounded-t-xl text-[11px] sm:text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer flex items-center gap-1.5 ${
                     bottomTab === 'POSITIONS'
                       ? 'bg-[#009973] text-white'
                       : 'text-slate-600 hover:bg-slate-100'
@@ -922,13 +1209,13 @@ export default function PaperTradingPage() {
                 <button
                   type="button"
                   onClick={() => setBottomTab('PENDING')}
-                  className={`px-3.5 py-2 rounded-t-xl text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
+                  className={`px-3 py-2 rounded-t-xl text-[11px] sm:text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer flex items-center gap-1.5 ${
                     bottomTab === 'PENDING'
                       ? 'bg-[#009973] text-white'
                       : 'text-slate-600 hover:bg-slate-100'
                   }`}
                 >
-                  <span>Pending Orders</span>
+                  <span>Pending</span>
                   <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono ${bottomTab === 'PENDING' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'}`}>
                     {pendingPaperOrders.length}
                   </span>
@@ -936,7 +1223,7 @@ export default function PaperTradingPage() {
                 <button
                   type="button"
                   onClick={() => setBottomTab('HISTORY')}
-                  className={`px-3.5 py-2 rounded-t-xl text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
+                  className={`px-3 py-2 rounded-t-xl text-[11px] sm:text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer flex items-center gap-1.5 ${
                     bottomTab === 'HISTORY'
                       ? 'bg-[#009973] text-white'
                       : 'text-slate-600 hover:bg-slate-100'
@@ -950,7 +1237,7 @@ export default function PaperTradingPage() {
                 <button
                   type="button"
                   onClick={() => setBottomTab('ORDER_HISTORY')}
-                  className={`px-3.5 py-2 rounded-t-xl text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
+                  className={`px-3 py-2 rounded-t-xl text-[11px] sm:text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer flex items-center gap-1.5 ${
                     bottomTab === 'ORDER_HISTORY'
                       ? 'bg-[#009973] text-white'
                       : 'text-slate-600 hover:bg-slate-100'
@@ -960,6 +1247,18 @@ export default function PaperTradingPage() {
                   <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono ${bottomTab === 'ORDER_HISTORY' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'}`}>
                     {paperOrders.length}
                   </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBottomTab('ANALYTICS')}
+                  className={`px-3 py-2 rounded-t-xl text-[11px] sm:text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer flex items-center gap-1.5 ${
+                    bottomTab === 'ANALYTICS'
+                      ? 'bg-[#009973] text-white'
+                      : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  <BarChart3 className="w-3.5 h-3.5" />
+                  <span>Analytics</span>
                 </button>
               </div>
 
@@ -1019,11 +1318,127 @@ export default function PaperTradingPage() {
                     </p>
                   </div>
                 ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full min-w-[860px] text-left border-collapse">
-                      <thead>
-                        <tr className="bg-[#fafafa] border-b border-slate-200 text-[11px] font-semibold text-slate-600">
-                          <th className="py-2.5 px-4">Actions</th>
+                  <>
+                    {/* Mobile Card View (zero horizontal scroll) */}
+                    <div className="md:hidden divide-y divide-slate-100">
+                      {enrichedPositions.map((pos) => {
+                        const isGain = pos.pnl >= 0;
+                        const currSym = pos.currencySymbol || '₹';
+                        const risk = riskLevels[String(pos.symbol || '').toUpperCase()];
+                        const slHit = risk?.sl && pos.ltp <= risk.sl;
+                        const tgtHit = risk?.target && pos.ltp >= risk.target;
+                        return (
+                          <div key={pos.symbol} className="p-3 space-y-2.5">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5">
+                                  <Link
+                                    to={`/company/${pos.symbol}?mode=paper`}
+                                    className="font-bold text-sm text-slate-900 hover:text-[#009973]"
+                                  >
+                                    {pos.symbol}
+                                  </Link>
+                                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
+                                    {pos.exchange || 'NSE'} · {pos.product || 'CNC'}
+                                  </span>
+                                </div>
+                              </div>
+                              <div className={`text-right font-mono tabular-nums ${isGain ? 'text-[#009973]' : 'text-rose-600'}`}>
+                                <div className="text-xs font-bold">
+                                  {isGain ? '+' : '-'}{currSym}{Math.abs(pos.pnl).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                </div>
+                                <div className="text-[10px] font-semibold">
+                                  ({isGain ? '+' : ''}{pos.netChgPct.toFixed(2)}%)
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-4 gap-1.5 rounded-lg bg-[#fafafa] border border-slate-100 px-2.5 py-1.5 text-[10px] font-mono">
+                              <div>
+                                <span className="font-sans text-slate-400 block">Qty</span>
+                                <span className="font-bold text-slate-900">{pos.shares}</span>
+                              </div>
+                              <div>
+                                <span className="font-sans text-slate-400 block">Avg</span>
+                                <span className="font-semibold text-slate-700">{currSym}{pos.avgPrice.toFixed(2)}</span>
+                              </div>
+                              <div>
+                                <span className="font-sans text-slate-400 block">LTP</span>
+                                <span className="font-bold text-slate-900">{currSym}{pos.ltp.toFixed(2)}</span>
+                              </div>
+                              <div className="text-right">
+                                <span className="font-sans text-slate-400 block">Value</span>
+                                <span className="font-bold text-slate-900">{currSym}{Number(pos.currentValue ?? pos.shares * pos.ltp).toFixed(0)}</span>
+                              </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center justify-between gap-1.5">
+                              <div className="inline-flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => openPaperTrade({ symbol: pos.symbol, name: pos.name, currentPrice: pos.ltp, exchange: pos.exchange, currency: currSym === '$' ? 'USD' : 'INR' }, 'BUY')}
+                                  className="px-2.5 py-1 rounded bg-[#009973] text-white text-[10px] font-bold cursor-pointer"
+                                >
+                                  BUY
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => openPaperTrade({ symbol: pos.symbol, name: pos.name, currentPrice: pos.ltp, exchange: pos.exchange, currency: currSym === '$' ? 'USD' : 'INR' }, 'SELL')}
+                                  className="px-2.5 py-1 rounded bg-rose-600 text-white text-[10px] font-bold cursor-pointer"
+                                >
+                                  SELL
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleExitPosition(pos)}
+                                  className="px-2.5 py-1 rounded border border-slate-300 bg-white text-slate-700 text-[10px] font-bold cursor-pointer"
+                                >
+                                  Exit
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => selectChartStock(pos.symbol)}
+                                  className="p-1 rounded border border-slate-200 bg-white text-slate-600 cursor-pointer"
+                                  title="Open in Chart"
+                                >
+                                  <BarChart2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingRiskPos(pos);
+                                  setRiskSlInput(risk?.sl ? String(risk.sl) : '');
+                                  setRiskTargetInput(risk?.target ? String(risk.target) : '');
+                                }}
+                                className={`inline-flex items-center gap-1 px-2 py-1 rounded border text-[10px] font-mono font-semibold cursor-pointer ${
+                                  slHit
+                                    ? 'bg-rose-50 border-rose-300 text-rose-700'
+                                    : tgtHit
+                                    ? 'bg-emerald-50 border-emerald-300 text-emerald-700'
+                                    : 'bg-slate-50 border-slate-200 text-slate-600'
+                                }`}
+                              >
+                                <Target className="w-3 h-3" />
+                                <span>
+                                  {risk?.sl || risk?.target
+                                    ? `${risk.sl ? `SL ${risk.sl}` : '—'} / ${risk.target ? `T ${risk.target}` : '—'}`
+                                    : 'SL / Tgt'}
+                                </span>
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Desktop Table View */}
+                    <div className="hidden md:block overflow-x-auto">
+                      <table className="w-full min-w-[860px] text-left border-collapse">
+                        <thead>
+                          <tr className="bg-[#fafafa] border-b border-slate-200 text-[11px] font-semibold text-slate-600">
+                            <th className="py-2.5 px-4">Actions</th>
                           <th className="py-2.5 px-3">Instrument</th>
                           <th className="py-2.5 px-3">Order Type</th>
                           <th className="py-2.5 px-3 text-right">Quantity</th>
@@ -1031,6 +1446,7 @@ export default function PaperTradingPage() {
                           <th className="py-2.5 px-3 text-right">Investment</th>
                           <th className="py-2.5 px-3 text-right">Current Value</th>
                           <th className="py-2.5 px-3 text-right">LTP</th>
+                          <th className="py-2.5 px-3 text-center">SL / Target</th>
                           <th className="py-2.5 px-4 text-right">Profit/Loss</th>
                         </tr>
                       </thead>
@@ -1098,6 +1514,38 @@ export default function PaperTradingPage() {
                               <td className="py-2.5 px-3 text-right font-bold text-slate-900 tabular-nums">
                                 {currSym}{pos.ltp.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                               </td>
+                              <td className="py-2.5 px-3 text-center font-mono whitespace-nowrap">
+                                {(() => {
+                                  const risk = riskLevels[String(pos.symbol || '').toUpperCase()];
+                                  const slHit = risk?.sl && pos.ltp <= risk.sl;
+                                  const tgtHit = risk?.target && pos.ltp >= risk.target;
+                                  return (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setEditingRiskPos(pos);
+                                        setRiskSlInput(risk?.sl ? String(risk.sl) : '');
+                                        setRiskTargetInput(risk?.target ? String(risk.target) : '');
+                                      }}
+                                      className={`inline-flex items-center gap-1 px-2 py-1 rounded border text-[10px] font-semibold cursor-pointer ${
+                                        slHit
+                                          ? 'bg-rose-50 border-rose-300 text-rose-700'
+                                          : tgtHit
+                                          ? 'bg-emerald-50 border-emerald-300 text-emerald-700'
+                                          : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                                      }`}
+                                      title="Set Stop-Loss & Target"
+                                    >
+                                      <Target className="w-3 h-3" />
+                                      <span>
+                                        {risk?.sl || risk?.target
+                                          ? `${risk.sl ? `SL ${risk.sl}` : '—'} / ${risk.target ? `T ${risk.target}` : '—'}`
+                                          : 'Set SL/Tgt'}
+                                      </span>
+                                    </button>
+                                  );
+                                })()}
+                              </td>
                               <td className={`py-2.5 px-4 text-right font-bold tabular-nums ${isGain ? 'text-[#009973]' : 'text-rose-600'}`}>
                                 <div>
                                   {isGain ? '+' : '-'}{currSym}{Math.abs(pos.pnl).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
@@ -1112,6 +1560,7 @@ export default function PaperTradingPage() {
                       </tbody>
                     </table>
                   </div>
+                  </>
                 )}
               </div>
             )}
@@ -1245,9 +1694,105 @@ export default function PaperTradingPage() {
                 )}
               </div>
             )}
+
+            {/* NEOSTOX PERFORMANCE & TRADE ANALYTICS TAB */}
+            {bottomTab === 'ANALYTICS' && (
+              <NeoStoxAnalyticsTab
+                orders={paperOrders}
+                positions={enrichedPositions}
+                walletBalance={walletBalance}
+                totalInvested={totalInvested}
+                totalActivePnl={totalActivePnl}
+              />
+            )}
           </div>
         </div>
       </div>
+
+      {/* NeoStox Inline Stop-Loss / Target Editor Modal */}
+      {editingRiskPos &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[120] bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-3"
+            onClick={() => setEditingRiskPos(null)}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white w-full max-w-sm rounded-xl border border-slate-200 shadow-2xl overflow-hidden"
+            >
+              <div className="px-4 py-3 bg-[#009973] text-white flex items-center justify-between">
+                <div>
+                  <h3 className="text-sm font-bold">Set Stop-Loss &amp; Target</h3>
+                  <p className="text-[11px] text-white/85 font-mono">
+                    {editingRiskPos.symbol} · LTP ₹{Number(editingRiskPos.ltp || 0).toFixed(2)}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setEditingRiskPos(null)}
+                  className="text-white/90 hover:text-white cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="p-4 space-y-3">
+                <div>
+                  <label className="text-xs font-semibold text-slate-600 block mb-1">
+                    Stop Loss Price (₹)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.05"
+                    value={riskSlInput}
+                    onChange={(e) => setRiskSlInput(e.target.value)}
+                    placeholder={`e.g. ${(Number(editingRiskPos.ltp || 0) * 0.98).toFixed(2)}`}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200 font-mono text-xs focus:border-rose-400 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-semibold text-slate-600 block mb-1">
+                    Target Price (₹)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.05"
+                    value={riskTargetInput}
+                    onChange={(e) => setRiskTargetInput(e.target.value)}
+                    placeholder={`e.g. ${(Number(editingRiskPos.ltp || 0) * 1.03).toFixed(2)}`}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200 font-mono text-xs focus:border-[#009973] focus:outline-none"
+                  />
+                </div>
+              </div>
+              <div className="px-4 py-3 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleSaveRiskLevels(editingRiskPos.symbol, { sl: null, target: null });
+                    setEditingRiskPos(null);
+                  }}
+                  className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                >
+                  Clear
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleSaveRiskLevels(editingRiskPos.symbol, {
+                      sl: Number(riskSlInput) > 0 ? Number(riskSlInput) : null,
+                      target: Number(riskTargetInput) > 0 ? Number(riskTargetInput) : null,
+                    });
+                    setEditingRiskPos(null);
+                  }}
+                  className="px-4 py-1.5 rounded-lg bg-[#009973] hover:bg-[#007f5f] text-white text-xs font-bold cursor-pointer"
+                >
+                  Save Levels
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
 
       <GoogleAdSlot variant="billboard" adSlot="6766553086" slotLabel="Paper Trading Sponsor" className="pt-1" />
 

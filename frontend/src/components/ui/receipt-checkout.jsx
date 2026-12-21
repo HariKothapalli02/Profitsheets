@@ -1,4 +1,92 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+
+// Preload the real Star LC-10 dot-matrix printer recording once for zero-latency playback
+let cachedDotMatrixAudio = null;
+function getDotMatrixAudio() {
+  if (typeof window === 'undefined' || typeof Audio === 'undefined') return null;
+  if (!cachedDotMatrixAudio) {
+    cachedDotMatrixAudio = new Audio('/sounds/dot-matrix-print.ogg');
+    cachedDotMatrixAudio.preload = 'auto';
+  }
+  return cachedDotMatrixAudio;
+}
+
+/**
+ * Plays the real recorded Star LC-10 dot-matrix printer audio synced to the 1400ms receipt feed animation,
+ * with a smooth fade-out at the end so it stops cleanly when the receipt settles.
+ */
+function playDotMatrixPrinterSound(durationMs = 1420) {
+  const baseAudio = getDotMatrixAudio();
+  if (!baseAudio) return () => {};
+
+  let stopped = false;
+  let fadeInterval = null;
+  let stopTimer = null;
+
+  // Clone node so rapid replays never clash
+  const audio = baseAudio.cloneNode(true);
+  audio.volume = 0.72;
+
+  const startPlayback = () => {
+    if (stopped) return;
+    try {
+      // Jump straight into the active dot-matrix printhead pass
+      audio.currentTime = 1.2;
+    } catch (_) {}
+    const playPromise = audio.play();
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise.catch(() => {});
+    }
+  };
+
+  if (audio.readyState >= 1) {
+    startPlayback();
+  } else {
+    audio.addEventListener('loadedmetadata', startPlayback, { once: true });
+    audio.load();
+  }
+
+  // Smoothly fade out during the final 160ms so it finishes right as the receipt stops moving
+  const fadeStartMs = Math.max(200, durationMs - 160);
+  const fadeTimer = setTimeout(() => {
+    if (stopped) return;
+    const stepMs = 20;
+    const steps = 8;
+    let i = 0;
+    fadeInterval = setInterval(() => {
+      i += 1;
+      const nextVol = Math.max(0, 0.72 * (1 - i / steps));
+      try {
+        audio.volume = nextVol;
+      } catch (_) {}
+      if (i >= steps) {
+        clearInterval(fadeInterval);
+        fadeInterval = null;
+        try {
+          audio.pause();
+        } catch (_) {}
+      }
+    }, stepMs);
+  }, fadeStartMs);
+
+  stopTimer = setTimeout(() => {
+    if (fadeInterval) clearInterval(fadeInterval);
+    try {
+      audio.pause();
+    } catch (_) {}
+  }, durationMs + 60);
+
+  return () => {
+    stopped = true;
+    clearTimeout(fadeTimer);
+    clearTimeout(stopTimer);
+    if (fadeInterval) clearInterval(fadeInterval);
+    audio.removeEventListener('loadedmetadata', startPlayback);
+    try {
+      audio.pause();
+    } catch (_) {}
+  };
+}
 
 export function calculateReceipt(items, brokerage = 0, tax = 0) {
   const valid = (value) => Number.isSafeInteger(value) && value >= 0;
@@ -75,8 +163,25 @@ function ReceiptBody({
   const [instant, setInstant] = useState(false);
   const busy = useRef(false);
 
+  // Play synchronized 1400ms dot-matrix printer sound on initial receipt print and on every replay
+  useEffect(() => {
+    if (instant) return;
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return;
+    }
+    const stopSound = playDotMatrixPrinterSound();
+    return () => {
+      if (stopSound) stopSound();
+    };
+  }, [print, instant]);
+
   const { subtotal, total } = calculateReceipt(items, brokerage, tax);
-  const formatter = new Intl.NumberFormat(locale, { style: 'currency', currency });
+  const safeCurrency = currency === '₹' ? 'INR' : currency === '$' ? 'USD' : (currency || 'INR');
+  const formatter = new Intl.NumberFormat(locale, { style: 'currency', currency: safeCurrency });
   const factor = 10 ** (formatter.resolvedOptions().maximumFractionDigits ?? 2);
   const money = (amount) => formatter.format(amount / factor);
 

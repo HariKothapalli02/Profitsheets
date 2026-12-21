@@ -73,6 +73,9 @@ export default function CompanyPage() {
   const [mobilePeriod, setMobilePeriod] = useState('3M');
   const topTradeRef = useRef(null);
   const activeChartTfRef = useRef('3M');
+  const candleReqIdRef = useRef(0);
+  const currentSymbolRef = useRef(currentSymbol);
+  currentSymbolRef.current = currentSymbol;
 
   const showToast = (message, type = 'success') => {
     setToast({ message, type });
@@ -106,32 +109,45 @@ export default function CompanyPage() {
 
   const fetchCompanyCandles = async (tf = activeChartTfRef.current, options = {}) => {
     const { silent = false } = options || {};
+    const targetSymbol = currentSymbol;
     const cleanTf = String(tf || activeChartTfRef.current || '3Y').toUpperCase();
     activeChartTfRef.current = cleanTf;
     const apiTf = ['5M', '1H', '1D'].includes(cleanTf) ? cleanTf : '3Y';
+    const reqId = ++candleReqIdRef.current;
     if (!silent) setChartStatus('loading');
     try {
-      const res = await axios.get(`/api/stocks/candles?symbol=${encodeURIComponent(currentSymbol)}&timeframe=${apiTf}`, {
-        timeout: 12000,
-        skipCache: silent
-      });
+      const res = await axios.get(
+        `/api/stocks/candles?symbol=${encodeURIComponent(targetSymbol)}&timeframe=${apiTf}${silent ? `&fresh=1&_t=${Date.now()}` : ''}`,
+        {
+          timeout: 12000,
+          skipCache: silent
+        }
+      );
+      // Discard stale/out-of-order responses from previous symbol or timeframe
+      if (reqId !== candleReqIdRef.current || targetSymbol !== currentSymbolRef.current) return;
       const raw = res.data?.candles || [];
       if (raw.length > 0) {
-        const normalized = raw.map((c) => ({
-          t: c.t || (c.time ? c.time * 1000 : Date.now()),
-          open: Number(c.open || c.close || 0),
-          high: Number(c.high || c.close || 0),
-          low: Number(c.low || c.close || 0),
-          close: Number(c.close || 0),
-          volume: Number(c.volume || 0)
-        }));
-        setChartCandles(normalized);
-        setChartStatus('ready');
+        const normalized = raw
+          .map((c) => ({
+            t: c.t || (c.time ? c.time * 1000 : Date.now()),
+            open: Number(c.open || c.close || 0),
+            high: Number(c.high || c.close || 0),
+            low: Number(c.low || c.close || 0),
+            close: Number(c.close || 0),
+            volume: Number(c.volume || 0)
+          }))
+          .filter((c) => Number.isFinite(c.close) && c.close > 0)
+          .sort((a, b) => a.t - b.t);
+        if (normalized.length > 0) {
+          setChartCandles(normalized);
+          setChartStatus('ready');
+        }
       } else if (!silent) {
         setChartCandles([]);
         setChartStatus('empty');
       }
     } catch (err) {
+      if (reqId !== candleReqIdRef.current || targetSymbol !== currentSymbolRef.current) return;
       console.warn('Candle fetch failed:', err.message);
       if (!silent) {
         setChartCandles([]);
@@ -209,12 +225,13 @@ export default function CompanyPage() {
       if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
       try {
         const [quoteRes] = await Promise.all([
-          axios.get(`/api/stocks/quote?symbol=${encodeURIComponent(currentSymbol)}`, { timeout: 8000, skipCache: true }),
+          axios.get(`/api/stocks/quote?symbol=${encodeURIComponent(currentSymbol)}&fresh=1&_t=${Date.now()}`, { timeout: 8000, skipCache: true }),
           fetchCompanyCandles(activeChartTfRef.current, { silent: true })
         ]);
         const q = quoteRes.data;
-        if (!isMounted || !q || q.currentPrice === undefined) return;
-        const nextPrice = Number(q.currentPrice);
+        const rawPrice = q?.currentPrice ?? q?.price;
+        if (!isMounted || !q || rawPrice === undefined) return;
+        const nextPrice = Number(rawPrice);
         setData((prev) => {
           if (!prev) return prev;
           const resolvedPrice = Number.isFinite(nextPrice) ? nextPrice : prev.currentPrice;

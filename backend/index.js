@@ -126,18 +126,25 @@ app.use((req, res, next) => {
   next();
 });
 
-// Public market & config endpoints: enable short browser SWR caching
+// Public market & config endpoints: enable short browser SWR caching (except live quote/candle endpoints)
 app.use((req, res, next) => {
-  if (
-    req.method === 'GET' &&
-    (req.path.startsWith('/api/stocks/') ||
+  if (req.method === 'GET') {
+    if (
+      req.path === '/api/stocks/quote' ||
+      req.path === '/api/stocks/candles' ||
+      req.query?.fresh === '1'
+    ) {
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    } else if (
+      req.path.startsWith('/api/stocks/') ||
       req.path.startsWith('/api/news/') ||
       req.path === '/api/config/homepage' ||
       req.path === '/api/config/categories' ||
       req.path === '/api/config/paper-suggestions' ||
-      req.path === '/api/config/pricing')
-  ) {
-    res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=60');
+      req.path === '/api/config/pricing'
+    ) {
+      res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=60');
+    }
   }
   next();
 });
@@ -1374,11 +1381,11 @@ app.get('/api/stocks/sector/:sectorName', async (req, res) => {
 
 // Single Live Quote
 app.get('/api/stocks/quote', async (req, res) => {
-  const { symbol } = req.query;
+  const { symbol, fresh } = req.query;
   if (!symbol) return res.status(400).json({ error: 'Symbol parameter is required' });
 
   try {
-    const quote = await fetchLiveQuote(symbol);
+    const quote = await fetchLiveQuote(symbol, { forceFresh: fresh === '1' });
     res.json(quote);
   } catch (err) {
     console.warn(`Quote endpoint fallback for ${symbol}:`, err.message);
@@ -1402,11 +1409,11 @@ app.get('/api/stocks/search', async (req, res) => {
 
 // Real Candlestick Chart Data (1D, 1W, 1M, 1Y, 5Y)
 app.get('/api/stocks/candles', async (req, res) => {
-  const { symbol, timeframe = '1M' } = req.query;
+  const { symbol, timeframe = '1M', fresh } = req.query;
   if (!symbol) return res.status(400).json({ error: 'Symbol is required' });
 
   try {
-    const candles = await fetchLiveCandles(symbol, timeframe);
+    const candles = await fetchLiveCandles(symbol, timeframe, { forceFresh: fresh === '1' });
     res.json({ symbol, timeframe, candles });
   } catch (err) {
     res.status(500).json({ error: 'Failed to fetch candles' });

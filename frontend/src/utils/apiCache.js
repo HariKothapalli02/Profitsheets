@@ -88,7 +88,7 @@ export function prefetchCommonEndpoints() {
     '/api/stocks/popular',
     '/api/config/homepage',
     '/api/news/market',
-    '/api/paper-trading/plans',
+    '/api/config/pricing',
   ];
   urls.forEach((url) => {
     axios.get(url).catch(() => {});
@@ -166,7 +166,7 @@ export function installApiFastCache() {
   };
 
   axios.post = function cachedPost(url, data, config = {}) {
-    if (url === '/api/stocks/batch' && data && Array.isArray(data.symbols)) {
+    if (!config?.skipCache && url === '/api/stocks/batch' && data && Array.isArray(data.symbols)) {
       const sortedSyms = [...data.symbols].map((s) => String(s).trim().toUpperCase()).sort().join(',');
       const cacheKey = `POST:/api/stocks/batch:${sortedSyms}`;
       const cached = responseCache.get(cacheKey);

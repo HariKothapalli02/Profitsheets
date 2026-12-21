@@ -144,7 +144,7 @@ export default function App() {
   }, []);
 
   return (
-    <div className="min-h-[100dvh] flex flex-col bg-[#fafafa] text-[#171717] font-sans antialiased">
+    <div className="ps-app-shell min-h-[100dvh] flex flex-col bg-[#fafafa] text-[#171717] font-sans antialiased">
       {showIntro && !isStandaloneRoute && (
         <HeroText
           text="PROFITSHEETS"

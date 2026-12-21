@@ -169,6 +169,7 @@ export function generateFallbackQuote(cleanSym) {
     currency,
     currencySymbol,
     price,
+    currentPrice: price,
     change,
     changePercent,
     open,
@@ -242,18 +243,20 @@ export function generateSyntheticCandles(basePrice, timeframe = '1M') {
   return candles;
 }
 
-// Fetch 100% Genuine Live Stock Quote with Multi-Candidate, SWR & Fallback Resilience
-export async function fetchLiveQuote(symbol) {
+// Fetch 100% Genuine Live Stock Quote with Multi-Candidate, Coalescing and Fallback Resilience
+export async function fetchLiveQuote(symbol, options = {}) {
+  const { forceFresh = false } = options || {};
   if (!symbol) symbol = 'RELIANCE';
   const cleanSym = symbol.trim().toUpperCase().replace('.NS', '').replace('.BO', '');
   const cached = cache.quotes.get(cleanSym) || cache.quotes.get(symbol);
   if (cached) {
     const age = Date.now() - cached.ts;
-    if (age < QUOTE_TTL) {
+    const minTtl = forceFresh ? 8 * 1000 : QUOTE_TTL;
+    if (age < minTtl) {
       return cached.data;
     }
-    if (age < STALE_TTL) {
-      // Stale-while-revalidate: return cached immediately and refresh in background
+    if (!forceFresh && age < STALE_TTL) {
+      // Stale-while-revalidate for non-polling callers: return cached immediately and refresh in background
       if (!inFlightQuotes.has(cleanSym)) {
         const bg = _fetchLiveQuoteInternal(symbol, cleanSym)
           .catch(() => {})
@@ -339,6 +342,7 @@ async function _fetchLiveQuoteInternal(symbol, cleanSym) {
             currency: isIndian ? 'INR' : (meta.currency || 'USD'),
             currencySymbol: isIndian ? '₹' : '$',
             price,
+            currentPrice: price,
             change,
             changePercent,
             open: todayOpen,
@@ -392,12 +396,15 @@ async function _fetchLiveQuoteInternal(symbol, cleanSym) {
   return fallbackQuote;
 }
 
-// Fetch Candlestick Data (1D, 1W, 1M, 1Y, 5Y) with Candidates, SWR, Coalescing and Synthetic Fallback
-export async function fetchLiveCandles(symbol, timeframe = '1M') {
+// Fetch Candlestick Data (5M, 1H, 1D, 1W, 1M, 1Y, 3Y) with Candidates, Coalescing and Fallback
+export async function fetchLiveCandles(symbol, timeframe = '1M', options = {}) {
+  const { forceFresh = false } = options || {};
   const cleanSym = (symbol || 'RELIANCE').trim().toUpperCase().replace('.NS', '').replace('.BO', '');
   const cacheKey = `${cleanSym}_${timeframe}`;
   const cached = cache.candles.get(cacheKey);
-  const effectiveCandleTtl = ['5M', '1H', '1D'].includes(String(timeframe || '').toUpperCase())
+  const effectiveCandleTtl = forceFresh
+    ? 8 * 1000
+    : ['5M', '1H', '1D'].includes(String(timeframe || '').toUpperCase())
     ? INTRADAY_CANDLE_TTL
     : CANDLE_TTL;
   if (cached) {
@@ -405,7 +412,7 @@ export async function fetchLiveCandles(symbol, timeframe = '1M') {
     if (age < effectiveCandleTtl) {
       return cached.data;
     }
-    if (age < STALE_TTL) {
+    if (!forceFresh && age < STALE_TTL) {
       if (!inFlightCandles.has(cacheKey)) {
         const bg = _fetchLiveCandlesInternal(symbol, cleanSym, timeframe, cacheKey)
           .catch(() => {})
@@ -504,7 +511,8 @@ async function _fetchLiveCandlesInternal(symbol, cleanSym, timeframe, cacheKey) 
           }
         }
         if (candles.length > 0) {
-          cache.candles.set(cacheKey, { data: candles, ts: Date.now() });
+          candles.sort((a, b) => a.time - b.time);
+          cache.candles.set(cacheKey, { data: candles, ts: Date.now(), isSynthetic: false });
           return candles;
         }
       }
@@ -513,11 +521,17 @@ async function _fetchLiveCandlesInternal(symbol, cleanSym, timeframe, cacheKey) 
     }
   }
 
-  // Generate synthetic candles if Yahoo data is completely unavailable
-  const baseQuote = KNOWN_PRICES[cleanSym] || POPULAR_SYMBOLS.find(p => p.symbol === cleanSym) || { price: 345.50 };
-  const basePrice = baseQuote.price || 345.50;
+  // If Yahoo transiently fails, preserve previously fetched real candles instead of showing fake synthetic data
+  const existingCached = cache.candles.get(cacheKey);
+  if (existingCached && !existingCached.isSynthetic && Array.isArray(existingCached.data) && existingCached.data.length > 0) {
+    return existingCached.data;
+  }
+
+  // Only fall back to synthetic candles when no real history has ever been loaded, and do NOT cache them as fresh
+  const liveCachedQuote = cache.quotes.get(cleanSym)?.data;
+  const baseQuote = liveCachedQuote || KNOWN_PRICES[cleanSym] || POPULAR_SYMBOLS.find(p => p.symbol === cleanSym) || { price: 345.50 };
+  const basePrice = Number(baseQuote.price || baseQuote.currentPrice || 345.50);
   const synthCandles = generateSyntheticCandles(basePrice, tf);
-  cache.candles.set(cacheKey, { data: synthCandles, ts: Date.now() });
   return synthCandles;
 }
 
