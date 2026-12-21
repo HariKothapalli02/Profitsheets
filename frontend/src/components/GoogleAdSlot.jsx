@@ -19,39 +19,39 @@ import React, { useEffect, useRef } from 'react';
 const VARIANT_CONFIG = {
   leaderboard: {
     label: 'Leaderboard Ad',
-    containerClass: 'block w-full sm:max-w-[728px] mx-auto',
-    minWidth: 250,
-    adFormat: 'auto',
+    containerClass: 'block w-full max-w-[1200px] mx-auto',
+    desktopFormat: 'horizontal',
+    mobileFormat: 'auto',
   },
   billboard: {
     label: 'Billboard Ad',
-    containerClass: 'block w-full sm:max-w-[970px] mx-auto',
-    minWidth: 250,
-    adFormat: 'auto',
+    containerClass: 'block w-full max-w-[1200px] mx-auto',
+    desktopFormat: 'auto',
+    mobileFormat: 'auto',
   },
   rectangle: {
     label: 'Medium Rectangle Ad',
-    containerClass: 'block w-full sm:max-w-[336px] mx-auto',
-    minWidth: 250,
-    adFormat: 'auto',
+    containerClass: 'block w-full sm:max-w-[360px] mx-auto',
+    desktopFormat: 'auto',
+    mobileFormat: 'auto',
   },
   'large-rectangle': {
     label: 'Large Rectangle Ad',
-    containerClass: 'block w-full sm:max-w-[336px] mx-auto',
-    minWidth: 250,
-    adFormat: 'auto',
+    containerClass: 'block w-full sm:max-w-[360px] mx-auto',
+    desktopFormat: 'auto',
+    mobileFormat: 'auto',
   },
   multiplex: {
     label: 'Recommended Sponsored Grid',
-    containerClass: 'block w-full mx-auto',
-    minWidth: 250,
-    adFormat: 'autorelaxed',
+    containerClass: 'block w-full max-w-[1200px] mx-auto',
+    desktopFormat: 'autorelaxed',
+    mobileFormat: 'autorelaxed',
   },
   native: {
     label: 'In-Feed Sponsored Ad',
-    containerClass: 'block w-full sm:max-w-[970px] mx-auto',
-    minWidth: 250,
-    adFormat: 'fluid',
+    containerClass: 'block w-full max-w-[1200px] mx-auto',
+    desktopFormat: 'fluid',
+    mobileFormat: 'fluid',
   },
 };
 
@@ -80,10 +80,11 @@ export default function GoogleAdSlot({
   className = '',
 }) {
   const insRef = useRef(null);
-  const [unfilled, setUnfilled] = React.useState(false);
+  const [adStatus, setAdStatus] = React.useState('pending'); // 'pending' | 'filled' | 'unfilled'
   const isMobileViewport = typeof window !== 'undefined' && window.innerWidth < 768;
   const effectiveSlot = isMobileViewport && mobileAdSlot ? mobileAdSlot : adSlot;
   const cfg = VARIANT_CONFIG[variant] || VARIANT_CONFIG.leaderboard;
+  const adFormat = isMobileViewport ? cfg.mobileFormat : cfg.desktopFormat;
   const resolvedClient = adClient || import.meta.env.VITE_ADSENSE_CLIENT || 'ca-pub-4276578180024665';
   const hasLiveAdSense = Boolean(
     resolvedClient &&
@@ -94,7 +95,7 @@ export default function GoogleAdSlot({
 
   useEffect(() => {
     if (!hasLiveAdSense) return;
-    setUnfilled(false);
+    setAdStatus('pending');
     ensureAdSenseScript(resolvedClient);
     const insEl = insRef.current;
     if (!insEl) return;
@@ -102,19 +103,25 @@ export default function GoogleAdSlot({
     let cancelled = false;
     let retryTimer = null;
 
+    const syncStatus = () => {
+      if (cancelled || !insEl) return;
+      const status = insEl.getAttribute('data-ad-status');
+      if (status === 'filled') {
+        setAdStatus('filled');
+      } else if (status === 'unfilled') {
+        setAdStatus('unfilled');
+      }
+    };
+
     const observer =
       typeof MutationObserver !== 'undefined'
-        ? new MutationObserver(() => {
-            if (insEl.getAttribute('data-ad-status') === 'unfilled') {
-              setUnfilled(true);
-            }
-          })
+        ? new MutationObserver(syncStatus)
         : null;
     if (observer) {
       observer.observe(insEl, { attributes: true, attributeFilter: ['data-ad-status'] });
     }
 
-    // Wait for layout paint so AdSense always sees real non-zero container width (prevents availableWidth=0 error)
+    // Wait for layout paint so AdSense always sees full desktop/mobile width (prevents availableWidth=0)
     let attempts = 0;
     const tryPushAd = () => {
       if (cancelled || !insEl || insEl.dataset.adLoaded) return;
@@ -129,8 +136,8 @@ export default function GoogleAdSlot({
       try {
         insEl.dataset.adLoaded = 'true';
         (window.adsbygoogle = window.adsbygoogle || []).push({});
+        syncStatus();
       } catch (_) {
-        // Retry once if adsbygoogle script was mid-init
         delete insEl.dataset.adLoaded;
       }
     };
@@ -147,14 +154,24 @@ export default function GoogleAdSlot({
     };
   }, [hasLiveAdSense, resolvedClient, effectiveSlot, variant]);
 
-  // 1. Live Google AdSense unit (plain block container so AdSense reads full available width)
+  // 1. Live Google AdSense unit (plain block container so AdSense reads full desktop & mobile width,
+  //    and stays collapsed vertically until filled so there are zero empty white gaps)
   if (hasLiveAdSense) {
-    if (unfilled) return null;
+    if (adStatus === 'unfilled') return null;
+    const isFilled = adStatus === 'filled';
     return (
-      <div className={`block w-full text-center ${className}`}>
-        <span className="block text-[10px] font-mono uppercase tracking-widest text-neutral-400 mb-1 select-none">
-          Advertisement
-        </span>
+      <div
+        className={
+          isFilled
+            ? `block w-full text-center transition-opacity duration-200 opacity-100 ${className}`
+            : 'block w-full max-h-0 overflow-hidden opacity-0 pointer-events-none m-0 p-0'
+        }
+      >
+        {isFilled && (
+          <span className="block text-[10px] font-mono uppercase tracking-widest text-neutral-400 mb-1 select-none">
+            Advertisement
+          </span>
+        )}
         <div className={cfg.containerClass}>
           <ins
             key={`${resolvedClient}-${effectiveSlot}-${variant}`}
@@ -163,7 +180,7 @@ export default function GoogleAdSlot({
             style={{ display: 'block', width: '100%' }}
             data-ad-client={resolvedClient}
             data-ad-slot={effectiveSlot}
-            data-ad-format={cfg.adFormat}
+            data-ad-format={adFormat}
             data-full-width-responsive="true"
           />
         </div>

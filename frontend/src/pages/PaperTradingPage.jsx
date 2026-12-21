@@ -1187,7 +1187,7 @@ export default function PaperTradingPage() {
             )}
           </div>
 
-          <GoogleAdSlot variant="billboard" adSlot="4598923859" slotLabel="Terminal Mid Sponsor" className="px-2.5 sm:px-0" />
+          <GoogleAdSlot variant="billboard" adSlot="2451942518" slotLabel="Terminal Mid Sponsor" className="px-2.5 sm:px-0" />
 
           {/* BOTTOM TERMINAL DOCK: ACTIVE POSITIONS / PENDING ORDERS / DAY'S HISTORY */}
           <div className="mx-2.5 sm:mx-0 bg-white rounded-2xl border border-black/[0.08] overflow-hidden">

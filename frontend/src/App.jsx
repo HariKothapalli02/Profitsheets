@@ -195,7 +195,7 @@ export default function App() {
           <GoogleAdSlot
             key={`top-ad-${location.pathname}`}
             variant="leaderboard"
-            adSlot="2451942518"
+            adSlot="4598923859"
             slotLabel="Top Banner Advertisement"
             className="py-1 sm:pb-2 px-3 sm:px-0"
           />

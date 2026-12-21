@@ -918,7 +918,7 @@ export default function HomePage() {
       })()}
 
       {/* Ad Slot: Mid-Feed Billboard */}
-      <GoogleAdSlot variant="billboard" adSlot="4598923859" slotLabel="Market Overview Sponsor" className="px-3 sm:px-0" />
+      <GoogleAdSlot variant="billboard" adSlot="2451942518" slotLabel="Market Overview Sponsor" className="px-3 sm:px-0" />
 
       {/* 4. LIVE MARKET MOVERS (Direct Section Header + Cards on Canvas) */}
       <section className="reveal-init space-y-3">

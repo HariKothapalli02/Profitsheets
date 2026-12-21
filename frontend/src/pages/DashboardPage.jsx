@@ -223,7 +223,7 @@ export default function DashboardPage({ defaultTab = 'all' }) {
       {/* 3. WATCHLIST */}
       {showWatchlist && <WatchlistPage />}
 
-      <GoogleAdSlot variant="billboard" adSlot="4598923859" slotLabel="Dashboard Sponsor" />
+      <GoogleAdSlot variant="billboard" adSlot="2451942518" slotLabel="Dashboard Sponsor" />
     </div>
   );
 }

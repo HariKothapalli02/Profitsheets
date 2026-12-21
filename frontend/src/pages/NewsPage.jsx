@@ -268,7 +268,7 @@ export default function NewsPage() {
         </div>
       )}
 
-      <GoogleAdSlot variant="billboard" adSlot="4598923859" slotLabel="News Feed Sponsor" />
+      <GoogleAdSlot variant="billboard" adSlot="2451942518" slotLabel="News Feed Sponsor" />
     </div>
   );
 }

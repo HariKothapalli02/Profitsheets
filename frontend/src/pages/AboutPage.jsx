@@ -193,7 +193,7 @@ export default function AboutPage() {
         </div>
       </section>
 
-      <GoogleAdSlot variant="billboard" adSlot="4598923859" slotLabel="About Page Sponsor" />
+      <GoogleAdSlot variant="billboard" adSlot="2451942518" slotLabel="About Page Sponsor" />
     </div>
   );
 }

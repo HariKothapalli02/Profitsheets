@@ -265,7 +265,7 @@ export default function SupportPage() {
         </div>
       </section>
 
-      <GoogleAdSlot variant="billboard" adSlot="4598923859" slotLabel="Support Bottom Sponsor" />
+      <GoogleAdSlot variant="billboard" adSlot="2451942518" slotLabel="Support Bottom Sponsor" />
 
     </div>
   );
