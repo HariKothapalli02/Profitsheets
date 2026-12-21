@@ -19,32 +19,38 @@ import React, { useEffect, useRef } from 'react';
 const VARIANT_CONFIG = {
   leaderboard: {
     label: 'Leaderboard Ad',
-    containerClass: 'w-full max-w-full sm:max-w-[728px] min-h-[50px] sm:min-h-[90px]',
+    containerClass: 'block w-full sm:max-w-[728px] mx-auto',
+    minWidth: 250,
     adFormat: 'auto',
   },
   billboard: {
     label: 'Billboard Ad',
-    containerClass: 'w-full max-w-full sm:max-w-[970px] min-h-[90px]',
+    containerClass: 'block w-full sm:max-w-[970px] mx-auto',
+    minWidth: 250,
     adFormat: 'auto',
   },
   rectangle: {
     label: 'Medium Rectangle Ad',
-    containerClass: 'w-full max-w-[336px] min-h-[250px]',
+    containerClass: 'block w-full sm:max-w-[336px] mx-auto',
+    minWidth: 250,
     adFormat: 'auto',
   },
   'large-rectangle': {
     label: 'Large Rectangle Ad',
-    containerClass: 'w-full max-w-[336px] min-h-[250px] sm:min-h-[280px]',
+    containerClass: 'block w-full sm:max-w-[336px] mx-auto',
+    minWidth: 250,
     adFormat: 'auto',
   },
   multiplex: {
     label: 'Recommended Sponsored Grid',
-    containerClass: 'w-full max-w-full min-h-[250px]',
+    containerClass: 'block w-full mx-auto',
+    minWidth: 250,
     adFormat: 'autorelaxed',
   },
   native: {
     label: 'In-Feed Sponsored Ad',
-    containerClass: 'w-full max-w-full sm:max-w-[970px] min-h-[90px]',
+    containerClass: 'block w-full sm:max-w-[970px] mx-auto',
+    minWidth: 250,
     adFormat: 'fluid',
   },
 };
@@ -66,6 +72,7 @@ function ensureAdSenseScript(client) {
 export default function GoogleAdSlot({
   variant = 'leaderboard',
   adSlot = '',
+  mobileAdSlot = '',
   adClient = '',
   imageSrc = '',
   href = '',
@@ -74,13 +81,15 @@ export default function GoogleAdSlot({
 }) {
   const insRef = useRef(null);
   const [unfilled, setUnfilled] = React.useState(false);
+  const isMobileViewport = typeof window !== 'undefined' && window.innerWidth < 768;
+  const effectiveSlot = isMobileViewport && mobileAdSlot ? mobileAdSlot : adSlot;
   const cfg = VARIANT_CONFIG[variant] || VARIANT_CONFIG.leaderboard;
   const resolvedClient = adClient || import.meta.env.VITE_ADSENSE_CLIENT || 'ca-pub-4276578180024665';
   const hasLiveAdSense = Boolean(
     resolvedClient &&
     !resolvedClient.includes('XXXX') &&
-    adSlot &&
-    !String(adSlot).includes('XXXX')
+    effectiveSlot &&
+    !String(effectiveSlot).includes('XXXX')
   );
 
   useEffect(() => {
@@ -89,6 +98,9 @@ export default function GoogleAdSlot({
     ensureAdSenseScript(resolvedClient);
     const insEl = insRef.current;
     if (!insEl) return;
+
+    let cancelled = false;
+    let retryTimer = null;
 
     const observer =
       typeof MutationObserver !== 'undefined'
@@ -102,36 +114,55 @@ export default function GoogleAdSlot({
       observer.observe(insEl, { attributes: true, attributeFilter: ['data-ad-status'] });
     }
 
-    try {
-      if (typeof window !== 'undefined' && !insEl.dataset.adLoaded) {
+    // Wait for layout paint so AdSense always sees real non-zero container width (prevents availableWidth=0 error)
+    let attempts = 0;
+    const tryPushAd = () => {
+      if (cancelled || !insEl || insEl.dataset.adLoaded) return;
+      const width = insEl.offsetWidth || insEl.parentElement?.offsetWidth || 0;
+      if (width < 120) {
+        if (attempts < 8) {
+          attempts += 1;
+          retryTimer = setTimeout(tryPushAd, 200);
+        }
+        return;
+      }
+      try {
         insEl.dataset.adLoaded = 'true';
         (window.adsbygoogle = window.adsbygoogle || []).push({});
+      } catch (_) {
+        // Retry once if adsbygoogle script was mid-init
+        delete insEl.dataset.adLoaded;
       }
-    } catch (_) {
-      setUnfilled(true);
-    }
+    };
+
+    const rafId = window.requestAnimationFrame(() => {
+      retryTimer = setTimeout(tryPushAd, 80);
+    });
 
     return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(rafId);
+      if (retryTimer) clearTimeout(retryTimer);
       if (observer) observer.disconnect();
     };
-  }, [hasLiveAdSense, resolvedClient, adSlot, variant]);
+  }, [hasLiveAdSense, resolvedClient, effectiveSlot, variant]);
 
-  // 1. Live Google AdSense unit
+  // 1. Live Google AdSense unit (plain block container so AdSense reads full available width)
   if (hasLiveAdSense) {
     if (unfilled) return null;
     return (
-      <div className={`w-full flex flex-col items-center justify-center ${className}`}>
-        <span className="text-[10px] font-mono uppercase tracking-widest text-neutral-400 mb-1 select-none">
+      <div className={`block w-full text-center ${className}`}>
+        <span className="block text-[10px] font-mono uppercase tracking-widest text-neutral-400 mb-1 select-none">
           Advertisement
         </span>
-        <div className={`${cfg.containerClass} mx-auto flex items-center justify-center rounded-xl`}>
+        <div className={cfg.containerClass}>
           <ins
-            key={`${resolvedClient}-${adSlot}-${variant}`}
+            key={`${resolvedClient}-${effectiveSlot}-${variant}`}
             ref={insRef}
-            className="adsbygoogle block w-full"
+            className="adsbygoogle"
             style={{ display: 'block', width: '100%' }}
             data-ad-client={resolvedClient}
-            data-ad-slot={adSlot}
+            data-ad-slot={effectiveSlot}
             data-ad-format={cfg.adFormat}
             data-full-width-responsive="true"
           />
