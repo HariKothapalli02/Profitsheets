@@ -23,6 +23,39 @@ function formatCountdown(seconds) {
   return `${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
 }
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const MOBILE_10_RE = /^\d{10}$/;
+const OTP_6_RE = /^\d{6}$/;
+
+function sanitizeIdentifierInput(raw) {
+  const val = String(raw || '');
+  // If user is typing a numeric mobile number, strictly cap at 10 digits
+  if (/^\d+$/.test(val.trim())) {
+    return val.replace(/\D/g, '').slice(0, 10);
+  }
+  return val;
+}
+
+function validateIdentifier(val) {
+  const trimmed = String(val || '').trim();
+  if (!trimmed) return 'Please enter your email or 10-digit mobile number.';
+  if (/^\d+$/.test(trimmed)) {
+    if (!MOBILE_10_RE.test(trimmed)) return 'Mobile number must be exactly 10 digits.';
+    return '';
+  }
+  if (!EMAIL_RE.test(trimmed)) return 'Please enter a valid email address or 10-digit mobile number.';
+  return '';
+}
+
+function validatePasswordRule(pw) {
+  const s = String(pw || '');
+  if (!s) return 'Password is required.';
+  if (s.length < 8 || !/[A-Za-z]/.test(s) || !/\d/.test(s)) {
+    return 'Min 8 characters with at least 1 letter and 1 number.';
+  }
+  return '';
+}
+
 export default function AuthSwitch({ initialMode }) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -75,6 +108,11 @@ export default function AuthSwitch({ initialMode }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
+
+  const clearFieldError = (key) => {
+    setFieldErrors((prev) => (prev[key] ? { ...prev, [key]: '' } : prev));
+  };
 
   const searchParams = new URLSearchParams(location.search);
   const rawRedirect = searchParams.get('redirect');
@@ -139,6 +177,7 @@ export default function AuthSwitch({ initialMode }) {
   const switchMode = (nextSignUp) => {
     setError('');
     setNotice('');
+    setFieldErrors({});
     setIsForgotMode(false);
     setSignupStep('details');
     setIsSignUp(nextSignUp);
@@ -151,9 +190,18 @@ export default function AuthSwitch({ initialMode }) {
     e.preventDefault();
     setError('');
     setNotice('');
+    const errs = {};
+    const idErr = validateIdentifier(loginIdentifier);
+    if (idErr) errs.loginIdentifier = idErr;
+    if (!loginPassword) errs.loginPassword = 'Password is required.';
+    if (Object.keys(errs).length > 0) {
+      setFieldErrors(errs);
+      return;
+    }
+    setFieldErrors({});
     setLoading(true);
     try {
-      await login(loginIdentifier, loginPassword);
+      await login(loginIdentifier.trim(), loginPassword);
       navigate(redirectTarget, { replace: true });
     } catch (err) {
       setError(err.response?.data?.error || 'Invalid credentials. Please try again.');
@@ -166,16 +214,26 @@ export default function AuthSwitch({ initialMode }) {
     if (e) e.preventDefault();
     setError('');
     setNotice('');
-    if (signupPassword.length < 8 || !/[A-Za-z]/.test(signupPassword) || !/\d/.test(signupPassword)) {
-      setError('Password must be at least 8 characters and include a letter and a number.');
+    const errs = {};
+    const cleanName = signupName.trim();
+    const cleanEmail = signupEmail.trim();
+    const cleanMobile = signupMobile.replace(/\D/g, '');
+    if (cleanName.length < 2) errs.signupName = 'Please enter your full name (min 2 characters).';
+    if (!EMAIL_RE.test(cleanEmail)) errs.signupEmail = 'Please enter a valid email address.';
+    if (!MOBILE_10_RE.test(cleanMobile)) errs.signupMobile = 'Mobile number must be exactly 10 digits.';
+    const pwErr = validatePasswordRule(signupPassword);
+    if (pwErr) errs.signupPassword = pwErr;
+    if (Object.keys(errs).length > 0) {
+      setFieldErrors(errs);
       return;
     }
+    setFieldErrors({});
     setLoading(true);
     try {
       const res = await requestSignupOtp({
-        name: signupName,
-        email: signupEmail,
-        mobile: signupMobile,
+        name: cleanName,
+        email: cleanEmail,
+        mobile: cleanMobile,
         password: signupPassword
       });
       setSignupOtpPreview(res.otpPreview || null);
@@ -198,10 +256,18 @@ export default function AuthSwitch({ initialMode }) {
       setError('OTPs have expired. Please request new OTPs.');
       return;
     }
+    const errs = {};
+    if (!OTP_6_RE.test(signupEmailOtp)) errs.signupEmailOtp = 'Enter the 6-digit Email OTP.';
+    if (!OTP_6_RE.test(signupMobileOtp)) errs.signupMobileOtp = 'Enter the 6-digit Mobile OTP.';
+    if (Object.keys(errs).length > 0) {
+      setFieldErrors(errs);
+      return;
+    }
+    setFieldErrors({});
     setLoading(true);
     try {
       await verifySignupOtp({
-        email: signupEmail,
+        email: signupEmail.trim(),
         emailOtp: signupEmailOtp,
         mobileOtp: signupMobileOtp
       });
@@ -217,9 +283,15 @@ export default function AuthSwitch({ initialMode }) {
     if (e) e.preventDefault();
     setError('');
     setNotice('');
+    const idErr = validateIdentifier(forgotIdentifier);
+    if (idErr) {
+      setFieldErrors({ forgotIdentifier: idErr });
+      return;
+    }
+    setFieldErrors({});
     setLoading(true);
     try {
-      const res = await requestForgotPasswordOtp(forgotIdentifier);
+      const res = await requestForgotPasswordOtp(forgotIdentifier.trim());
       setForgotOtpPreview(res.otpPreview || '');
       setForgotSentTo(res.sentTo || null);
       setForgotExpiresAt(res.expiresAt || Date.now() + 5 * 60 * 1000);
@@ -239,18 +311,22 @@ export default function AuthSwitch({ initialMode }) {
       setError('OTP has expired. Please request a new OTP.');
       return;
     }
+    const errs = {};
+    if (!OTP_6_RE.test(forgotOtp)) errs.forgotOtp = 'Enter the 6-digit OTP.';
+    const pwErr = validatePasswordRule(forgotNewPassword);
+    if (pwErr) errs.forgotNewPassword = pwErr;
     if (forgotNewPassword !== forgotConfirmPassword) {
-      setError('Passwords do not match.');
+      errs.forgotConfirmPassword = 'Passwords do not match.';
+    }
+    if (Object.keys(errs).length > 0) {
+      setFieldErrors(errs);
       return;
     }
-    if (forgotNewPassword.length < 8 || !/[A-Za-z]/.test(forgotNewPassword) || !/\d/.test(forgotNewPassword)) {
-      setError('Password must be at least 8 characters and include a letter and a number.');
-      return;
-    }
+    setFieldErrors({});
     setLoading(true);
     try {
       const res = await resetForgotPassword({
-        identifier: forgotIdentifier,
+        identifier: forgotIdentifier.trim(),
         otp: forgotOtp,
         newPassword: forgotNewPassword
       });
@@ -260,7 +336,7 @@ export default function AuthSwitch({ initialMode }) {
       setForgotOtp('');
       setForgotNewPassword('');
       setForgotConfirmPassword('');
-      setLoginIdentifier(forgotIdentifier);
+      setLoginIdentifier(forgotIdentifier.trim());
       setLoginPassword('');
       setNotice(res.message || 'Password updated! Sign in with your new password.');
     } catch (err) {
@@ -690,7 +766,7 @@ export default function AuthSwitch({ initialMode }) {
           <div className="signin-signup">
             {/* SIGN IN / FORGOT PASSWORD FORM */}
             {!isForgotMode ? (
-              <form className="sign-in-form" onSubmit={handleLoginSubmit}>
+              <form className="sign-in-form" noValidate onSubmit={handleLoginSubmit}>
                 <h2 className="title">Sign in</h2>
                 <p className="subtitle">Access your watchlist, holdings &amp; paper trading</p>
 
@@ -708,24 +784,35 @@ export default function AuthSwitch({ initialMode }) {
                   </div>
                 )}
 
-                <div className="input-field">
+                <div className={`input-field ${fieldErrors.loginIdentifier ? '!border-rose-400 !bg-rose-50/40' : ''}`}>
                   <Mail className="w-4 h-4 text-neutral-400 shrink-0" />
                   <input
                     type="text"
                     required
                     value={loginIdentifier}
-                    onChange={(e) => setLoginIdentifier(e.target.value)}
-                    placeholder="Email or mobile number"
+                    onChange={(e) => {
+                      setLoginIdentifier(sanitizeIdentifierInput(e.target.value));
+                      clearFieldError('loginIdentifier');
+                    }}
+                    placeholder="Email or 10-digit mobile number"
                   />
                 </div>
+                {fieldErrors.loginIdentifier && (
+                  <p className="w-full max-w-[420px] -mt-1 mb-1 px-1 text-left text-[11px] font-medium text-rose-600">
+                    {fieldErrors.loginIdentifier}
+                  </p>
+                )}
 
-                <div className="input-field">
+                <div className={`input-field ${fieldErrors.loginPassword ? '!border-rose-400 !bg-rose-50/40' : ''}`}>
                   <Lock className="w-4 h-4 text-neutral-400 shrink-0" />
                   <input
                     type={showLoginPassword ? 'text' : 'password'}
                     required
                     value={loginPassword}
-                    onChange={(e) => setLoginPassword(e.target.value)}
+                    onChange={(e) => {
+                      setLoginPassword(e.target.value);
+                      clearFieldError('loginPassword');
+                    }}
                     placeholder="Password"
                   />
                   <button
@@ -737,6 +824,11 @@ export default function AuthSwitch({ initialMode }) {
                     {showLoginPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
+                {fieldErrors.loginPassword && (
+                  <p className="w-full max-w-[420px] -mt-1 mb-1 px-1 text-left text-[11px] font-medium text-rose-600">
+                    {fieldErrors.loginPassword}
+                  </p>
+                )}
 
                 <div className="w-full max-w-[380px] flex justify-end mt-1">
                   <button
@@ -762,6 +854,7 @@ export default function AuthSwitch({ initialMode }) {
             ) : (
               <form
                 className="sign-in-form"
+                noValidate
                 onSubmit={forgotStep === 'request' ? handleRequestForgotOtp : handleResetForgotPassword}
               >
                 <h2 className="title">Reset Password</h2>
@@ -780,16 +873,24 @@ export default function AuthSwitch({ initialMode }) {
 
                 {forgotStep === 'request' ? (
                   <>
-                    <div className="input-field">
+                    <div className={`input-field ${fieldErrors.forgotIdentifier ? '!border-rose-400 !bg-rose-50/40' : ''}`}>
                       <Mail className="w-4 h-4 text-neutral-400 shrink-0" />
                       <input
                         type="text"
                         required
                         value={forgotIdentifier}
-                        onChange={(e) => setForgotIdentifier(e.target.value)}
-                        placeholder="Registered email or mobile number"
+                        onChange={(e) => {
+                          setForgotIdentifier(sanitizeIdentifierInput(e.target.value));
+                          clearFieldError('forgotIdentifier');
+                        }}
+                        placeholder="Registered email or 10-digit mobile"
                       />
                     </div>
+                    {fieldErrors.forgotIdentifier && (
+                      <p className="w-full max-w-[420px] -mt-1 mb-1 px-1 text-left text-[11px] font-medium text-rose-600">
+                        {fieldErrors.forgotIdentifier}
+                      </p>
+                    )}
                     <button type="submit" disabled={loading} className="auth-btn">
                       {loading ? 'Sending OTP...' : 'Send Reset OTP'}
                     </button>
@@ -820,7 +921,7 @@ export default function AuthSwitch({ initialMode }) {
                       </div>
                     )}
 
-                    <div className="input-field">
+                    <div className={`input-field ${fieldErrors.forgotOtp ? '!border-rose-400 !bg-rose-50/40' : ''}`}>
                       <KeyRound className="w-4 h-4 text-neutral-400 shrink-0" />
                       <input
                         type="text"
@@ -828,18 +929,29 @@ export default function AuthSwitch({ initialMode }) {
                         maxLength={6}
                         required
                         value={forgotOtp}
-                        onChange={(e) => setForgotOtp(e.target.value.replace(/\D/g, ''))}
+                        onChange={(e) => {
+                          setForgotOtp(e.target.value.replace(/\D/g, '').slice(0, 6));
+                          clearFieldError('forgotOtp');
+                        }}
                         placeholder="Enter 6-digit OTP"
                       />
                     </div>
+                    {fieldErrors.forgotOtp && (
+                      <p className="w-full max-w-[420px] -mt-1 mb-1 px-1 text-left text-[11px] font-medium text-rose-600">
+                        {fieldErrors.forgotOtp}
+                      </p>
+                    )}
 
-                    <div className="input-field">
+                    <div className={`input-field ${fieldErrors.forgotNewPassword ? '!border-rose-400 !bg-rose-50/40' : ''}`}>
                       <Lock className="w-4 h-4 text-neutral-400 shrink-0" />
                       <input
                         type={showForgotPassword ? 'text' : 'password'}
                         required
                         value={forgotNewPassword}
-                        onChange={(e) => setForgotNewPassword(e.target.value)}
+                        onChange={(e) => {
+                          setForgotNewPassword(e.target.value);
+                          clearFieldError('forgotNewPassword');
+                        }}
                         placeholder="New password (min 8, letter + number)"
                       />
                       <button
@@ -851,17 +963,30 @@ export default function AuthSwitch({ initialMode }) {
                         {showForgotPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
                     </div>
+                    {fieldErrors.forgotNewPassword && (
+                      <p className="w-full max-w-[420px] -mt-1 mb-1 px-1 text-left text-[11px] font-medium text-rose-600">
+                        {fieldErrors.forgotNewPassword}
+                      </p>
+                    )}
 
-                    <div className="input-field">
+                    <div className={`input-field ${fieldErrors.forgotConfirmPassword ? '!border-rose-400 !bg-rose-50/40' : ''}`}>
                       <Lock className="w-4 h-4 text-neutral-400 shrink-0" />
                       <input
                         type={showForgotPassword ? 'text' : 'password'}
                         required
                         value={forgotConfirmPassword}
-                        onChange={(e) => setForgotConfirmPassword(e.target.value)}
+                        onChange={(e) => {
+                          setForgotConfirmPassword(e.target.value);
+                          clearFieldError('forgotConfirmPassword');
+                        }}
                         placeholder="Confirm new password"
                       />
                     </div>
+                    {fieldErrors.forgotConfirmPassword && (
+                      <p className="w-full max-w-[420px] -mt-1 mb-1 px-1 text-left text-[11px] font-medium text-rose-600">
+                        {fieldErrors.forgotConfirmPassword}
+                      </p>
+                    )}
 
                     <div className="w-full max-w-[380px] flex items-center justify-between mt-1 text-xs">
                       <button
@@ -907,6 +1032,7 @@ export default function AuthSwitch({ initialMode }) {
             {/* SIGN UP FORM (WITH 5-MIN MOBILE & EMAIL OTP) */}
             <form
               className="sign-up-form"
+              noValidate
               onSubmit={signupStep === 'details' ? handleRequestSignupOtp : handleVerifySignupOtp}
             >
               <h2 className="title">{signupStep === 'details' ? 'Sign up' : 'Verify OTPs'}</h2>
@@ -925,47 +1051,75 @@ export default function AuthSwitch({ initialMode }) {
 
               {signupStep === 'details' ? (
                 <>
-                  <div className="input-field">
+                  <div className={`input-field ${fieldErrors.signupName ? '!border-rose-400 !bg-rose-50/40' : ''}`}>
                     <User className="w-4 h-4 text-neutral-400 shrink-0" />
                     <input
                       type="text"
                       required
                       value={signupName}
-                      onChange={(e) => setSignupName(e.target.value)}
+                      onChange={(e) => {
+                        setSignupName(e.target.value);
+                        clearFieldError('signupName');
+                      }}
                       placeholder="Full name"
                     />
                   </div>
+                  {fieldErrors.signupName && (
+                    <p className="w-full max-w-[420px] -mt-1 mb-1 px-1 text-left text-[11px] font-medium text-rose-600">
+                      {fieldErrors.signupName}
+                    </p>
+                  )}
 
-                  <div className="input-field">
+                  <div className={`input-field ${fieldErrors.signupEmail ? '!border-rose-400 !bg-rose-50/40' : ''}`}>
                     <Mail className="w-4 h-4 text-neutral-400 shrink-0" />
                     <input
                       type="email"
                       required
                       value={signupEmail}
-                      onChange={(e) => setSignupEmail(e.target.value)}
+                      onChange={(e) => {
+                        setSignupEmail(e.target.value);
+                        clearFieldError('signupEmail');
+                      }}
                       placeholder="Email address"
                     />
                   </div>
+                  {fieldErrors.signupEmail && (
+                    <p className="w-full max-w-[420px] -mt-1 mb-1 px-1 text-left text-[11px] font-medium text-rose-600">
+                      {fieldErrors.signupEmail}
+                    </p>
+                  )}
 
-                  <div className="input-field">
+                  <div className={`input-field ${fieldErrors.signupMobile ? '!border-rose-400 !bg-rose-50/40' : ''}`}>
                     <Phone className="w-4 h-4 text-neutral-400 shrink-0" />
                     <input
                       type="tel"
                       inputMode="numeric"
+                      maxLength={10}
                       required
                       value={signupMobile}
-                      onChange={(e) => setSignupMobile(e.target.value.replace(/[^\d+]/g, ''))}
+                      onChange={(e) => {
+                        setSignupMobile(e.target.value.replace(/\D/g, '').slice(0, 10));
+                        clearFieldError('signupMobile');
+                      }}
                       placeholder="Mobile number (10 digits)"
                     />
                   </div>
+                  {fieldErrors.signupMobile && (
+                    <p className="w-full max-w-[420px] -mt-1 mb-1 px-1 text-left text-[11px] font-medium text-rose-600">
+                      {fieldErrors.signupMobile}
+                    </p>
+                  )}
 
-                  <div className="input-field">
+                  <div className={`input-field ${fieldErrors.signupPassword ? '!border-rose-400 !bg-rose-50/40' : ''}`}>
                     <Lock className="w-4 h-4 text-neutral-400 shrink-0" />
                     <input
                       type={showSignupPassword ? 'text' : 'password'}
                       required
                       value={signupPassword}
-                      onChange={(e) => setSignupPassword(e.target.value)}
+                      onChange={(e) => {
+                        setSignupPassword(e.target.value);
+                        clearFieldError('signupPassword');
+                      }}
                       placeholder="Password (min 8, letter + number)"
                     />
                     <button
@@ -977,6 +1131,11 @@ export default function AuthSwitch({ initialMode }) {
                       {showSignupPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
                   </div>
+                  {fieldErrors.signupPassword && (
+                    <p className="w-full max-w-[420px] -mt-1 mb-1 px-1 text-left text-[11px] font-medium text-rose-600">
+                      {fieldErrors.signupPassword}
+                    </p>
+                  )}
 
                   <button type="submit" disabled={loading} className="auth-btn">
                     {loading && isSignUp ? 'Sending OTP...' : 'Send Verification OTP'}
@@ -1017,7 +1176,7 @@ export default function AuthSwitch({ initialMode }) {
                     </div>
                   )}
 
-                  <div className="input-field">
+                  <div className={`input-field ${fieldErrors.signupEmailOtp ? '!border-rose-400 !bg-rose-50/40' : ''}`}>
                     <Mail className="w-4 h-4 text-neutral-400 shrink-0" />
                     <input
                       type="text"
@@ -1025,12 +1184,20 @@ export default function AuthSwitch({ initialMode }) {
                       maxLength={6}
                       required
                       value={signupEmailOtp}
-                      onChange={(e) => setSignupEmailOtp(e.target.value.replace(/\D/g, ''))}
+                      onChange={(e) => {
+                        setSignupEmailOtp(e.target.value.replace(/\D/g, '').slice(0, 6));
+                        clearFieldError('signupEmailOtp');
+                      }}
                       placeholder="Enter 6-digit Email OTP"
                     />
                   </div>
+                  {fieldErrors.signupEmailOtp && (
+                    <p className="w-full max-w-[420px] -mt-1 mb-1 px-1 text-left text-[11px] font-medium text-rose-600">
+                      {fieldErrors.signupEmailOtp}
+                    </p>
+                  )}
 
-                  <div className="input-field">
+                  <div className={`input-field ${fieldErrors.signupMobileOtp ? '!border-rose-400 !bg-rose-50/40' : ''}`}>
                     <Phone className="w-4 h-4 text-neutral-400 shrink-0" />
                     <input
                       type="text"
@@ -1038,10 +1205,18 @@ export default function AuthSwitch({ initialMode }) {
                       maxLength={6}
                       required
                       value={signupMobileOtp}
-                      onChange={(e) => setSignupMobileOtp(e.target.value.replace(/\D/g, ''))}
+                      onChange={(e) => {
+                        setSignupMobileOtp(e.target.value.replace(/\D/g, '').slice(0, 6));
+                        clearFieldError('signupMobileOtp');
+                      }}
                       placeholder="Enter 6-digit Mobile OTP"
                     />
                   </div>
+                  {fieldErrors.signupMobileOtp && (
+                    <p className="w-full max-w-[420px] -mt-1 mb-1 px-1 text-left text-[11px] font-medium text-rose-600">
+                      {fieldErrors.signupMobileOtp}
+                    </p>
+                  )}
 
                   <div className="w-full max-w-[380px] flex items-center justify-between mt-1 text-xs">
                     <button

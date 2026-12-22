@@ -143,14 +143,14 @@ export default function Navbar() {
         id: 'explore',
         label: 'Explore',
         to: '/',
-        accent: '#00d084',
+        accent: '#009973',
         isActive: location.pathname === '/' || location.pathname === '/markets',
       },
       {
         id: 'screens',
         label: 'Screens',
         to: `/company/${lastScreenSymbol}`,
-        accent: '#10b981',
+        accent: '#009973',
         isActive: location.pathname.startsWith('/company'),
       },
     ];
@@ -159,7 +159,7 @@ export default function Navbar() {
         id: 'dashboard',
         label: 'Dashboard',
         to: '/dashboard',
-        accent: '#2dd4bf',
+        accent: '#009973',
         isActive:
           location.pathname === '/dashboard' ||
           location.pathname === '/holdings' ||
@@ -172,14 +172,14 @@ export default function Navbar() {
         id: 'paper',
         label: 'Paper Trading',
         to: '/paper-trading',
-        accent: '#f59e0b',
+        accent: '#009973',
         isActive: location.pathname === '/paper-trading',
       },
       {
         id: 'news',
         label: 'News',
         to: '/news',
-        accent: '#38bdf8',
+        accent: '#009973',
         isActive: location.pathname.startsWith('/news'),
       }
     );

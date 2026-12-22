@@ -26,7 +26,7 @@ export default function MobileBottomNav() {
             {
               label: 'Home',
               to: '/',
-              accent: '#00d084',
+              accent: '#009973',
               icon: (
                 <>
                   <path d="M3.5 10.6 12 3.9l8.5 6.7" />
@@ -39,7 +39,7 @@ export default function MobileBottomNav() {
               label: 'Dashboard',
               to: '/dashboard',
               matchPrefixes: ['/dashboard', '/holdings', '/orders', '/watchlist'],
-              accent: '#2dd4bf',
+              accent: '#009973',
               icon: (
                 <>
                   <rect x="3" y="3" width="7" height="9" rx="1.5" />
@@ -53,7 +53,7 @@ export default function MobileBottomNav() {
               label: 'Screen',
               to: `/company/${lastScreen}`,
               matchPrefixes: ['/company'],
-              accent: '#10b981',
+              accent: '#009973',
               icon: (
                 <>
                   <rect x="3" y="4" width="18" height="12" rx="2" />
@@ -67,7 +67,7 @@ export default function MobileBottomNav() {
               label: 'Paper',
               to: '/paper-trading',
               matchPrefixes: ['/paper-trading'],
-              accent: '#f59e0b',
+              accent: '#009973',
               icon: (
                 <>
                   <path d="M13 2 4 14h7l-1 8 10-12h-7l0-8z" />
@@ -78,7 +78,7 @@ export default function MobileBottomNav() {
               label: 'News',
               to: '/news',
               matchPrefixes: ['/news'],
-              accent: '#38bdf8',
+              accent: '#009973',
               icon: (
                 <>
                   <path d="M4 5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5z" />
@@ -94,7 +94,7 @@ export default function MobileBottomNav() {
             {
               label: 'Home',
               to: '/',
-              accent: '#00d084',
+              accent: '#009973',
               icon: (
                 <>
                   <path d="M3.5 10.6 12 3.9l8.5 6.7" />
@@ -107,7 +107,7 @@ export default function MobileBottomNav() {
               label: 'Screen',
               to: `/company/${lastScreen}`,
               matchPrefixes: ['/company'],
-              accent: '#10b981',
+              accent: '#009973',
               icon: (
                 <>
                   <rect x="3" y="4" width="18" height="12" rx="2" />
@@ -121,7 +121,7 @@ export default function MobileBottomNav() {
               label: 'Paper',
               to: '/paper-trading',
               matchPrefixes: ['/paper-trading'],
-              accent: '#f59e0b',
+              accent: '#009973',
               icon: (
                 <>
                   <path d="M13 2 4 14h7l-1 8 10-12h-7l0-8z" />
@@ -132,7 +132,7 @@ export default function MobileBottomNav() {
               label: 'News',
               to: '/news',
               matchPrefixes: ['/news'],
-              accent: '#38bdf8',
+              accent: '#009973',
               icon: (
                 <>
                   <path d="M4 5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5z" />
@@ -146,7 +146,7 @@ export default function MobileBottomNav() {
             {
               label: 'Sign In',
               to: '/login',
-              accent: '#38bdf8',
+              accent: '#009973',
               icon: (
                 <>
                   <circle cx="12" cy="8.5" r="3.7" />
@@ -175,8 +175,8 @@ export default function MobileBottomNav() {
   }, [getIndexForPath]);
 
   return (
-    <div className="md:hidden fixed bottom-2.5 inset-x-0 z-50 px-3 flex justify-center pointer-events-none">
-      <div className="w-full max-w-[460px] pointer-events-auto">
+    <div className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-[#f6f4f9] pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_20px_rgba(15,23,42,0.08)]">
+      <div className="w-full">
         <MeniscusTabBar
           items={items}
           value={activeIdx}
@@ -188,7 +188,8 @@ export default function MobileBottomNav() {
             }
           }}
           theme="light"
-          height={68}
+          height={64}
+          radius={0}
           ariaLabel="Mobile Navigation Bar"
         />
       </div>

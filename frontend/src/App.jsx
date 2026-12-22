@@ -188,7 +188,7 @@ export default function App() {
         className={
           isStandaloneRoute
             ? 'flex-1 w-full'
-            : 'flex-1 w-full max-w-[1720px] mx-auto px-3 sm:px-4 lg:px-6 pt-[58px] md:pt-2 pb-20 sm:pb-6'
+            : 'flex-1 w-full max-w-[1720px] mx-auto px-3 sm:px-4 lg:px-6 pt-[56px] md:pt-2 pb-3 md:pb-6'
         }
       >
         {!isStandaloneRoute && (

@@ -72,14 +72,14 @@ const PALETTE = {
   },
   light: {
     plateHi: '#ffffff',
-    plateLo: '#f1edf6',
+    plateLo: '#f4f6f5',
     rim: '#ffffff',
     rimHi: 1,
     rimLo: 0.4,
-    iconOff: '#6b6478',
-    iconOn: '#1a1420',
-    shadow: 'rgba(40,24,60,.18)',
-    cast: 'rgba(40,24,60,.28)'
+    iconOff: '#64748b',
+    iconOn: '#ffffff',
+    shadow: 'rgba(15,23,42,.12)',
+    cast: 'rgba(0,153,115,.26)'
   }
 };
 
@@ -541,7 +541,7 @@ export default function MeniscusTabBar({
             </svg>
             <span
               className="mn-label pointer-events-none absolute inset-x-0 bottom-[14%] whitespace-nowrap text-[11px] font-semibold tracking-[.06em]"
-              style={{ color: theme === 'dark' ? it.accent : pal.iconOn }}
+              style={{ color: theme === 'dark' ? it.accent : '#171717' }}
             >
               {it.label}
             </span>
