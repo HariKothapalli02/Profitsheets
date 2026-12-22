@@ -1457,7 +1457,7 @@ export default function CompanyPage() {
       </div>
 
       {/* Ad Slot: Between Financial Statements and Company News */}
-      <GoogleAdSlot variant="billboard" adSlot="2451942518" mobileAdSlot="6303077718" slotLabel="Equity Research Sponsor" />
+      <GoogleAdSlot variant="billboard" adSlot="2451942518" slotLabel="Equity Research Sponsor" />
 
       {/* 6. COMPANY SPECIFIC REAL-TIME NEWS STREAM */}
       <div className="bg-white sm:rounded-xl border-b sm:border border-slate-200/90 px-4 py-4 sm:p-6 sm:shadow-xs space-y-4">

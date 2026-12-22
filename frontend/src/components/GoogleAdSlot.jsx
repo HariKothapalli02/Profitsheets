@@ -20,7 +20,7 @@ const VARIANT_CONFIG = {
   leaderboard: {
     label: 'Leaderboard Ad',
     containerClass: 'block w-full max-w-[1200px] mx-auto',
-    desktopFormat: 'auto',
+    desktopFormat: 'horizontal',
     mobileFormat: 'auto',
   },
   billboard: {
@@ -31,13 +31,13 @@ const VARIANT_CONFIG = {
   },
   rectangle: {
     label: 'Medium Rectangle Ad',
-    containerClass: 'block w-full max-w-[970px] mx-auto',
+    containerClass: 'block w-full sm:max-w-[360px] mx-auto',
     desktopFormat: 'auto',
     mobileFormat: 'auto',
   },
   'large-rectangle': {
     label: 'Large Rectangle Ad',
-    containerClass: 'block w-full max-w-[970px] mx-auto',
+    containerClass: 'block w-full sm:max-w-[360px] mx-auto',
     desktopFormat: 'auto',
     mobileFormat: 'auto',
   },
@@ -164,8 +164,8 @@ export default function GoogleAdSlot({
       <div
         className={
           isFilled
-            ? `block w-full text-center ${className}`
-            : `block w-full min-h-[1px] text-center ${className}`
+            ? `block w-full text-center transition-opacity duration-200 opacity-100 ${className}`
+            : 'block w-full max-h-0 overflow-hidden opacity-0 pointer-events-none m-0 p-0'
         }
       >
         {isFilled && (
