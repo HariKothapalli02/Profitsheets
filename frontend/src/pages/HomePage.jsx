@@ -29,6 +29,7 @@ import {
 import axios from 'axios';
 import { getRecentSearches, addRecentSearch, clearRecentSearches } from '../utils/recentSearches';
 import { useAuth } from '../context/AuthContext';
+import GoogleAdSlot from '../components/GoogleAdSlot';
 import MarketIndicesBoard from '../components/MarketIndicesBoard';
 import { computeHoldingsFromOrders, enrichHoldingsWithQuotes } from '../utils/holdings';
 import HeroStockParticles from '../components/HeroStockParticles';
@@ -916,6 +917,9 @@ export default function HomePage() {
         );
       })()}
 
+      {/* Ad Slot: Mid-Feed Billboard */}
+      <GoogleAdSlot variant="billboard" adSlot="2451942518" slotLabel="Market Overview Sponsor" className="px-3 sm:px-0" />
+
       {/* 4. LIVE MARKET MOVERS (Direct Section Header + Cards on Canvas) */}
       <section className="reveal-init space-y-3">
 
@@ -1263,8 +1267,17 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* Ad Slots: Dual Medium Rectangles (Desktop) / Single Rectangle (Mobile) */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 px-3 sm:px-0">
+        <GoogleAdSlot variant="rectangle" adSlot="6303077718" slotLabel="Featured Broker / Market Sponsor" />
+        <GoogleAdSlot variant="rectangle" adSlot="7506474019" slotLabel="Portfolio Analytics Sponsor" />
+      </div>
+
       {/* 5. INDICES & CONSTITUENT COMPANIES BOARD */}
       <MarketIndicesBoard onSelectCompany={handleSelectCompany} />
+
+      {/* Ad Slot: Pre-Workflow Leaderboard */}
+      <GoogleAdSlot variant="leaderboard" adSlot="4598923859" slotLabel="Indices & Screener Sponsor" className="px-3 sm:px-0" />
 
       {/* 6. PLATFORM WORKFLOW (Desktop Only) */}
       <section className="hidden sm:block reveal-init border-t border-black/[0.08] pt-6 sm:pt-10 pb-2">
@@ -1329,6 +1342,9 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* Ad Slot: Post-Hero Billboard */}
+      <GoogleAdSlot variant="billboard" adSlot="6766553086" slotLabel="Hero Market Sponsor" className="px-3 sm:px-0" />
 
     </div>
   );

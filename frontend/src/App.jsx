@@ -8,6 +8,7 @@ import ScrollToTop from './components/ScrollToTop';
 import ScrollManager from './components/ScrollManager';
 import HeroText from './components/ui/hero-shutter-text';
 import { ReceiptCheckout } from './components/ui/receipt-checkout';
+import GoogleAdSlot from './components/GoogleAdSlot';
 import { ADMIN_PORTAL_PATH } from './utils/adminRoute';
 import ErrorBoundary from './components/ErrorBoundary';
 import CosmicNotFound from './components/ui/cosmic-404';
@@ -45,32 +46,8 @@ function shouldShowEntryIntro(isStandalone) {
 export default function App() {
   const location = useLocation();
   const isAuthRoute = location.pathname === '/login' || location.pathname === '/signup';
-  const isAdminRoute = location.pathname.startsWith(ADMIN_PORTAL_PATH) || location.pathname.startsWith('/admin');
+  const isAdminRoute = location.pathname.startsWith(ADMIN_PORTAL_PATH);
   const isStandaloneRoute = isAuthRoute || isAdminRoute;
-
-  // Load Google Auto Ads ONLY on regular pages; strictly suppress on Login, Signup & Admin routes
-  useEffect(() => {
-    if (typeof document === 'undefined') return;
-    if (isStandaloneRoute) {
-      document.body.classList.add('ps-no-ads');
-      document
-        .querySelectorAll('.google-auto-placed, ins.adsbygoogle, .adsbygoogle-noablate')
-        .forEach((el) => el.remove());
-      document.body.style.paddingTop = '';
-      document.body.style.paddingBottom = '';
-      return;
-    }
-
-    document.body.classList.remove('ps-no-ads');
-    if (!document.getElementById('ps-adsense-auto')) {
-      const script = document.createElement('script');
-      script.id = 'ps-adsense-auto';
-      script.async = true;
-      script.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4276578180024665';
-      script.crossOrigin = 'anonymous';
-      document.head.appendChild(script);
-    }
-  }, [isStandaloneRoute]);
   const [showIntro, setShowIntro] = useState(() => shouldShowEntryIntro(isStandaloneRoute));
   const [orderReceipt, setOrderReceipt] = useState(null);
 
@@ -214,6 +191,15 @@ export default function App() {
             : 'flex-1 w-full max-w-[1720px] mx-auto px-0 sm:px-3 lg:px-4 pt-[64px] md:pt-0 pb-16 sm:py-2'
         }
       >
+        {!isStandaloneRoute && (
+          <GoogleAdSlot
+            key={`top-ad-${location.pathname}`}
+            variant="leaderboard"
+            adSlot="4598923859"
+            slotLabel="Top Banner Advertisement"
+            className="py-1 sm:pb-2 px-3 sm:px-0"
+          />
+        )}
         <ErrorBoundary>
           <Suspense fallback={<RoutePageSkeleton />}>
             <Routes>
@@ -251,6 +237,15 @@ export default function App() {
           </Routes>
           </Suspense>
         </ErrorBoundary>
+        {!isStandaloneRoute && (
+          <GoogleAdSlot
+            key={`bot-ad-${location.pathname}`}
+            variant="multiplex"
+            adSlot="3210010513"
+            slotLabel="Bottom Page Advertisement"
+            className="pt-3 pb-1 px-3 sm:px-0"
+          />
+        )}
       </main>
 
       {/* Footer & Mobile Dock (hidden on fullscreen auth & admin routes) */}

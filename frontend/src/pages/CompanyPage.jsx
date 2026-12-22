@@ -35,6 +35,7 @@ import AuthRequiredModal from '../components/AuthRequiredModal';
 import MarketChart from '../components/ui/market-chart';
 import MarketSnapshotCard from '../components/ui/market-snapshot';
 import { CompanyPageSkeleton } from '../components/LoadingAnimations';
+import GoogleAdSlot from '../components/GoogleAdSlot';
 
 export default function CompanyPage() {
   const { symbol } = useParams();
@@ -582,6 +583,9 @@ export default function CompanyPage() {
         </div>
       </div>
 
+      {/* Ad Slot: Post-Header Company Overview Sponsor */}
+      <GoogleAdSlot variant="billboard" adSlot="2451942518" slotLabel="Company Overview Sponsor" className="px-3 sm:px-0" />
+
       {/* 3. CHART & SESSION OHLC SIDE-BY-SIDE (MAX FIT ABOVE THE FOLD) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-start">
         {/* LEFT (8 cols): INTERACTIVE MARKET CHART */}
@@ -931,6 +935,9 @@ export default function CompanyPage() {
           })()}
         </div>
       </div>
+
+      {/* Ad Slot: Between Price Chart and Financial Statements */}
+      <GoogleAdSlot variant="billboard" adSlot="6766553086" slotLabel="Company Chart Sponsor" className="px-3 sm:px-0" />
 
       {/* 5. AUDITED FINANCIAL STATEMENTS & OFFICIAL BSE FILINGS (SCREENER COMPREHENSIVE SUITE) */}
       <div className="reveal-init bg-white sm:rounded-xl border-b sm:border border-slate-200/90 sm:shadow-xs px-4 py-4 sm:p-6 space-y-4 sm:space-y-5">
@@ -1430,6 +1437,12 @@ export default function CompanyPage() {
 
       </div>
 
+      {/* Ad Slots: Dual Rectangles between Financial Statements and Company News */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 px-3 sm:px-0">
+        <GoogleAdSlot variant="rectangle" adSlot="6303077718" slotLabel="Equity Research Sponsor" />
+        <GoogleAdSlot variant="rectangle" adSlot="7506474019" slotLabel="Financial Analytics Sponsor" />
+      </div>
+
       {/* 6. COMPANY SPECIFIC REAL-TIME NEWS STREAM */}
       <div className="bg-white sm:rounded-xl border-b sm:border border-slate-200/90 px-4 py-4 sm:p-6 sm:shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
@@ -1548,6 +1561,9 @@ export default function CompanyPage() {
           )}
         </div>
       </div>
+
+      {/* Ad Slot: Post-Company Profile Leaderboard */}
+      <GoogleAdSlot variant="leaderboard" adSlot="4598923859" slotLabel="Company Profile Sponsor" className="px-3 sm:px-0" />
 
       {/* Auth Gate Prompt Modal (Origin UI Dialog) */}
       <AuthRequiredModal

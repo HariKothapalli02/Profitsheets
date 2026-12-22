@@ -28,6 +28,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import OrderExecutionModal from '../components/OrderExecutionModal';
 import MarketChart from '../components/ui/market-chart';
+import GoogleAdSlot from '../components/GoogleAdSlot';
 import NeoStoxOrderTicket from '../components/paper/NeoStoxOrderTicket';
 import NeoStoxAnalyticsTab from '../components/paper/NeoStoxAnalyticsTab';
 import { computeHoldingsFromOrders, enrichHoldingsWithQuotes } from '../utils/holdings';
@@ -1080,6 +1081,10 @@ export default function PaperTradingPage() {
               })
             )}
           </div>
+
+          <div className="p-2.5 border-t border-slate-100">
+            <GoogleAdSlot variant="rectangle" adSlot="6303077718" slotLabel="Watchlist Sidebar Sponsor" />
+          </div>
         </aside>
 
         {/* RIGHT WORKSPACE: NEOSTOX CHART + QUICK ORDER TICKET + MARKET DEPTH + BOTTOM DOCK */}
@@ -1182,9 +1187,12 @@ export default function PaperTradingPage() {
                     fetchPaperOrders();
                   }}
                 />
+                <GoogleAdSlot variant="rectangle" adSlot="7506474019" slotLabel="Order Desk Sponsor" />
               </div>
             )}
           </div>
+
+          <GoogleAdSlot variant="billboard" adSlot="2451942518" slotLabel="Terminal Mid Sponsor" className="px-2.5 sm:px-0" />
 
           {/* BOTTOM TERMINAL DOCK: ACTIVE POSITIONS / PENDING ORDERS / DAY'S HISTORY */}
           <div className="mx-2.5 sm:mx-0 bg-white rounded-2xl border border-black/[0.08] overflow-hidden">
@@ -1792,6 +1800,9 @@ export default function PaperTradingPage() {
           </div>,
           document.body
         )}
+
+      <GoogleAdSlot variant="billboard" adSlot="6766553086" slotLabel="Paper Trading Sponsor" className="pt-1" />
+      <GoogleAdSlot variant="leaderboard" adSlot="4598923859" slotLabel="Terminal Footer Sponsor" className="pt-1" />
 
       {/* Paper-Trading-Only Order Execution Modal */}
       {tradeStock && (

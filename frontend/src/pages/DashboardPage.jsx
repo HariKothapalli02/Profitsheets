@@ -13,6 +13,7 @@ import { useAuth } from '../context/AuthContext';
 import HoldingsSection from '../components/HoldingsSection';
 import OrdersPage from './OrdersPage';
 import WatchlistPage from './WatchlistPage';
+import GoogleAdSlot from '../components/GoogleAdSlot';
 import { getStoredWatchlist } from '../utils/watchlist';
 
 const TABS = [
@@ -207,18 +208,27 @@ export default function DashboardPage({ defaultTab = 'all' }) {
         </div>
       </div>
 
+      <GoogleAdSlot variant="billboard" adSlot="6766553086" slotLabel="Dashboard Top Sponsor" className="px-3 sm:px-0" />
+
       {/* 1. REAL TRADES HOLDINGS */}
       {showHoldings && (
         <HoldingsSection orders={orders} ordersLoading={ordersLoading} realOnlyLocked />
       )}
+
+      <GoogleAdSlot variant="rectangle" adSlot="7506474019" slotLabel="Portfolio Mid Sponsor" />
 
       {/* 2. REAL ORDER HISTORY */}
       {showOrders && (
         <OrdersPage onGoToMarkets={() => navigate('/')} modeLock="REAL" />
       )}
 
+      <GoogleAdSlot variant="rectangle" adSlot="6303077718" slotLabel="Orders Desk Sponsor" />
+
       {/* 3. WATCHLIST */}
       {showWatchlist && <WatchlistPage />}
+
+      <GoogleAdSlot variant="billboard" adSlot="2451942518" slotLabel="Dashboard Sponsor" />
+      <GoogleAdSlot variant="leaderboard" adSlot="4598923859" slotLabel="Dashboard Bottom Sponsor" />
     </div>
   );
 }
