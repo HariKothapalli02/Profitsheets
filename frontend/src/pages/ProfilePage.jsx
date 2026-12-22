@@ -30,6 +30,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import axios from 'axios';
 import HoldingsSection from '../components/HoldingsSection';
+import GoogleAdSlot from '../components/GoogleAdSlot';
 import { getPwaState, subscribePwaState, triggerPwaInstall } from '../utils/pwaInstall';
 import { getStoredWatchlist, fetchWatchlist, removeWatchlistSymbol } from '../utils/watchlist';
 
@@ -489,6 +490,9 @@ export default function ProfilePage() {
         </Link>
       </div>
 
+      {/* Mid-Page Ad Slot */}
+      <GoogleAdSlot variant="rectangle" adSlot="6303077718" slotLabel="Profile Mid Sponsor" />
+
       {/* 3. Recent Activity & Market Leaders Dual Section */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         
@@ -689,6 +693,9 @@ export default function ProfilePage() {
         </div>
 
       </div>
+
+      {/* Bottom In-Page Ad Slot */}
+      <GoogleAdSlot variant="billboard" adSlot="2451942518" slotLabel="Profile Bottom Sponsor" />
     </div>
   );
 }

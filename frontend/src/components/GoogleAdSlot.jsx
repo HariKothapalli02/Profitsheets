@@ -20,7 +20,7 @@ const VARIANT_CONFIG = {
   leaderboard: {
     label: 'Leaderboard Ad',
     containerClass: 'block w-full max-w-[1200px] mx-auto',
-    desktopFormat: 'horizontal',
+    desktopFormat: 'auto',
     mobileFormat: 'auto',
   },
   billboard: {
@@ -31,13 +31,13 @@ const VARIANT_CONFIG = {
   },
   rectangle: {
     label: 'Medium Rectangle Ad',
-    containerClass: 'block w-full sm:max-w-[360px] mx-auto',
+    containerClass: 'block w-full max-w-[970px] mx-auto',
     desktopFormat: 'auto',
     mobileFormat: 'auto',
   },
   'large-rectangle': {
     label: 'Large Rectangle Ad',
-    containerClass: 'block w-full sm:max-w-[360px] mx-auto',
+    containerClass: 'block w-full max-w-[970px] mx-auto',
     desktopFormat: 'auto',
     mobileFormat: 'auto',
   },
@@ -127,7 +127,7 @@ export default function GoogleAdSlot({
       if (cancelled || !insEl || insEl.dataset.adLoaded) return;
       const width = insEl.offsetWidth || insEl.parentElement?.offsetWidth || 0;
       if (width < 120) {
-        if (attempts < 8) {
+        if (attempts < 15) {
           attempts += 1;
           retryTimer = setTimeout(tryPushAd, 200);
         }
@@ -154,8 +154,9 @@ export default function GoogleAdSlot({
     };
   }, [hasLiveAdSense, resolvedClient, effectiveSlot, variant]);
 
-  // 1. Live Google AdSense unit (plain block container so AdSense reads full desktop & mobile width,
-  //    and stays collapsed vertically until filled so there are zero empty white gaps)
+  // 1. Live Google AdSense unit:
+  //    - Visible in normal flow while pending (so Google ActiveView & responsive sizing see full width & fill fast)
+  //    - Collapses cleanly to null if Google returns data-ad-status="unfilled" (zero empty gaps)
   if (hasLiveAdSense) {
     if (adStatus === 'unfilled') return null;
     const isFilled = adStatus === 'filled';
@@ -163,8 +164,8 @@ export default function GoogleAdSlot({
       <div
         className={
           isFilled
-            ? `block w-full text-center transition-opacity duration-200 opacity-100 ${className}`
-            : 'block w-full max-h-0 overflow-hidden opacity-0 pointer-events-none m-0 p-0'
+            ? `block w-full text-center ${className}`
+            : `block w-full min-h-[1px] text-center ${className}`
         }
       >
         {isFilled && (
