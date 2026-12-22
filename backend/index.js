@@ -1709,44 +1709,77 @@ app.post('/api/user/orders', authenticateToken, async (req, res) => {
   }
 
   const actionUpper = String(action).toUpperCase();
+  const productUpper = String(product || 'CNC').toUpperCase();
+  const isMis = productUpper === 'MIS';
   const qty = Number(quantity);
   const unitPrice = Number(price);
   if (!['BUY', 'SELL'].includes(actionUpper) || !Number.isFinite(qty) || qty <= 0 || !Number.isFinite(unitPrice) || unitPrice <= 0) {
     return res.status(400).json({ error: 'Invalid order action, quantity, or price' });
   }
   const totalVal = Number((qty * unitPrice).toFixed(2));
+  const requiredMargin = isMis ? Number((totalVal / 5).toFixed(2)) : totalVal;
   const isVirtualDemo = isDemo || broker.toLowerCase().includes('demo') || broker.toLowerCase().includes('virtual');
   const normalizedVariety = String(variety || 'REGULAR').toUpperCase();
 
-  // Validate virtual demo balance (BUY) and holdings (SELL) before creating order
+  // Validate virtual demo balance (BUY: 5x margin for MIS, 1x for CNC) and holdings (SELL) before creating order
   let demoUser = null;
+  let computedNextBalance = null;
   if (isVirtualDemo) {
     demoUser = await mongoDao.findUserById(req.user.id);
     if (!demoUser) {
       return res.status(404).json({ error: 'User account not found' });
     }
     const currentBalance = Number(demoUser.walletBalance ?? 0);
-    if (actionUpper === 'BUY' && totalVal > currentBalance) {
-      return res.status(400).json({
-        error: `Insufficient virtual cash balance (₹${currentBalance.toLocaleString('en-IN')}). Required: ₹${totalVal.toLocaleString('en-IN')}.`
-      });
+    if (actionUpper === 'BUY') {
+      if (requiredMargin > currentBalance) {
+        return res.status(400).json({
+          error: `Insufficient virtual cash balance (₹${currentBalance.toLocaleString('en-IN')}). Required ${isMis ? 'MIS (5x) margin' : 'amount'}: ₹${requiredMargin.toLocaleString('en-IN')}.`
+        });
+      }
+      computedNextBalance = Math.max(0, Number((currentBalance - requiredMargin).toFixed(2)));
     }
     if (actionUpper === 'SELL') {
       const userOrders = await mongoDao.getOrders(req.user.id);
       const targetSym = symbol.toUpperCase();
       let ownedShares = 0;
+      let avgBuyPrice = 0;
+      let openProduct = 'CNC';
+
       userOrders
-        .filter((o) => o.symbol?.toUpperCase() === targetSym && (o.status === 'COMPLETE' || o.status === 'EXECUTED'))
+        .filter((o) => {
+          const isVirt = Boolean(
+            o.isDemo ||
+            (o.broker && (String(o.broker).toLowerCase().includes('demo') || String(o.broker).toLowerCase().includes('virtual')))
+          );
+          return isVirt && o.symbol?.toUpperCase() === targetSym && (o.status === 'COMPLETE' || o.status === 'EXECUTED');
+        })
+        .sort((a, b) => new Date(a.timestamp || a.createdAt || 0) - new Date(b.timestamp || b.createdAt || 0))
         .forEach((o) => {
           const filled = Number(o.filledQuantity || o.quantity || 0);
-          if (o.action === 'BUY') ownedShares += filled;
-          else if (o.action === 'SELL') ownedShares = Math.max(0, ownedShares - filled);
+          const px = Number(o.executedPrice || o.price || 0);
+          if (filled <= 0) return;
+          if (o.action === 'BUY') {
+            const totalCost = ownedShares * avgBuyPrice + filled * px;
+            ownedShares += filled;
+            avgBuyPrice = ownedShares > 0 ? totalCost / ownedShares : 0;
+            openProduct = String(o.product || 'CNC').toUpperCase();
+          } else if (o.action === 'SELL') {
+            ownedShares = Math.max(0, ownedShares - filled);
+            if (ownedShares === 0) avgBuyPrice = 0;
+          }
         });
+
       if (qty > ownedShares) {
         return res.status(400).json({
           error: `Insufficient holdings to sell ${qty} shares of ${targetSym}. You currently hold ${ownedShares} shares.`
         });
       }
+
+      // Release blocked margin + realized P&L for MIS (5x), or full sale proceeds for CNC (1x)
+      const sellCredit = openProduct === 'MIS'
+        ? (avgBuyPrice * qty) / 5 + (unitPrice - avgBuyPrice) * qty
+        : unitPrice * qty;
+      computedNextBalance = Math.max(0, Number((currentBalance + sellCredit).toFixed(2)));
     }
   }
 
@@ -1794,21 +1827,16 @@ app.post('/api/user/orders', authenticateToken, async (req, res) => {
   await mongoDao.createOrder(orderObj);
 
   // Update user virtual wallet balance ONLY if order is confirmed/executed (Virtual Demo)
-  if (balanceApplied && demoUser) {
-    let currentBalance = Number(demoUser.walletBalance ?? 0);
-    if (orderObj.action === 'BUY') {
-      currentBalance = Math.max(0, currentBalance - orderObj.total);
-    } else {
-      currentBalance += orderObj.total;
-    }
-    await mongoDao.updateUserBalance(req.user.id, Number(currentBalance.toFixed(2)));
+  if (balanceApplied && demoUser && computedNextBalance !== null) {
+    await mongoDao.updateUserBalance(req.user.id, computedNextBalance);
   }
 
   res.status(201).json({
     message: isVirtualDemo
       ? 'Demo order executed successfully'
       : 'Kite order recorded as PENDING. Awaiting execution confirmation.',
-    order: orderObj
+    order: orderObj,
+    walletBalance: balanceApplied && computedNextBalance !== null ? computedNextBalance : Number(demoUser?.walletBalance ?? 0)
   });
 });
 

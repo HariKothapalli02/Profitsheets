@@ -425,3 +425,17 @@ html {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* Strictly suppress Google Auto Ads on Login, Signup, and Admin routes */
+body.ps-no-ads .google-auto-placed,
+body.ps-no-ads ins.adsbygoogle,
+body.ps-no-ads .adsbygoogle-noablate,
+body.ps-no-ads iframe[id^="aswift_"],
+body.ps-no-ads iframe[id^="google_ads_iframe"] {
+  display: none !important;
+  visibility: hidden !important;
+  height: 0 !important;
+  max-height: 0 !important;
+  overflow: hidden !important;
+  pointer-events: none !important;
+}

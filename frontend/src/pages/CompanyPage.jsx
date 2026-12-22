@@ -35,7 +35,6 @@ import AuthRequiredModal from '../components/AuthRequiredModal';
 import MarketChart from '../components/ui/market-chart';
 import MarketSnapshotCard from '../components/ui/market-snapshot';
 import { CompanyPageSkeleton } from '../components/LoadingAnimations';
-import GoogleAdSlot from '../components/GoogleAdSlot';
 
 export default function CompanyPage() {
   const { symbol } = useParams();
@@ -933,9 +932,6 @@ export default function CompanyPage() {
         </div>
       </div>
 
-      {/* Ad Slot: Between Price Chart and Financial Statements */}
-      <GoogleAdSlot variant="billboard" adSlot="6766553086" slotLabel="Company Chart Sponsor" className="px-3 sm:px-0" />
-
       {/* 5. AUDITED FINANCIAL STATEMENTS & OFFICIAL BSE FILINGS (SCREENER COMPREHENSIVE SUITE) */}
       <div className="reveal-init bg-white sm:rounded-xl border-b sm:border border-slate-200/90 sm:shadow-xs px-4 py-4 sm:p-6 space-y-4 sm:space-y-5">
 
@@ -1433,10 +1429,6 @@ export default function CompanyPage() {
         )}
 
       </div>
-
-      {/* Ad Slot: Between Financial Statements and Company News */}
-      <GoogleAdSlot variant="rectangle" adSlot="6303077718" slotLabel="Equity Research Sponsor" className="md:hidden px-3" />
-      <GoogleAdSlot variant="billboard" adSlot="2451942518" slotLabel="Equity Research Sponsor" className="hidden md:flex" />
 
       {/* 6. COMPANY SPECIFIC REAL-TIME NEWS STREAM */}
       <div className="bg-white sm:rounded-xl border-b sm:border border-slate-200/90 px-4 py-4 sm:p-6 sm:shadow-xs space-y-4">

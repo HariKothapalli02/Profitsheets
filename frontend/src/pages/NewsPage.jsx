@@ -3,7 +3,6 @@ import { Link, useParams, useNavigate } from 'react-router-dom';
 import { Newspaper, Clock, RefreshCw, ArrowLeft, ChevronRight } from 'lucide-react';
 import axios from 'axios';
 import { NewsGridSkeleton, NewsDetailSkeleton } from '../components/LoadingAnimations';
-import GoogleAdSlot from '../components/GoogleAdSlot';
 
 export default function NewsPage() {
   const { id } = useParams();
@@ -202,9 +201,6 @@ export default function NewsPage() {
         </div>
       )}
 
-      {/* Mid-page News Sponsor */}
-      <GoogleAdSlot variant="rectangle" adSlot="6303077718" slotLabel="News Desk Sponsor" />
-
       {/* News Feed Grid */}
       {loading ? (
         <NewsGridSkeleton count={6} />
@@ -267,8 +263,6 @@ export default function NewsPage() {
           ))}
         </div>
       )}
-
-      <GoogleAdSlot variant="billboard" adSlot="2451942518" slotLabel="News Feed Sponsor" />
     </div>
   );
 }

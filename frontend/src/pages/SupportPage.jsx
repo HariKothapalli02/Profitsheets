@@ -13,7 +13,6 @@ import {
   AlertCircle,
   ExternalLink
 } from 'lucide-react';
-import GoogleAdSlot from '../components/GoogleAdSlot';
 
 export default function SupportPage() {
   const [formData, setFormData] = useState({
@@ -76,8 +75,6 @@ export default function SupportPage() {
       </section>
 
       {/* 2. LIVE EXCHANGE TIMINGS & SYSTEM HEALTH */}
-      <GoogleAdSlot variant="rectangle" adSlot="6303077718" slotLabel="Support Mid Sponsor" />
-
       <section className="reveal-init bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-xs">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
           <div className="flex items-center space-x-2.5">
@@ -264,8 +261,6 @@ export default function SupportPage() {
           ProfitSheets Support Desk • Bangalore, India
         </div>
       </section>
-
-      <GoogleAdSlot variant="billboard" adSlot="2451942518" slotLabel="Support Bottom Sponsor" />
 
     </div>
   );
