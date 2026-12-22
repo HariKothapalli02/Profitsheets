@@ -102,16 +102,13 @@ export default function GoogleAdSlot({
 
     let cancelled = false;
     let retryTimer = null;
-    let unfilledTimeout = null;
 
     const syncStatus = () => {
       if (cancelled || !insEl) return;
       const status = insEl.getAttribute('data-ad-status');
       if (status === 'filled') {
-        if (unfilledTimeout) clearTimeout(unfilledTimeout);
         setAdStatus('filled');
       } else if (status === 'unfilled') {
-        if (unfilledTimeout) clearTimeout(unfilledTimeout);
         setAdStatus('unfilled');
       }
     };
@@ -133,8 +130,6 @@ export default function GoogleAdSlot({
         if (attempts < 15) {
           attempts += 1;
           retryTimer = setTimeout(tryPushAd, 200);
-        } else {
-          setAdStatus('unfilled');
         }
         return;
       }
@@ -142,34 +137,26 @@ export default function GoogleAdSlot({
         insEl.dataset.adLoaded = 'true';
         (window.adsbygoogle = window.adsbygoogle || []).push({});
         syncStatus();
-        // If no ad fills promptly (e.g. blocked or no inventory), hide immediately
-        unfilledTimeout = setTimeout(() => {
-          if (!cancelled && insEl.getAttribute('data-ad-status') !== 'filled') {
-            setAdStatus('unfilled');
-          }
-        }, 2500);
       } catch (_) {
         delete insEl.dataset.adLoaded;
-        setAdStatus('unfilled');
       }
     };
 
     const rafId = window.requestAnimationFrame(() => {
-      retryTimer = setTimeout(tryPushAd, 60);
+      retryTimer = setTimeout(tryPushAd, 80);
     });
 
     return () => {
       cancelled = true;
       window.cancelAnimationFrame(rafId);
       if (retryTimer) clearTimeout(retryTimer);
-      if (unfilledTimeout) clearTimeout(unfilledTimeout);
       if (observer) observer.disconnect();
     };
   }, [hasLiveAdSense, resolvedClient, effectiveSlot, variant]);
 
   // 1. Live Google AdSense unit:
-  //    - Stays collapsed (0px height, zero blank gap) until data-ad-status="filled"
-  //    - Unmounts immediately if unfilled or not placed
+  //    - Visible in normal flow while pending (so Google ActiveView & responsive sizing see full width & fill fast)
+  //    - Collapses cleanly to null if Google returns data-ad-status="unfilled" (zero empty gaps)
   if (hasLiveAdSense) {
     if (adStatus === 'unfilled') return null;
     const isFilled = adStatus === 'filled';
@@ -178,7 +165,7 @@ export default function GoogleAdSlot({
         className={
           isFilled
             ? `block w-full text-center ${className}`
-            : 'block w-full max-h-0 overflow-hidden pointer-events-none m-0 p-0'
+            : `block w-full min-h-[1px] text-center ${className}`
         }
       >
         {isFilled && (
