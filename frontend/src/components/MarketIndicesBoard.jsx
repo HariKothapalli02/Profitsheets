@@ -247,11 +247,11 @@ export default function MarketIndicesBoard({ onSelectCompany }) {
           </div>
 
           {/* Constituents Table */}
-          <div className="overflow-x-auto flex-1">
-            <table className="w-full text-left border-collapse text-xs">
+          <div className="overflow-x-hidden sm:overflow-x-auto flex-1">
+            <table className="w-full table-fixed sm:table-auto text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-black/[0.08] bg-[#fafafa] text-neutral-500 font-semibold">
-                  <th className="py-2.5 pl-4 pr-3">
+                  <th className="py-2.5 pl-3 pr-1.5 sm:pl-4 sm:pr-3 w-[48%] sm:w-auto">
                     <button
                       type="button"
                       onClick={() => toggleSort('name')}
@@ -261,7 +261,7 @@ export default function MarketIndicesBoard({ onSelectCompany }) {
                       <ArrowUpDown className="w-3 h-3" />
                     </button>
                   </th>
-                  <th className="py-2.5 px-3 text-right">
+                  <th className="py-2.5 px-1.5 sm:px-3 text-right w-[29%] sm:w-auto">
                     <button
                       type="button"
                       onClick={() => toggleSort('price')}
@@ -271,7 +271,7 @@ export default function MarketIndicesBoard({ onSelectCompany }) {
                       <ArrowUpDown className="w-3 h-3" />
                     </button>
                   </th>
-                  <th className="py-2.5 px-3 text-right">
+                  <th className="py-2.5 pl-1.5 pr-3 sm:px-3 text-right w-[23%] sm:w-auto">
                     <button
                       type="button"
                       onClick={() => toggleSort('changePercent')}
@@ -303,26 +303,26 @@ export default function MarketIndicesBoard({ onSelectCompany }) {
                   </th>
                   <th className="py-2.5 px-3 text-right hidden lg:table-cell">Day High</th>
                   <th className="py-2.5 px-3 text-right hidden lg:table-cell">Day Low</th>
-                  <th className="py-2.5 pl-3 pr-4 text-right">Analysis</th>
+                  <th className="py-2.5 pl-3 pr-4 text-right hidden sm:table-cell">Analysis</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-black/[0.06]">
                 {loading ? (
                   Array.from({ length: 8 }).map((_, idx) => (
                     <tr key={idx}>
-                      <td className="py-2.5 pl-4 pr-3">
+                      <td className="py-2.5 pl-3 pr-1.5 sm:pl-4 sm:pr-3">
                         <div className="space-y-1">
-                          <Skeleton className="h-3.5 w-32 rounded" />
+                          <Skeleton className="h-3.5 w-28 sm:w-32 rounded" />
                           <Skeleton className="h-2.5 w-16 rounded" subtle />
                         </div>
                       </td>
-                      <td className="py-2.5 px-3"><Skeleton className="h-3.5 w-16 rounded ml-auto" /></td>
-                      <td className="py-2.5 px-3"><Skeleton className="h-4 w-14 rounded ml-auto" /></td>
-                      <td className="py-2.5 px-3"><Skeleton className="h-3.5 w-14 rounded ml-auto" subtle /></td>
-                      <td className="py-2.5 px-3"><Skeleton className="h-3.5 w-20 rounded ml-auto" subtle /></td>
-                      <td className="py-2.5 px-3"><Skeleton className="h-3.5 w-14 rounded ml-auto" subtle /></td>
-                      <td className="py-2.5 px-3"><Skeleton className="h-3.5 w-12 rounded ml-auto" subtle /></td>
-                      <td className="py-2.5 pl-3 pr-4"><Skeleton className="h-6 w-14 rounded-lg ml-auto" /></td>
+                      <td className="py-2.5 px-1.5 sm:px-3"><Skeleton className="h-3.5 w-16 rounded ml-auto" /></td>
+                      <td className="py-2.5 pl-1.5 pr-3 sm:px-3"><Skeleton className="h-4 w-12 rounded ml-auto" /></td>
+                      <td className="py-2.5 px-3 hidden sm:table-cell"><Skeleton className="h-3.5 w-14 rounded ml-auto" subtle /></td>
+                      <td className="py-2.5 px-3 hidden md:table-cell"><Skeleton className="h-3.5 w-20 rounded ml-auto" subtle /></td>
+                      <td className="py-2.5 px-3 hidden lg:table-cell"><Skeleton className="h-3.5 w-14 rounded ml-auto" subtle /></td>
+                      <td className="py-2.5 px-3 hidden lg:table-cell"><Skeleton className="h-3.5 w-12 rounded ml-auto" subtle /></td>
+                      <td className="py-2.5 pl-3 pr-4 hidden sm:table-cell"><Skeleton className="h-6 w-14 rounded-lg ml-auto" /></td>
                     </tr>
                   ))
                 ) : pagedRows.length === 0 ? (
@@ -341,20 +341,20 @@ export default function MarketIndicesBoard({ onSelectCompany }) {
                         onClick={() => onSelectCompany(c.symbol)}
                         className="hover:bg-emerald-50/40 transition-colors cursor-pointer group"
                       >
-                        <td className="py-3 pl-4 pr-3">
-                          <div className="font-bold text-neutral-900 group-hover:text-[#009973] transition-colors truncate max-w-[180px] sm:max-w-[240px]">
+                        <td className="py-2.5 sm:py-3 pl-3 pr-1.5 sm:pl-4 sm:pr-3">
+                          <div className="font-bold text-[11px] sm:text-xs text-neutral-900 group-hover:text-[#009973] transition-colors truncate">
                             {c.name}
                           </div>
-                          <div className="text-[10px] font-mono text-neutral-400">
+                          <div className="text-[10px] font-mono text-neutral-400 truncate">
                             {c.symbol} · NSE
                           </div>
                         </td>
-                        <td className={`py-3 px-3 text-right font-mono font-semibold tabular-nums ${colorCls}`}>
+                        <td className={`py-2.5 sm:py-3 px-1.5 sm:px-3 text-right font-mono text-[11px] sm:text-xs font-semibold tabular-nums whitespace-nowrap ${colorCls}`}>
                           {c.price > 0
                             ? `₹${Number(c.price).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
                             : '—'}
                         </td>
-                        <td className={`py-3 px-3 text-right font-mono font-semibold tabular-nums ${colorCls}`}>
+                        <td className={`py-2.5 sm:py-3 pl-1.5 pr-3 sm:px-3 text-right font-mono text-[11px] sm:text-xs font-semibold tabular-nums whitespace-nowrap ${colorCls}`}>
                           {isUp ? '+' : ''}
                           {Number(c.changePercent || 0).toFixed(2)}%
                         </td>
@@ -371,7 +371,7 @@ export default function MarketIndicesBoard({ onSelectCompany }) {
                         <td className="py-3 px-3 text-right font-mono text-neutral-600 tabular-nums hidden lg:table-cell">
                           {c.low > 0 ? `₹${Number(c.low).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '—'}
                         </td>
-                        <td className="py-3 pl-3 pr-4 text-right">
+                        <td className="py-3 pl-3 pr-4 text-right hidden sm:table-cell">
                           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-black/[0.1] bg-white group-hover:border-[#009973] group-hover:text-[#009973] text-[11px] font-semibold text-neutral-700 transition-colors">
                             <TrendingUp className="w-3 h-3" />
                             <span>Analysis</span>

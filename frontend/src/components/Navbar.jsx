@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useMemo } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import {
   Search,
@@ -33,6 +33,9 @@ export default function Navbar() {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
+  const navTrackRef = useRef(null);
+  const navItemRefs = useRef({});
+  const [pillStyle, setPillStyle] = useState({ left: 0, width: 0, accent: '#00d084', visible: false });
   const [isSearching, setIsSearching] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(-1);
@@ -134,71 +137,145 @@ export default function Navbar() {
     }
   };
 
+  const navItems = useMemo(() => {
+    const list = [
+      {
+        id: 'explore',
+        label: 'Explore',
+        to: '/',
+        accent: '#00d084',
+        isActive: location.pathname === '/' || location.pathname === '/markets',
+      },
+      {
+        id: 'screens',
+        label: 'Screens',
+        to: `/company/${lastScreenSymbol}`,
+        accent: '#10b981',
+        isActive: location.pathname.startsWith('/company'),
+      },
+    ];
+    if (user) {
+      list.push({
+        id: 'dashboard',
+        label: 'Dashboard',
+        to: '/dashboard',
+        accent: '#2dd4bf',
+        isActive:
+          location.pathname === '/dashboard' ||
+          location.pathname === '/holdings' ||
+          location.pathname === '/orders' ||
+          location.pathname === '/watchlist',
+      });
+    }
+    list.push(
+      {
+        id: 'paper',
+        label: 'Paper Trading',
+        to: '/paper-trading',
+        accent: '#f59e0b',
+        isActive: location.pathname === '/paper-trading',
+      },
+      {
+        id: 'news',
+        label: 'News',
+        to: '/news',
+        accent: '#38bdf8',
+        isActive: location.pathname.startsWith('/news'),
+      }
+    );
+    return list;
+  }, [location.pathname, lastScreenSymbol, user]);
+
+  const activeNavItem = useMemo(
+    () => navItems.find((item) => item.isActive) || null,
+    [navItems]
+  );
+
+  // Measure active desktop nav pill once per route change for 120fps GPU translate3d glide
+  useLayoutEffect(() => {
+    const updatePill = () => {
+      if (!activeNavItem) {
+        setPillStyle((prev) => (prev.visible ? { ...prev, visible: false } : prev));
+        return;
+      }
+      const el = navItemRefs.current[activeNavItem.id];
+      if (!el) return;
+      const nextLeft = el.offsetLeft;
+      const nextWidth = el.offsetWidth;
+      setPillStyle((prev) =>
+        prev.left === nextLeft &&
+        prev.width === nextWidth &&
+        prev.accent === activeNavItem.accent &&
+        prev.visible
+          ? prev
+          : { left: nextLeft, width: nextWidth, accent: activeNavItem.accent, visible: true }
+      );
+    };
+    updatePill();
+    window.addEventListener('resize', updatePill, { passive: true });
+    return () => window.removeEventListener('resize', updatePill);
+  }, [activeNavItem]);
+
   return (
-    <header className="shrink-0 fixed md:sticky top-0 inset-x-0 z-40 bg-white border-b border-black/[0.08]">
-      <div className="w-full max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10">
-        <div className="flex items-center justify-between h-[72px] gap-4">
+    <header className="shrink-0 fixed md:sticky top-0 inset-x-0 z-40 bg-white border-b border-black/[0.08] shadow-[0_1px_4px_rgba(15,23,42,0.04)]">
+      <div className="w-full max-w-[1720px] mx-auto px-3 sm:px-6 lg:px-8 xl:px-10">
+        <div className="flex items-center justify-between h-[50px] md:h-[72px] gap-3 md:gap-4">
 
           {/* Left: Logo & Desktop Navigation */}
           <div className="flex items-center space-x-6 lg:space-x-8 shrink-0">
             {/* ProfitSheets Logo */}
-            <Link to="/" className="flex items-center group shrink-0 py-1">
+            <Link to="/" className="flex items-center group shrink-0 py-0.5 md:py-1">
               <img
                 src="/logo.png"
                 alt="ProfitSheets - investments made simple"
-                className="h-9 sm:h-10 w-auto object-contain hover:opacity-95 transition-opacity"
+                className="h-7 md:h-10 w-auto object-contain hover:opacity-95 transition-opacity"
               />
             </Link>
 
-            {/* Desktop Nav Menu Items */}
-            <nav className="hidden md:flex items-center space-x-1.5 text-sm font-medium text-neutral-600">
-              <Link
-                to="/"
-                className={`px-3.5 py-2 rounded-xl transition-colors ${location.pathname === '/' ? 'bg-[#009973]/10 text-[#009973] font-semibold' : 'hover:bg-neutral-100 hover:text-neutral-900'}`}
-              >
-                Explore
-              </Link>
-
-              <Link
-                to={`/company/${lastScreenSymbol}`}
-                className={`px-3.5 py-2 rounded-xl transition-colors ${location.pathname.startsWith('/company') ? 'bg-[#009973]/10 text-[#009973] font-semibold' : 'hover:bg-neutral-100 hover:text-neutral-900'}`}
-              >
-                Screens
-              </Link>
-
-              {user && (
+            {/* Desktop Nav Menu Items — Clean Borderless GPU Spring Pill */}
+            <nav
+              ref={navTrackRef}
+              aria-label="Primary Navigation"
+              className="relative hidden md:flex items-center gap-1 text-sm font-medium"
+            >
+              {/* Single GPU-composited sliding liquid pill */}
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0 bottom-0 left-0 rounded-xl will-change-transform"
+                style={{
+                  width: `${pillStyle.width}px`,
+                  opacity: pillStyle.visible ? 1 : 0,
+                  transform: `translate3d(${pillStyle.left}px, 0, 0)`,
+                  transition:
+                    'transform 320ms cubic-bezier(0.34, 1.32, 0.64, 1), width 320ms cubic-bezier(0.34, 1.32, 0.64, 1), opacity 180ms ease',
+                  backgroundColor: `${pillStyle.accent}18`,
+                  boxShadow: `inset 0 0 0 1px ${pillStyle.accent}33`,
+                }}
+              />
+              {navItems.map((item) => (
                 <Link
-                  to="/dashboard"
-                  className={`px-3.5 py-2 rounded-xl transition-colors ${
-                    location.pathname === '/dashboard' ||
-                    location.pathname === '/holdings' ||
-                    location.pathname === '/orders' ||
-                    location.pathname === '/watchlist'
-                      ? 'bg-[#009973]/10 text-[#009973] font-semibold'
-                      : 'hover:bg-neutral-100 hover:text-neutral-900'
+                  key={item.id}
+                  ref={(node) => {
+                    if (node) navItemRefs.current[item.id] = node;
+                  }}
+                  to={item.to}
+                  className={`relative z-10 px-3.5 py-2 rounded-xl transition-colors duration-150 flex items-center gap-1.5 select-none ${
+                    item.isActive
+                      ? 'text-neutral-950 font-semibold'
+                      : 'text-neutral-600 hover:text-neutral-900'
                   }`}
                 >
-                  Dashboard
+                  <span
+                    className="w-1.5 h-1.5 rounded-full shrink-0 transition-transform duration-200"
+                    style={{
+                      backgroundColor: item.accent,
+                      transform: item.isActive ? 'scale(1)' : 'scale(0)',
+                      opacity: item.isActive ? 1 : 0,
+                    }}
+                  />
+                  <span className="whitespace-nowrap">{item.label}</span>
                 </Link>
-              )}
-
-              <Link
-                to="/paper-trading"
-                className={`px-3.5 py-2 rounded-xl transition-colors flex items-center gap-2 ${
-                  location.pathname === '/paper-trading'
-                    ? 'bg-[#009973]/10 text-[#009973] font-semibold'
-                    : 'hover:bg-neutral-100 hover:text-neutral-900'
-                }`}
-              >
-                <span>Paper Trading</span>
-              </Link>
-
-              <Link
-                to="/news"
-                className={`px-3.5 py-2 rounded-xl transition-colors ${location.pathname.startsWith('/news') ? 'bg-[#009973]/10 text-[#009973] font-semibold' : 'hover:bg-neutral-100 hover:text-neutral-900'}`}
-              >
-                News
-              </Link>
+              ))}
             </nav>
           </div>
 
@@ -355,7 +432,7 @@ export default function Navbar() {
             ) : (
               <Link
                 to="/login"
-                className="md:hidden px-3.5 py-1.5 rounded-xl text-xs font-semibold text-white bg-[#009973] hover:bg-[#007f5f] transition-colors"
+                className="md:hidden px-3 py-1 rounded-lg text-[11px] font-semibold text-white bg-[#009973] hover:bg-[#007f5f] transition-colors"
               >
                 Login
               </Link>

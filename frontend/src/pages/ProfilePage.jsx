@@ -172,10 +172,10 @@ export default function ProfilePage() {
   ];
 
   return (
-    <div className="w-full max-w-[1720px] mx-auto space-y-4 sm:space-y-8 px-4 sm:px-0 pb-6 sm:pb-8 font-sans">
+    <div className="w-full max-w-[1720px] mx-auto space-y-4 sm:space-y-6 pb-6 sm:pb-8 font-sans">
       
       {/* 1. Header Profile & Identity Hub */}
-      <div className="bg-white sm:rounded-2xl border-b sm:border border-black/[0.08] -mx-4 sm:mx-0 px-4 py-4 sm:p-8 relative overflow-hidden">
+      <div className="bg-white rounded-2xl border border-black/[0.08] px-4 py-4 sm:p-8 relative overflow-hidden">
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           {/* User Avatar & Identity info */}
           <div className="flex items-start sm:items-center space-x-4 sm:space-x-5">

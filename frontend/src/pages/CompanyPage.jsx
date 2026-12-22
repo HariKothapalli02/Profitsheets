@@ -688,7 +688,7 @@ export default function CompanyPage() {
             const isGapDown = gap < -0.05;
 
             return (
-              <div className="reveal-init bg-white sm:rounded-2xl border-b sm:border border-slate-200/90 sm:shadow-sm px-3 py-2.5 sm:p-3">
+              <div className="reveal-init bg-white rounded-2xl border border-slate-200/90 shadow-2xs sm:shadow-sm px-3.5 py-3 sm:p-3">
                 {/* Header Bar with Gap Analysis */}
                 <div className="flex flex-wrap items-center justify-between pb-2 mb-2 border-b border-slate-100 gap-1.5">
                   <div className="flex items-center gap-2 sm:gap-2.5">
@@ -941,7 +941,7 @@ export default function CompanyPage() {
       <div className="reveal-init space-y-2.5 sm:space-y-4">
 
         {/* Quick Section Jump Bar */}
-        <div className="bg-white sm:rounded-xl border-b sm:border border-slate-200/90 sm:shadow-xs px-2.5 py-2 sm:px-6 sm:py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="bg-white rounded-xl border border-slate-200/90 shadow-2xs sm:shadow-xs px-3 py-2 sm:px-6 sm:py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="flex items-center space-x-1 overflow-x-auto no-scrollbar pb-0.5 sm:pb-0 max-w-full whitespace-nowrap">
             {[
               { id: 'quarters', label: 'Quarterly Results' },
@@ -1112,7 +1112,7 @@ export default function CompanyPage() {
           </div>
 
         {/* Ad Slot between Profit & Loss and Balance Sheet */}
-        <GoogleAdSlot variant="billboard" adSlot="6303077718" slotLabel="Financial Statements Sponsor" className="px-2.5 sm:px-0" />
+        <GoogleAdSlot variant="billboard" adSlot="6303077718" slotLabel="Financial Statements Sponsor" />
 
         {/* Section 3: Balance Sheet Table */}
         <div id="fin-balancesheet" className="bg-white sm:rounded-xl border-b sm:border border-slate-200/90 sm:shadow-xs px-2.5 py-3 sm:p-5 space-y-2 sm:space-y-3 scroll-mt-20">
@@ -1223,7 +1223,7 @@ export default function CompanyPage() {
           </div>
 
         {/* Ad Slot between Cash Flows and Ratios */}
-        <GoogleAdSlot variant="billboard" adSlot="7506474019" slotLabel="Cash Flow & Valuation Sponsor" className="px-3 sm:px-0" />
+        <GoogleAdSlot variant="billboard" adSlot="7506474019" slotLabel="Cash Flow & Valuation Sponsor" />
 
         {/* Section 5: Ratios & Shareholding */}
         <div id="fin-ratios" className="bg-white sm:rounded-xl border-b sm:border border-slate-200/90 sm:shadow-xs px-2.5 py-3 sm:p-5 space-y-3 scroll-mt-20">
@@ -1457,7 +1457,7 @@ export default function CompanyPage() {
       </div>
 
       {/* Ad Slot: Between Financial Statements and Company News */}
-      <GoogleAdSlot variant="billboard" adSlot="2451942518" mobileAdSlot="6303077718" slotLabel="Equity Research Sponsor" className="px-3 sm:px-0" />
+      <GoogleAdSlot variant="billboard" adSlot="2451942518" mobileAdSlot="6303077718" slotLabel="Equity Research Sponsor" />
 
       {/* 6. COMPANY SPECIFIC REAL-TIME NEWS STREAM */}
       <div className="bg-white sm:rounded-xl border-b sm:border border-slate-200/90 px-4 py-4 sm:p-6 sm:shadow-xs space-y-4">

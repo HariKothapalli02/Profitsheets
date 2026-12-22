@@ -34,6 +34,7 @@ import MarketIndicesBoard from '../components/MarketIndicesBoard';
 import { computeHoldingsFromOrders, enrichHoldingsWithQuotes } from '../utils/holdings';
 import HeroStockParticles from '../components/HeroStockParticles';
 import CandlestickAsciiCanvas from '../components/ui/CandlestickAsciiCanvas';
+import HeroRoamingCrowd from '../components/ui/hero-roaming-crowd';
 import { Skeleton } from '../components/LoadingAnimations';
 
 export default function HomePage() {
@@ -469,11 +470,16 @@ export default function HomePage() {
         </div>
       )}
 
-      {/* 2. HERO SECTION (Unboxed on Page Canvas with Candlestick Lego Canvas2D + Stock Scatter) */}
-      <section className="reveal-init stagger-1 relative overflow-hidden rounded-2xl py-2 sm:py-4 text-center space-y-3 sm:space-y-4">
-        <CandlestickAsciiCanvas className="absolute inset-0 w-full h-full opacity-30 sm:opacity-35" />
-        <HeroStockParticles />
-        <div className="relative z-10 w-full space-y-4 sm:space-y-6">
+      {/* 2. HERO SECTION (Unboxed on Page Canvas with Roaming Crowd + Stock Scatter) */}
+      <section className="reveal-init stagger-1 relative text-center space-y-4 sm:space-y-6">
+        {/* Top Hero Banner with Roaming People Background (dropdown stays unclipped) */}
+        <div className="relative rounded-2xl py-5 sm:py-8 px-2 sm:px-4">
+          <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl">
+            <CandlestickAsciiCanvas className="absolute inset-0 w-full h-full opacity-15 sm:opacity-20" />
+            <HeroStockParticles />
+            <HeroRoamingCrowd className="z-[2]" />
+          </div>
+          <div className="relative z-10 w-full space-y-4 sm:space-y-5">
 
           {/* Market Status Tag (Desktop only) */}
           <div className="hidden sm:inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-white border border-black/[0.08]">
@@ -612,13 +618,17 @@ export default function HomePage() {
                 <button
                   key={c.sym}
                   onClick={() => handleSelectCompany(c.sym)}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#fafafa] hover:bg-emerald-50 border border-black/[0.08] hover:border-emerald-300 text-neutral-700 hover:text-emerald-800 text-xs sm:text-[13px] font-mono font-medium transition-colors cursor-pointer shrink-0"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white/90 hover:bg-emerald-50 border border-black/[0.08] hover:border-emerald-300 text-neutral-700 hover:text-emerald-800 text-xs sm:text-[13px] font-mono font-medium transition-colors cursor-pointer shrink-0"
                 >
                   <span>{c.label}</span>
                 </button>
               ))}
             </div>
           )}
+          </div>
+        </div>
+
+        <div className="relative z-10 w-full space-y-4 sm:space-y-6">
 
           {/* Active Market Horizon (Horizontal Snap Strip on Mobile, Grid on Desktop) */}
           {horizonCards.length > 0 && (

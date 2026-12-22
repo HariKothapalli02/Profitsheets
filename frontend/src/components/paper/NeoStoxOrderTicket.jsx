@@ -236,7 +236,9 @@ export default function NeoStoxOrderTicket({
         time: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
       });
 
-      // Trigger global broker-style receipt checkout notification
+      // Trigger global broker-style receipt checkout notification (shows exact margin deducted for MIS 5x)
+      const isMisExec = effectiveProduct === 'MIS';
+      const receiptUnitMinor = Math.round((isMisExec ? effectivePrice / 5 : effectivePrice) * 100);
       window.dispatchEvent(
         new CustomEvent('ps_order_receipt', {
           detail: {
@@ -244,14 +246,16 @@ export default function NeoStoxOrderTicket({
             currency: curr === '$' ? 'USD' : 'INR',
             locale: curr === '$' ? 'en-US' : 'en-IN',
             stampLabel: liveSession.isOpen ? 'FILLED' : 'AMO FILLED',
-            successMessage: `${side} order executed in Paper Terminal`,
+            successMessage: isMisExec
+              ? `${side} MIS (5x) executed · Full Value ${curr}${orderValue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+              : `${side} order executed in Paper Terminal`,
             items: [
               {
                 id: stock.symbol,
                 name: `${side} ${stock.symbol}`,
-                description: `${stock.exchange || 'NSE'} · ${effectiveProduct} · ${orderType}`,
+                description: `${stock.exchange || 'NSE'} · ${effectiveProduct}${isMisExec ? ' (5x Margin)' : ''} · ${orderType} @ ${curr}${effectivePrice.toFixed(2)}`,
                 quantity: cleanQty,
-                price: Math.round(effectivePrice * 100),
+                price: receiptUnitMinor,
               },
             ],
           },

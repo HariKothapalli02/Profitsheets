@@ -654,14 +654,22 @@ export default function PaperTradingPage() {
     [enrichedPositions]
   );
 
+  // Actual capital/margin deployed: MIS uses 5x leverage (20% cash margin), CNC uses 100% cash
   const totalInvested = useMemo(
-    () => enrichedPositions.reduce((sum, p) => sum + Number(p.buyValue || 0), 0),
+    () =>
+      enrichedPositions.reduce((sum, p) => {
+        const isMisPos = String(p.product || '').toUpperCase() === 'MIS';
+        const buyVal = Number(p.buyValue || 0);
+        return sum + (isMisPos ? buyVal / 5 : buyVal);
+      }, 0),
     [enrichedPositions]
   );
 
+  // Actual current equity in open positions = Margin Deployed + Unrealized P&L
+  // So Available Cash + Current Equity = Exact Total Account Equity!
   const totalCurrentVal = useMemo(
-    () => enrichedPositions.reduce((sum, p) => sum + Number(p.currentValue ?? p.shares * p.ltp), 0),
-    [enrichedPositions]
+    () => Math.max(0, totalInvested + totalActivePnl),
+    [totalInvested, totalActivePnl]
   );
 
   const activeAvailableShares = useMemo(() => {
@@ -797,7 +805,7 @@ export default function PaperTradingPage() {
       )}
 
       {/* NEOSTOX TERMINAL TOP MARGIN & CONTROLS BAR */}
-      <div className="bg-white sm:rounded-2xl border-b sm:border border-black/[0.08] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+      <div className="bg-white rounded-2xl border border-black/[0.08] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#009973]/10 text-[#009973] text-[11px] font-bold">
             <ShieldCheck className="w-3.5 h-3.5" />
@@ -869,7 +877,7 @@ export default function PaperTradingPage() {
       {/* MAIN 2-COLUMN NEOSTOX-STYLE WORKSPACE */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
         {/* LEFT SIDEBAR: WATCHLIST, ADMIN PICKS & BIG SEARCH */}
-        <aside className="lg:col-span-3 mx-2.5 sm:mx-0 bg-white rounded-2xl border border-black/[0.08] overflow-hidden shadow-2xs">
+        <aside className="lg:col-span-3 bg-white rounded-2xl border border-black/[0.08] overflow-hidden shadow-2xs">
           {/* Green Watchlist Header */}
           <div className="bg-[#009973] text-white px-2.5 sm:px-3 py-2 flex items-center justify-between gap-2">
             <div className="flex-1 grid grid-cols-2 gap-1 bg-black/15 p-0.5 rounded-xl sm:flex sm:flex-initial sm:bg-transparent sm:p-0 sm:gap-1.5 min-w-0">
@@ -1088,7 +1096,7 @@ export default function PaperTradingPage() {
           {/* LIVE CHART + INLINE ORDER TICKET & 5-LEVEL DEPTH */}
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-start">
             {showGraph && (
-              <div className={`${showOrderPanel ? 'xl:col-span-8' : 'xl:col-span-12'} bg-white sm:rounded-2xl border border-black/[0.08] overflow-hidden`}>
+              <div className={`${showOrderPanel ? 'xl:col-span-8' : 'xl:col-span-12'} bg-white rounded-2xl border border-black/[0.08] overflow-hidden`}>
                 {activeStock ? (
                   <>
                     <div className="px-3.5 py-2.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-[#fafafa]/70">
@@ -1187,10 +1195,10 @@ export default function PaperTradingPage() {
             )}
           </div>
 
-          <GoogleAdSlot variant="billboard" adSlot="2451942518" slotLabel="Terminal Mid Sponsor" className="px-2.5 sm:px-0" />
+          <GoogleAdSlot variant="billboard" adSlot="2451942518" slotLabel="Terminal Mid Sponsor" />
 
           {/* BOTTOM TERMINAL DOCK: ACTIVE POSITIONS / PENDING ORDERS / DAY'S HISTORY */}
-          <div className="mx-2.5 sm:mx-0 bg-white rounded-2xl border border-black/[0.08] overflow-hidden">
+          <div className="bg-white rounded-2xl border border-black/[0.08] overflow-hidden">
             {/* Terminal Tabs + Live P/L Summary + Hide/Show Graph */}
             <div className="px-2.5 sm:px-4 pt-2 border-b border-slate-200 flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2 bg-[#fafafa]/60">
               <div className="flex items-center gap-1 overflow-x-auto no-scrollbar w-full sm:w-auto -mb-px">
@@ -1369,8 +1377,16 @@ export default function PaperTradingPage() {
                                 <span className="font-bold text-slate-900">{currSym}{pos.ltp.toFixed(2)}</span>
                               </div>
                               <div className="text-right">
-                                <span className="font-sans text-slate-400 block">Value</span>
-                                <span className="font-bold text-slate-900">{currSym}{Number(pos.currentValue ?? pos.shares * pos.ltp).toFixed(0)}</span>
+                                <span className="font-sans text-slate-400 block">
+                                  {String(pos.product || '').toUpperCase() === 'MIS' ? 'Margin Eq.' : 'Value'}
+                                </span>
+                                <span className="font-bold text-slate-900">
+                                  {currSym}
+                                  {(String(pos.product || '').toUpperCase() === 'MIS'
+                                    ? Math.max(0, pos.buyValue / 5 + pos.pnl)
+                                    : Number(pos.currentValue ?? pos.shares * pos.ltp)
+                                  ).toFixed(0)}
+                                </span>
                               </div>
                             </div>
 
@@ -1508,10 +1524,25 @@ export default function PaperTradingPage() {
                                 {currSym}{pos.avgPrice.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                               </td>
                               <td className="py-2.5 px-3 text-right text-slate-700 tabular-nums">
-                                {currSym}{pos.buyValue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                {(() => {
+                                  const isMisPos = String(pos.product || '').toUpperCase() === 'MIS';
+                                  const deployed = isMisPos ? pos.buyValue / 5 : pos.buyValue;
+                                  return (
+                                    <div>
+                                      <span>{currSym}{deployed.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                                      {isMisPos && <span className="block text-[9px] text-slate-400">5x Margin</span>}
+                                    </div>
+                                  );
+                                })()}
                               </td>
                               <td className="py-2.5 px-3 text-right font-bold text-slate-900 tabular-nums">
-                                {currSym}{Number(pos.currentValue ?? pos.shares * pos.ltp).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                {(() => {
+                                  const isMisPos = String(pos.product || '').toUpperCase() === 'MIS';
+                                  const currEq = isMisPos
+                                    ? Math.max(0, pos.buyValue / 5 + pos.pnl)
+                                    : Number(pos.currentValue ?? pos.shares * pos.ltp);
+                                  return `${currSym}${currEq.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+                                })()}
                               </td>
                               <td className="py-2.5 px-3 text-right font-bold text-slate-900 tabular-nums">
                                 {currSym}{pos.ltp.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}

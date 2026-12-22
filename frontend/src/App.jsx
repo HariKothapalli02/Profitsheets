@@ -182,13 +182,13 @@ export default function App() {
       {/* Top Header (hidden on fullscreen auth & admin routes) */}
       {!isStandaloneRoute && <Navbar />}
 
-      {/* Main Viewport */}
+      {/* Main Viewport — uniform equal left & right spacing across every page */}
       <main
         id="app-main-scroll"
         className={
           isStandaloneRoute
             ? 'flex-1 w-full'
-            : 'flex-1 w-full max-w-[1720px] mx-auto px-0 sm:px-3 lg:px-4 pt-[64px] md:pt-0 pb-16 sm:py-2'
+            : 'flex-1 w-full max-w-[1720px] mx-auto px-3 sm:px-4 lg:px-6 pt-[58px] md:pt-2 pb-20 sm:pb-6'
         }
       >
         {!isStandaloneRoute && (
@@ -197,7 +197,7 @@ export default function App() {
             variant="leaderboard"
             adSlot="4598923859"
             slotLabel="Top Banner Advertisement"
-            className="py-1 sm:pb-2 px-3 sm:px-0"
+            className="py-1 sm:pb-2"
           />
         )}
         <ErrorBoundary>
@@ -243,7 +243,7 @@ export default function App() {
             variant="multiplex"
             adSlot="3210010513"
             slotLabel="Bottom Page Advertisement"
-            className="pt-3 pb-1 px-3 sm:px-0"
+            className="pt-3 pb-1"
           />
         )}
       </main>

@@ -7,26 +7,28 @@ export default function Footer() {
   const currentYear = new Date().getFullYear();
 
   return (
-    <footer className="hidden md:block shrink-0 w-full bg-white border-t border-black/[0.08] mt-auto font-sans text-neutral-800">
-      <div className="w-full max-w-[1720px] mx-auto px-6 lg:px-8 xl:px-10 py-3 flex items-center justify-between gap-3 text-xs">
-        <div className="flex items-center gap-2 min-w-0">
-          <Link to="/" className="font-semibold text-neutral-900 hover:text-[#009973] transition-colors truncate">
-            © {currentYear} ProfitSheets
-          </Link>
-          <span className="hidden sm:inline text-neutral-400">•</span>
-          <span className="hidden sm:inline text-neutral-700">NSE &amp; BSE</span>
-        </div>
+    <footer className="shrink-0 w-full bg-white border-t border-black/[0.08] mt-auto font-sans text-neutral-800 pb-20 md:pb-0">
+      {/* Subtle Script Brand Signature Watermark */}
+      <div className="w-full max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 pt-5 pb-2 flex items-center justify-center md:justify-between gap-4">
+        <Link
+          to="/"
+          aria-label="ProfitSheets"
+          className="select-none text-3xl sm:text-4xl tracking-wide text-[#009973]/30 hover:text-[#009973]/45 transition-colors leading-none"
+          style={{ fontFamily: "'Pacifico', cursive" }}
+        >
+          ProfitSheets
+        </Link>
 
-        <nav className="flex items-center gap-4 sm:gap-5 font-medium text-neutral-800 shrink-0">
+        <nav className="hidden md:flex items-center gap-5 text-xs font-medium text-neutral-700 shrink-0">
           {user && (
             <>
-              <Link to="/holdings" className="hidden sm:inline hover:text-[#009973] transition-colors">
+              <Link to="/holdings" className="hover:text-[#009973] transition-colors">
                 Holdings
               </Link>
-              <Link to="/watchlist" className="hidden sm:inline hover:text-[#009973] transition-colors">
+              <Link to="/watchlist" className="hover:text-[#009973] transition-colors">
                 Watchlist
               </Link>
-              <Link to="/orders" className="hidden sm:inline hover:text-[#009973] transition-colors">
+              <Link to="/orders" className="hover:text-[#009973] transition-colors">
                 Orders
               </Link>
             </>
@@ -38,6 +40,20 @@ export default function Footer() {
             Support
           </Link>
         </nav>
+      </div>
+
+      {/* Bottom Legal Line */}
+      <div className="w-full max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 pb-3 pt-1 flex items-center justify-center md:justify-between gap-3 text-[11px] text-neutral-500">
+        <div className="flex items-center gap-2 min-w-0">
+          <Link to="/" className="font-semibold text-neutral-700 hover:text-[#009973] transition-colors truncate">
+            © {currentYear} ProfitSheets
+          </Link>
+          <span className="text-neutral-300">•</span>
+          <span>NSE &amp; BSE</span>
+        </div>
+        <span className="hidden md:inline text-[11px] text-neutral-400">
+          Investments made simple
+        </span>
       </div>
     </footer>
   );

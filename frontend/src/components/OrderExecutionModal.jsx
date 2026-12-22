@@ -103,6 +103,7 @@ export default function OrderExecutionModal({
   const [manualFillQty, setManualFillQty] = useState(1);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const [availableShares, setAvailableShares] = useState(null);
+  const [matchedHolding, setMatchedHolding] = useState(null);
   const demoCloseTimerRef = useRef(null);
 
   const isIndian = Boolean(
@@ -152,15 +153,16 @@ export default function OrderExecutionModal({
     };
   }, [initialAction, isOpen, stock?.symbol, paperOnly, kiteOnly]);
 
-  // Fetch user's available Paper Trading shares for this stock
+  // Fetch user's available Paper Trading shares & open product (MIS/CNC) for this stock
   useEffect(() => {
     let active = true;
     if (!isOpen || !user || !stock?.symbol) {
       setAvailableShares(null);
+      setMatchedHolding(null);
       return;
     }
     axios
-      .get('/api/user/orders')
+      .get(`/api/user/orders?_t=${Date.now()}`, { skipCache: true })
       .then((res) => {
         if (!active) return;
         const paperHoldings = computeHoldingsFromOrders(res.data?.orders || [], { paperOnly: true });
@@ -168,9 +170,17 @@ export default function OrderExecutionModal({
           (h) => h.symbol.toUpperCase() === String(stock.symbol).toUpperCase()
         );
         setAvailableShares(match ? Number(match.shares || 0) : 0);
+        setMatchedHolding(match || null);
+        // Auto-select MIS when selling an open MIS position during live market hours
+        if (match && String(match.product || '').toUpperCase() === 'MIS' && marketSession.isOpen) {
+          setProduct('MIS');
+        }
       })
       .catch(() => {
-        if (active) setAvailableShares(null);
+        if (active) {
+          setAvailableShares(null);
+          setMatchedHolding(null);
+        }
       });
     return () => {
       active = false;
@@ -255,6 +265,24 @@ export default function OrderExecutionModal({
 
   const priceToUse = orderType === 'MARKET' ? currentPrice : Number(customPrice || currentPrice);
   const estimatedOrderValue = (quantity * priceToUse).toFixed(2);
+  const isMisSelected = product === 'MIS';
+  const holdingIsMis = String(matchedHolding?.product || '').toUpperCase() === 'MIS';
+  const requiredCashAmount = isMisSelected
+    ? Number((Number(estimatedOrderValue) / 5).toFixed(2))
+    : Number(estimatedOrderValue);
+  const estimatedSellCredit =
+    action === 'SELL' && holdingIsMis && matchedHolding?.avgPrice > 0
+      ? Math.max(
+          0,
+          Number(
+            (
+              (Number(matchedHolding.avgPrice) * Number(quantity)) / 5 +
+              (priceToUse - Number(matchedHolding.avgPrice)) * Number(quantity)
+            ).toFixed(2)
+          )
+        )
+      : Number(estimatedOrderValue);
+  const displayCashImpact = action === 'BUY' ? requiredCashAmount : estimatedSellCredit;
   const walletBalance = Number(user?.walletBalance ?? 0);
 
   const isBuy = action === 'BUY';
@@ -348,11 +376,11 @@ export default function OrderExecutionModal({
     setFeedback(null);
 
     if (executionMode === 'DEMO') {
-      // 1. Virtual Cash Demo Trade (Confirm before instant execution)
-      if (isBuy && Number(estimatedOrderValue) > walletBalance) {
+      // 1. Virtual Cash Demo Trade (Confirm before instant execution; MIS uses 5x margin)
+      if (isBuy && requiredCashAmount > walletBalance) {
         setFeedback({
           type: 'error',
-          msg: `Insufficient virtual cash balance (₹${walletBalance.toLocaleString('en-IN')}). Please reduce quantity or reset balance in Profile.`
+          msg: `Insufficient virtual cash balance (₹${walletBalance.toLocaleString('en-IN')}). Required ${isMisSelected ? 'MIS (5x) margin' : 'amount'}: ₹${requiredCashAmount.toLocaleString('en-IN')}.`
         });
         return;
       }
@@ -381,7 +409,11 @@ export default function OrderExecutionModal({
 
         if (onTradeComplete) onTradeComplete();
 
-        const unitPriceMinor = Math.max(0, Math.round(Number(priceToUse || 0) * 100));
+        const isMisCashFlow = (action === 'BUY' && isMisSelected) || (action === 'SELL' && holdingIsMis);
+        const receiptPerUnitMinor = Math.max(
+          0,
+          Math.round((Number(displayCashImpact || 0) / Math.max(1, Number(quantity))) * 100)
+        );
         const orderNo = String(Math.floor(100000 + Math.random() * 900000));
         window.dispatchEvent(
           new CustomEvent('ps_order_receipt', {
@@ -390,14 +422,16 @@ export default function OrderExecutionModal({
               currency: isUSD ? 'USD' : 'INR',
               locale: isUSD ? 'en-US' : 'en-IN',
               stampLabel: action === 'BUY' ? 'BOUGHT' : 'SOLD',
-              successMessage: `Demo ${action} · ${quantity} shares executed`,
+              successMessage: isMisCashFlow
+                ? `Demo ${action} MIS (5x) · ${quantity} shares @ ${currencySymbol}${priceToUse.toFixed(2)}`
+                : `Demo ${action} · ${quantity} shares executed`,
               items: [
                 {
                   id: stock.symbol,
                   name: `${action} ${stock.symbol}`,
-                  description: `${exchange} · ${product} · ${orderType}`,
+                  description: `${exchange} · ${product}${isMisCashFlow ? ' (5x Margin)' : ''} · ${orderType}`,
                   quantity: Number(quantity),
-                  price: unitPriceMinor
+                  price: receiptPerUnitMinor
                 }
               ]
             }
@@ -1022,17 +1056,27 @@ export default function OrderExecutionModal({
                 const isInsufficientBudget =
                   executionMode === 'DEMO' &&
                   action === 'BUY' &&
-                  Number(estimatedOrderValue) > Number(user?.walletBalance ?? 0);
+                  requiredCashAmount > Number(user?.walletBalance ?? 0);
                 return (
                   <div className={`p-3 rounded-xl border space-y-1.5 ${
                     isInsufficientBudget ? 'bg-rose-50/70 border-rose-200' : 'bg-slate-50 border-slate-200/80'
                   }`}>
                     <div className="flex items-center justify-between text-xs">
                       <span className="text-slate-500 font-medium">Estimated Order Value</span>
-                      <span className={`text-sm font-black font-mono ${isInsufficientBudget ? 'text-rose-600' : 'text-slate-900'}`}>
+                      <span className="text-xs font-bold font-mono text-slate-700">
                         {currencySymbol}{Number(estimatedOrderValue).toLocaleString(isUSD ? 'en-US' : 'en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </span>
                     </div>
+                    {executionMode === 'DEMO' && ((action === 'BUY' && isMisSelected) || (action === 'SELL' && holdingIsMis)) && (
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-slate-600 font-semibold">
+                          {action === 'BUY' ? 'Margin Required (MIS 5x)' : 'Cash Credited (Margin + P&L)'}
+                        </span>
+                        <span className={`text-sm font-black font-mono ${isInsufficientBudget ? 'text-rose-600' : 'text-slate-900'}`}>
+                          {currencySymbol}{displayCashImpact.toLocaleString(isUSD ? 'en-US' : 'en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </span>
+                      </div>
+                    )}
                     {executionMode === 'DEMO' && (
                       <>
                         {action === 'SELL' && (
@@ -1127,7 +1171,7 @@ export default function OrderExecutionModal({
                       {Number(quantity) === 1 ? 'share' : 'shares'} of{' '}
                       <strong className="font-mono text-slate-900">{stock.symbol}</strong> ({orderType} • {product}) for{' '}
                       <strong className="font-mono text-slate-900">
-                        {currencySymbol}{Number(estimatedOrderValue).toLocaleString(isUSD ? 'en-US' : 'en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        {currencySymbol}{displayCashImpact.toLocaleString(isUSD ? 'en-US' : 'en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </strong>?
                     </p>
                   </div>
@@ -1159,7 +1203,7 @@ export default function OrderExecutionModal({
                   const isInsufficientBudget =
                     executionMode === 'DEMO' &&
                     action === 'BUY' &&
-                    Number(estimatedOrderValue) > Number(user?.walletBalance ?? 0);
+                    requiredCashAmount > Number(user?.walletBalance ?? 0);
                   return (
                     <button
                       type="button"
@@ -1181,7 +1225,7 @@ export default function OrderExecutionModal({
                               ? 'Not Enough Budget'
                               : submitting
                               ? 'Executing Demo Trade...'
-                              : `Execute Demo ${action} (${currencySymbol}${Number(estimatedOrderValue).toLocaleString(isUSD ? 'en-US' : 'en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})`}
+                              : `Execute Demo ${action} (${currencySymbol}${displayCashImpact.toLocaleString(isUSD ? 'en-US' : 'en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})`}
                           </span>
                         </>
                       ) : (

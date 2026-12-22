@@ -136,16 +136,16 @@ export default function DashboardPage({ defaultTab = 'all' }) {
   return (
     <div className="w-full max-w-[1720px] mx-auto space-y-3 pb-6 font-sans">
       {/* Header */}
-      <div className="bg-white sm:rounded-2xl border-b sm:border border-black/[0.08] px-4 py-3 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div className="bg-gradient-to-br from-[#0f5c43] via-[#137455] to-[#1a8e68] text-white rounded-2xl border border-emerald-600/30 shadow-sm p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="space-y-1">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-900 text-white text-[11px] font-bold">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 text-amber-200 border border-white/20 text-[11px] font-bold">
+            <ShieldCheck className="w-3.5 h-3.5 text-amber-200" />
             <span>ACTUAL TRADING · ZERODHA KITE PORTFOLIO</span>
           </div>
-          <h1 className="font-display text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+          <h1 className="font-display text-xl sm:text-2xl font-bold text-white tracking-tight">
             Trading Dashboard
           </h1>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-emerald-50/90">
             Real trade holdings, Zerodha Kite order history, and your stock watchlist.
           </p>
         </div>
@@ -153,14 +153,14 @@ export default function DashboardPage({ defaultTab = 'all' }) {
         <div className="flex flex-wrap items-center gap-2.5">
           <Link
             to="/paper-trading"
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 text-xs font-bold transition-colors"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-white/25 bg-white/15 hover:bg-white/25 text-white text-xs font-bold backdrop-blur-xs transition-colors"
           >
             <span>Paper Trading</span>
             <ArrowUpRight className="w-3.5 h-3.5" />
           </Link>
           <Link
             to="/"
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#009973] hover:bg-[#007f5f] text-white text-xs font-bold transition-colors"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white hover:bg-emerald-50 text-[#0f5c43] text-xs font-bold shadow-xs transition-colors"
           >
             <span>Explore Stocks</span>
             <ArrowUpRight className="w-3.5 h-3.5" />
@@ -169,7 +169,7 @@ export default function DashboardPage({ defaultTab = 'all' }) {
       </div>
 
       {/* Tabs */}
-      <div className="px-3 sm:px-0">
+      <div>
         <div className="inline-flex flex-wrap items-center gap-1.5 bg-white p-1.5 rounded-2xl border border-black/[0.08] shadow-2xs">
           {TABS.map((t) => {
             const Icon = t.icon;

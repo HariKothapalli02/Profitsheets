@@ -156,18 +156,18 @@ export default function NewsPage() {
   }
 
   return (
-    <div className="space-y-3 px-3 sm:px-0 pb-4">
+    <div className="space-y-3 pb-4">
       {/* Header Banner */}
-      <div className="bg-gradient-to-br from-emerald-50/90 via-teal-50/40 to-white rounded-2xl p-4 sm:p-5 border border-emerald-100 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div className="bg-gradient-to-br from-[#0f5c43] via-[#137455] to-[#1a8e68] text-white rounded-2xl p-4 sm:p-5 border border-emerald-600/30 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
-          <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-emerald-100/80 text-[#009973] text-xs font-bold mb-2">
-            <Newspaper className="w-3.5 h-3.5" />
+          <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-white/15 text-amber-200 border border-white/20 text-xs font-bold mb-2">
+            <Newspaper className="w-3.5 h-3.5 text-amber-200" />
             <span className="uppercase tracking-wider">PROFITSHEETS EDITORIAL &amp; UPDATES</span>
           </div>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-white tracking-tight">
             Market News &amp; Featured Briefings
           </h1>
-          <p className="text-xs sm:text-sm text-slate-600 mt-1">
+          <p className="text-xs sm:text-sm text-emerald-50/90 mt-1">
             Curated market briefings and announcements published directly on ProfitSheets.
           </p>
         </div>
@@ -175,7 +175,7 @@ export default function NewsPage() {
         <button
           type="button"
           onClick={fetchMarketNews}
-          className="self-start md:self-auto px-5 py-2.5 bg-white hover:bg-slate-50 border border-slate-200/80 rounded-2xl text-xs font-bold text-slate-700 shadow-sm transition-all flex items-center space-x-2 cursor-pointer"
+          className="self-start md:self-auto px-5 py-2.5 bg-white hover:bg-emerald-50 border border-white/20 rounded-2xl text-xs font-bold text-[#0f5c43] shadow-sm transition-all flex items-center space-x-2 cursor-pointer"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
           <span>Refresh News</span>

@@ -88,13 +88,7 @@ export default function ScrollManager() {
     const checkAndObserve = () => {
       const elements = document.querySelectorAll('.reveal-init:not(.revealed), .reveal-scale-init:not(.revealed)');
       elements.forEach((el) => {
-        const rect = el.getBoundingClientRect();
-        // If element is already in viewport on load/render, reveal immediately
-        if (rect.top < window.innerHeight && rect.bottom > 0) {
-          el.classList.add('revealed');
-        } else {
-          observer.observe(el);
-        }
+        observer.observe(el);
       });
     };
 
