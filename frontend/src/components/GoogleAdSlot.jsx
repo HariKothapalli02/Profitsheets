@@ -20,55 +20,40 @@ const VARIANT_CONFIG = {
   leaderboard: {
     label: 'Leaderboard Ad',
     containerClass: 'block w-full max-w-[1200px] mx-auto',
-    minHeightClass: 'min-h-[90px]',
-    desktopFormat: 'auto',
+    desktopFormat: 'horizontal',
     mobileFormat: 'auto',
   },
   billboard: {
     label: 'Billboard Ad',
     containerClass: 'block w-full max-w-[1200px] mx-auto',
-    minHeightClass: 'min-h-[90px] sm:min-h-[100px]',
     desktopFormat: 'auto',
     mobileFormat: 'auto',
   },
   rectangle: {
     label: 'Medium Rectangle Ad',
     containerClass: 'block w-full sm:max-w-[360px] mx-auto',
-    minHeightClass: 'min-h-[250px]',
     desktopFormat: 'auto',
     mobileFormat: 'auto',
   },
   'large-rectangle': {
     label: 'Large Rectangle Ad',
     containerClass: 'block w-full sm:max-w-[360px] mx-auto',
-    minHeightClass: 'min-h-[250px]',
     desktopFormat: 'auto',
     mobileFormat: 'auto',
   },
   multiplex: {
     label: 'Recommended Sponsored Grid',
     containerClass: 'block w-full max-w-[1200px] mx-auto',
-    minHeightClass: 'min-h-[120px]',
     desktopFormat: 'autorelaxed',
     mobileFormat: 'autorelaxed',
   },
   native: {
     label: 'In-Feed Sponsored Ad',
     containerClass: 'block w-full max-w-[1200px] mx-auto',
-    minHeightClass: 'min-h-[100px]',
     desktopFormat: 'fluid',
     mobileFormat: 'fluid',
   },
 };
-
-// Stagger simultaneous adsbygoogle.push({}) calls slightly so Google doesn't throttle multi-slot pages
-let adPushQueueTs = 0;
-function getStaggerDelayMs() {
-  const now = Date.now();
-  const next = Math.max(now, adPushQueueTs + 180);
-  adPushQueueTs = next;
-  return Math.max(40, next - now);
-}
 
 function ensureAdSenseScript(client) {
   if (typeof document === 'undefined' || !client || client.includes('XXXX')) return;
@@ -95,7 +80,6 @@ export default function GoogleAdSlot({
   className = '',
 }) {
   const insRef = useRef(null);
-  const wrapRef = useRef(null);
   const [adStatus, setAdStatus] = React.useState('pending'); // 'pending' | 'filled' | 'unfilled'
   const isMobileViewport = typeof window !== 'undefined' && window.innerWidth < 768;
   const effectiveSlot = isMobileViewport && mobileAdSlot ? mobileAdSlot : adSlot;
@@ -114,12 +98,10 @@ export default function GoogleAdSlot({
     setAdStatus('pending');
     ensureAdSenseScript(resolvedClient);
     const insEl = insRef.current;
-    const wrapEl = wrapRef.current;
     if (!insEl) return;
 
     let cancelled = false;
     let retryTimer = null;
-    let io = null;
 
     const syncStatus = () => {
       if (cancelled || !insEl) return;
@@ -139,15 +121,15 @@ export default function GoogleAdSlot({
       observer.observe(insEl, { attributes: true, attributeFilter: ['data-ad-status'] });
     }
 
-    // Push ad only once the slot has real visible width and is near/in the viewport
+    // Wait for layout paint so AdSense always sees full desktop/mobile width (prevents availableWidth=0)
     let attempts = 0;
     const tryPushAd = () => {
       if (cancelled || !insEl || insEl.dataset.adLoaded) return;
       const width = insEl.offsetWidth || insEl.parentElement?.offsetWidth || 0;
       if (width < 120) {
-        if (attempts < 10) {
+        if (attempts < 8) {
           attempts += 1;
-          retryTimer = setTimeout(tryPushAd, 250);
+          retryTimer = setTimeout(tryPushAd, 200);
         }
         return;
       }
@@ -160,54 +142,37 @@ export default function GoogleAdSlot({
       }
     };
 
-    const schedulePush = () => {
-      if (cancelled || insEl.dataset.adLoaded) return;
-      const delay = getStaggerDelayMs();
-      retryTimer = setTimeout(tryPushAd, delay);
-    };
-
-    // Use IntersectionObserver with generous 500px pre-load margin so above-the-fold ads load
-    // immediately and below-the-fold ads request with high Active View viewability as user scrolls
-    if (typeof IntersectionObserver !== 'undefined' && wrapEl) {
-      io = new IntersectionObserver(
-        (entries) => {
-          if (entries.some((e) => e.isIntersecting)) {
-            schedulePush();
-            io?.disconnect();
-          }
-        },
-        { rootMargin: '500px 0px' }
-      );
-      io.observe(wrapEl);
-    } else {
-      schedulePush();
-    }
+    const rafId = window.requestAnimationFrame(() => {
+      retryTimer = setTimeout(tryPushAd, 80);
+    });
 
     return () => {
       cancelled = true;
+      window.cancelAnimationFrame(rafId);
       if (retryTimer) clearTimeout(retryTimer);
       if (observer) observer.disconnect();
-      if (io) io.disconnect();
     };
   }, [hasLiveAdSense, resolvedClient, effectiveSlot, variant]);
 
-  // 1. Live Google AdSense unit:
-  //    MUST stay visible (non-zero height & opacity 1) while pending so AdSense Active View
-  //    measures full dimensions and fills the slot. Collapses cleanly ONLY if marked 'unfilled'.
+  // 1. Live Google AdSense unit (plain block container so AdSense reads full desktop & mobile width,
+  //    and stays collapsed vertically until filled so there are zero empty white gaps)
   if (hasLiveAdSense) {
     if (adStatus === 'unfilled') return null;
     const isFilled = adStatus === 'filled';
     return (
       <div
-        ref={wrapRef}
-        className={`block w-full text-center ${className}`}
+        className={
+          isFilled
+            ? `block w-full text-center transition-opacity duration-200 opacity-100 ${className}`
+            : 'block w-full max-h-0 overflow-hidden opacity-0 pointer-events-none m-0 p-0'
+        }
       >
         {isFilled && (
           <span className="block text-[10px] font-mono uppercase tracking-widest text-neutral-400 mb-1 select-none">
             Advertisement
           </span>
         )}
-        <div className={`${cfg.containerClass} ${isFilled ? '' : cfg.minHeightClass}`}>
+        <div className={cfg.containerClass}>
           <ins
             key={`${resolvedClient}-${effectiveSlot}-${variant}`}
             ref={insRef}

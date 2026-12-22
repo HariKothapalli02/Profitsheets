@@ -52,8 +52,6 @@ export default function AboutPage() {
         </div>
       </section>
 
-      <GoogleAdSlot variant="billboard" adSlot="6766553086" slotLabel="About Top Sponsor" />
-
       {/* 2. CORE PILLARS & ACCURATE CAPABILITIES */}
       <section className="reveal-init space-y-3">
         <div className="text-center space-y-1 max-w-3xl mx-auto">
@@ -132,10 +130,7 @@ export default function AboutPage() {
         </div>
       </section>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <GoogleAdSlot variant="rectangle" adSlot="6303077718" slotLabel="About Mid Sponsor" />
-        <GoogleAdSlot variant="rectangle" adSlot="7506474019" slotLabel="Platform Partner Sponsor" />
-      </div>
+      <GoogleAdSlot variant="rectangle" adSlot="6303077718" slotLabel="About Mid Sponsor" />
 
       {/* 3. ARCHITECTURE & SECURITY */}
       <section className="reveal-init bg-white rounded-xl border border-slate-200/90 p-4 shadow-xs space-y-3">
@@ -199,7 +194,6 @@ export default function AboutPage() {
       </section>
 
       <GoogleAdSlot variant="billboard" adSlot="2451942518" slotLabel="About Page Sponsor" />
-      <GoogleAdSlot variant="leaderboard" adSlot="4598923859" slotLabel="About Bottom Sponsor" />
     </div>
   );
 }

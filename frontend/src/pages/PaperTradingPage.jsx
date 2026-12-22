@@ -1081,10 +1081,6 @@ export default function PaperTradingPage() {
               })
             )}
           </div>
-
-          <div className="p-2.5 border-t border-slate-100">
-            <GoogleAdSlot variant="rectangle" adSlot="6303077718" slotLabel="Watchlist Sidebar Sponsor" />
-          </div>
         </aside>
 
         {/* RIGHT WORKSPACE: NEOSTOX CHART + QUICK ORDER TICKET + MARKET DEPTH + BOTTOM DOCK */}
@@ -1187,7 +1183,6 @@ export default function PaperTradingPage() {
                     fetchPaperOrders();
                   }}
                 />
-                <GoogleAdSlot variant="rectangle" adSlot="7506474019" slotLabel="Order Desk Sponsor" />
               </div>
             )}
           </div>
@@ -1802,7 +1797,6 @@ export default function PaperTradingPage() {
         )}
 
       <GoogleAdSlot variant="billboard" adSlot="6766553086" slotLabel="Paper Trading Sponsor" className="pt-1" />
-      <GoogleAdSlot variant="leaderboard" adSlot="4598923859" slotLabel="Terminal Footer Sponsor" className="pt-1" />
 
       {/* Paper-Trading-Only Order Execution Modal */}
       {tradeStock && (

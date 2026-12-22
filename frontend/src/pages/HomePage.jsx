@@ -1276,9 +1276,6 @@ export default function HomePage() {
       {/* 5. INDICES & CONSTITUENT COMPANIES BOARD */}
       <MarketIndicesBoard onSelectCompany={handleSelectCompany} />
 
-      {/* Ad Slot: Pre-Workflow Leaderboard */}
-      <GoogleAdSlot variant="leaderboard" adSlot="4598923859" slotLabel="Indices & Screener Sponsor" className="px-3 sm:px-0" />
-
       {/* 6. PLATFORM WORKFLOW (Desktop Only) */}
       <section className="hidden sm:block reveal-init border-t border-black/[0.08] pt-6 sm:pt-10 pb-2">
         <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 lg:gap-12 items-center">
@@ -1342,9 +1339,6 @@ export default function HomePage() {
           </div>
         </div>
       </section>
-
-      {/* Ad Slot: Post-Hero Billboard */}
-      <GoogleAdSlot variant="billboard" adSlot="6766553086" slotLabel="Hero Market Sponsor" className="px-3 sm:px-0" />
 
     </div>
   );

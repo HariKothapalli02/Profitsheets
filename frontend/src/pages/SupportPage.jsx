@@ -76,7 +76,7 @@ export default function SupportPage() {
       </section>
 
       {/* 2. LIVE EXCHANGE TIMINGS & SYSTEM HEALTH */}
-      <GoogleAdSlot variant="billboard" adSlot="6766553086" slotLabel="Support Top Sponsor" />
+      <GoogleAdSlot variant="rectangle" adSlot="6303077718" slotLabel="Support Mid Sponsor" />
 
       <section className="reveal-init bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-xs">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
@@ -114,11 +114,6 @@ export default function SupportPage() {
       </section>
 
       {/* 3 & 4. 2-COLUMN DESKTOP SPLIT: FREQUENTLY ASKED QUESTIONS + DIRECT SUPPORT TICKET */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <GoogleAdSlot variant="rectangle" adSlot="6303077718" slotLabel="Support Mid Sponsor" />
-        <GoogleAdSlot variant="rectangle" adSlot="7506474019" slotLabel="Help Desk Partner Sponsor" />
-      </div>
-
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
         
         {/* Left Column: Frequently Asked Questions */}
@@ -271,7 +266,6 @@ export default function SupportPage() {
       </section>
 
       <GoogleAdSlot variant="billboard" adSlot="2451942518" slotLabel="Support Bottom Sponsor" />
-      <GoogleAdSlot variant="leaderboard" adSlot="4598923859" slotLabel="Support Footer Sponsor" />
 
     </div>
   );
