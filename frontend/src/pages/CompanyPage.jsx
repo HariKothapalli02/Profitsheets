@@ -937,11 +937,12 @@ export default function CompanyPage() {
       <GoogleAdSlot variant="billboard" adSlot="6766553086" slotLabel="Company Chart Sponsor" className="px-3 sm:px-0" />
 
       {/* 5. AUDITED FINANCIAL STATEMENTS & OFFICIAL BSE FILINGS (SCREENER COMPREHENSIVE SUITE) */}
-      <div className="reveal-init bg-white sm:rounded-xl border-b sm:border border-slate-200/90 sm:shadow-xs px-4 py-4 sm:p-6 space-y-4 sm:space-y-5">
+      {/* 5. FINANCIAL STATEMENTS — All Sections Separated with Proper Headings & Ad Slots (Desktop + Mobile) */}
+      <div className="reveal-init space-y-2.5 sm:space-y-4">
 
-        {/* Navigation Tabs */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-3">
-          <div className="flex items-center space-x-1 overflow-x-auto no-scrollbar pb-1 max-w-full whitespace-nowrap">
+        {/* Quick Section Jump Bar */}
+        <div className="bg-white sm:rounded-xl border-b sm:border border-slate-200/90 sm:shadow-xs px-2.5 py-2 sm:px-6 sm:py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex items-center space-x-1 overflow-x-auto no-scrollbar pb-0.5 sm:pb-0 max-w-full whitespace-nowrap">
             {[
               { id: 'quarters', label: 'Quarterly Results' },
               { id: 'pnl', label: 'Profit & Loss' },
@@ -957,8 +958,12 @@ export default function CompanyPage() {
             ].map(tab => (
               <button
                 key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${activeTab === tab.id
+                onClick={() => {
+                  setActiveTab(tab.id);
+                  const el = document.getElementById(`fin-${tab.id}`);
+                  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }}
+                className={`px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${activeTab === tab.id
                   ? 'bg-slate-900 text-white shadow-2xs'
                   : 'text-slate-900 hover:text-slate-900 hover:bg-slate-100'
                   }`}
@@ -968,69 +973,71 @@ export default function CompanyPage() {
             ))}
           </div>
 
-          <div className="flex items-center justify-between sm:justify-end gap-2 text-xs font-mono text-slate-900">
-            <span className="sm:hidden text-xs text-emerald-600 font-sans font-medium">← Swipe to view history →</span>
+          <div className="flex items-center justify-between sm:justify-end gap-2 text-[10px] sm:text-xs font-mono text-slate-700">
+            <span className="sm:hidden text-emerald-600 font-sans font-medium">Tap to jump</span>
             <span>Currency: {currencySymbol} in {isUSD ? 'Millions' : 'Crores'}</span>
           </div>
         </div>
 
-        {/* Tab 1: Quarterly Results Table */}
-        {activeTab === 'quarters' && (
-          <div className="space-y-3 animate-in fade-in duration-150">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-3 text-xs">
-              <h3 className="font-bold text-slate-900">Quarterly Financial Results for {data.name}</h3>
-              <span className="text-slate-600 text-xs shrink-0">Consolidated figures</span>
+        {/* Section 1: Quarterly Results Table */}
+        <div id="fin-quarters" className="bg-white sm:rounded-xl border-b sm:border border-slate-200/90 sm:shadow-xs px-2.5 py-3 sm:p-5 space-y-2 sm:space-y-3 scroll-mt-20">
+          <div className="flex items-baseline justify-between gap-2 border-b border-slate-100 pb-2">
+            <div className="min-w-0">
+              <h2 className="font-display text-sm sm:text-lg font-bold text-slate-900 tracking-tight">Quarterly Results</h2>
+              <p className="hidden sm:block text-xs text-slate-500">Quarterly Financial Results for {data.name} · Consolidated figures</p>
             </div>
+            <span className="text-[10px] sm:text-xs font-mono text-slate-500 shrink-0">{currencySymbol} in {isUSD ? 'Mn' : 'Cr'}</span>
+          </div>
 
             {data.quarters && data.quarters.length > 0 ? (
               <div className="overflow-x-auto border border-slate-200 rounded-lg no-scrollbar">
-                <table className="w-full text-left text-xs font-sans divide-y divide-slate-200">
-                  <thead className="bg-slate-50 text-xs font-bold text-slate-600 uppercase tracking-wider">
+                <table className="w-full text-left text-[10px] sm:text-xs font-sans divide-y divide-slate-200">
+                  <thead className="bg-slate-50 text-[9px] sm:text-xs font-bold text-slate-600 uppercase tracking-tight sm:tracking-wider">
                     <tr>
-                      <th className="py-2.5 px-3.5 sticky left-0 bg-slate-50 z-20 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)] min-w-[140px] sm:min-w-0">Metric</th>
+                      <th className="py-1.5 sm:py-2.5 px-2 sm:px-3.5 sticky left-0 bg-slate-50 z-20 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Metric</th>
                       {data.quarters.map((q, idx) => (
-                        <th key={idx} className="py-2.5 px-3.5 text-right font-mono min-w-[85px]">{q.period}</th>
+                        <th key={idx} className="py-1.5 sm:py-2.5 px-1.5 sm:px-3.5 text-right font-mono whitespace-nowrap">{q.period}</th>
                       ))}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-slate-600">
                     <tr className="hover:bg-slate-50/60 font-semibold">
-                      <td className="py-2.5 px-3.5 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Sales / Revenue</td>
-                      {data.quarters.map((q, i) => <td key={i} className="py-2.5 px-3.5 text-right font-mono tabular-nums">{q.sales}</td>)}
+                      <td className="py-1.5 sm:py-2 px-2 sm:px-3.5 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Sales</td>
+                      {data.quarters.map((q, i) => <td key={i} className="py-1.5 sm:py-2 px-1.5 sm:px-3.5 text-right font-mono tabular-nums whitespace-nowrap">{q.sales}</td>)}
                     </tr>
                     <tr className="hover:bg-slate-50/60 text-slate-900">
-                      <td className="py-2 px-3.5 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Expenses</td>
-                      {data.quarters.map((q, i) => <td key={i} className="py-2 px-3.5 text-right font-mono tabular-nums">{q.expenses}</td>)}
+                      <td className="py-1.5 sm:py-2 px-2 sm:px-3.5 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Expenses</td>
+                      {data.quarters.map((q, i) => <td key={i} className="py-1.5 sm:py-2 px-1.5 sm:px-3.5 text-right font-mono tabular-nums whitespace-nowrap">{q.expenses}</td>)}
                     </tr>
                     <tr className="hover:bg-slate-50/60 font-semibold bg-slate-50/40">
-                      <td className="py-2.5 px-3.5 text-emerald-800 sticky left-0 bg-slate-50 z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Operating Profit (EBITDA)</td>
-                      {data.quarters.map((q, i) => <td key={i} className="py-2.5 px-3.5 text-right font-mono tabular-nums text-emerald-700 font-bold">{q.operatingProfit}</td>)}
+                      <td className="py-1.5 sm:py-2 px-2 sm:px-3.5 text-emerald-800 sticky left-0 bg-slate-50 z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">EBITDA</td>
+                      {data.quarters.map((q, i) => <td key={i} className="py-1.5 sm:py-2 px-1.5 sm:px-3.5 text-right font-mono tabular-nums text-emerald-700 font-bold whitespace-nowrap">{q.operatingProfit}</td>)}
                     </tr>
                     <tr className="hover:bg-slate-50/60 text-slate-900">
-                      <td className="py-2 px-3.5 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">OPM %</td>
-                      {data.quarters.map((q, i) => <td key={i} className="py-2 px-3.5 text-right font-mono tabular-nums font-semibold">{q.opm}</td>)}
+                      <td className="py-1.5 sm:py-2 px-2 sm:px-3.5 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">OPM %</td>
+                      {data.quarters.map((q, i) => <td key={i} className="py-1.5 sm:py-2 px-1.5 sm:px-3.5 text-right font-mono tabular-nums font-semibold whitespace-nowrap">{q.opm}</td>)}
                     </tr>
                     <tr className="hover:bg-slate-50/60 text-slate-900">
-                      <td className="py-2 px-3.5 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Other Income</td>
-                      {data.quarters.map((q, i) => <td key={i} className="py-2 px-3.5 text-right font-mono tabular-nums">{q.otherIncome}</td>)}
+                      <td className="py-1.5 sm:py-2 px-2 sm:px-3.5 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Other Inc.</td>
+                      {data.quarters.map((q, i) => <td key={i} className="py-1.5 sm:py-2 px-1.5 sm:px-3.5 text-right font-mono tabular-nums whitespace-nowrap">{q.otherIncome}</td>)}
                     </tr>
                     <tr className="hover:bg-slate-50/60 text-slate-900">
-                      <td className="py-2 px-3.5 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Interest & Finance Cost</td>
-                      {data.quarters.map((q, i) => <td key={i} className="py-2 px-3.5 text-right font-mono tabular-nums">{q.interest}</td>)}
+                      <td className="py-1.5 sm:py-2 px-2 sm:px-3.5 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Interest</td>
+                      {data.quarters.map((q, i) => <td key={i} className="py-1.5 sm:py-2 px-1.5 sm:px-3.5 text-right font-mono tabular-nums whitespace-nowrap">{q.interest}</td>)}
                     </tr>
                     <tr className="hover:bg-slate-50/60 text-slate-900">
-                      <td className="py-2 px-3.5 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Profit before tax (PBT)</td>
-                      {data.quarters.map((q, i) => <td key={i} className="py-2 px-3.5 text-right font-mono tabular-nums">{q.profitBeforeTax}</td>)}
+                      <td className="py-1.5 sm:py-2 px-2 sm:px-3.5 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">PBT</td>
+                      {data.quarters.map((q, i) => <td key={i} className="py-1.5 sm:py-2 px-1.5 sm:px-3.5 text-right font-mono tabular-nums whitespace-nowrap">{q.profitBeforeTax}</td>)}
                     </tr>
                     <tr className="hover:bg-slate-50/60 font-bold bg-emerald-50/40 border-t border-slate-200">
-                      <td className="py-2.5 px-3.5 text-slate-900 sticky left-0 bg-emerald-50/80 z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Net Profit (PAT)</td>
-                      {data.quarters.map((q, i) => <td key={i} className="py-2.5 px-3.5 text-right font-mono tabular-nums text-slate-900 font-extrabold">{q.netProfit}</td>)}
+                      <td className="py-1.5 sm:py-2 px-2 sm:px-3.5 text-slate-900 sticky left-0 bg-emerald-50/80 z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Net Profit</td>
+                      {data.quarters.map((q, i) => <td key={i} className="py-1.5 sm:py-2 px-1.5 sm:px-3.5 text-right font-mono tabular-nums text-slate-900 font-extrabold whitespace-nowrap">{q.netProfit}</td>)}
                     </tr>
                     <tr className="hover:bg-slate-50/60 text-slate-700 font-mono">
-                      <td className="py-2 px-3.5 font-sans font-semibold sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">EPS in {currencySymbol}</td>
+                      <td className="py-1.5 sm:py-2 px-2 sm:px-3.5 font-sans font-semibold sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">EPS ({currencySymbol})</td>
                       {data.quarters.map((q, i) => (
-                        <td key={i} className="py-2 px-3.5 text-right font-mono tabular-nums font-bold">
-                          {typeof q.eps === 'string' ? q.eps.replace(/₹/g, currencySymbol) : `${currencySymbol} ${q.eps}`}
+                        <td key={i} className="py-1.5 sm:py-2 px-1.5 sm:px-3.5 text-right font-mono tabular-nums font-bold whitespace-nowrap">
+                          {typeof q.eps === 'string' ? q.eps.replace(/₹/g, currencySymbol) : `${currencySymbol}${q.eps}`}
                         </td>
                       ))}
                     </tr>
@@ -1038,182 +1045,195 @@ export default function CompanyPage() {
                 </table>
               </div>
             ) : (
-              <p className="text-xs text-slate-600 py-6 text-center">Quarterly reports are being compiled from exchange XBRL files.</p>
+              <p className="text-xs text-slate-600 py-4 text-center">Quarterly reports are being compiled from exchange XBRL files.</p>
             )}
           </div>
-        )}
 
-        {/* Tab 2: Profit & Loss (P&L) Table */}
-        {activeTab === 'pnl' && (
-          <div className="space-y-3 animate-in fade-in duration-150">
-            <div className="flex items-center justify-between text-xs">
-              <h3 className="font-bold text-slate-900">Annual Profit & Loss Statement (3-Year Progression)</h3>
-              <span className="text-slate-600 text-xs">Audited Annual Filings</span>
+        {/* Section 2: Profit & Loss (P&L) Table */}
+        <div id="fin-pnl" className="bg-white sm:rounded-xl border-b sm:border border-slate-200/90 sm:shadow-xs px-2.5 py-3 sm:p-5 space-y-2 sm:space-y-3 scroll-mt-20">
+          <div className="flex items-baseline justify-between gap-2 border-b border-slate-100 pb-2">
+            <div>
+              <h2 className="font-display text-sm sm:text-lg font-bold text-slate-900 tracking-tight">Profit &amp; Loss</h2>
+              <p className="hidden sm:block text-xs text-slate-500">Annual Profit &amp; Loss Statement (3-Year Progression)</p>
             </div>
+            <span className="text-[10px] sm:text-xs font-mono text-slate-500 shrink-0">Audited Annual</span>
+          </div>
 
             {data.profitAndLoss && data.profitAndLoss.length > 0 ? (
               <div className="overflow-x-auto border border-slate-200 rounded-lg no-scrollbar">
-                <table className="w-full text-left text-xs font-sans divide-y divide-slate-200">
-                  <thead className="bg-slate-50 text-xs font-bold text-slate-600 uppercase tracking-wider">
+                <table className="w-full text-left text-[10px] sm:text-xs font-sans divide-y divide-slate-200">
+                  <thead className="bg-slate-50 text-[9px] sm:text-xs font-bold text-slate-600 uppercase tracking-tight sm:tracking-wider">
                     <tr>
-                      <th className="py-2.5 px-3.5 sticky left-0 bg-slate-50 z-20 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)] min-w-[140px] sm:min-w-0">Metric</th>
+                      <th className="py-1.5 sm:py-2.5 px-2 sm:px-3.5 sticky left-0 bg-slate-50 z-20 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Metric</th>
                       {data.profitAndLoss.map((p, idx) => (
-                        <th key={idx} className="py-2.5 px-3.5 text-right font-mono min-w-[85px]">{p.year}</th>
+                        <th key={idx} className="py-1.5 sm:py-2.5 px-1.5 sm:px-3.5 text-right font-mono whitespace-nowrap">{p.year}</th>
                       ))}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-slate-600">
                     <tr className="hover:bg-slate-50/60 font-semibold">
-                      <td className="py-2.5 px-3.5 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Sales</td>
-                      {data.profitAndLoss.map((p, i) => <td key={i} className="py-2.5 px-3.5 text-right font-mono tabular-nums">{p.sales}</td>)}
+                      <td className="py-1.5 sm:py-2 px-2 sm:px-3.5 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Sales</td>
+                      {data.profitAndLoss.map((p, i) => <td key={i} className="py-1.5 sm:py-2 px-1.5 sm:px-3.5 text-right font-mono tabular-nums whitespace-nowrap">{p.sales}</td>)}
                     </tr>
                     <tr className="hover:bg-slate-50/60 text-slate-900">
-                      <td className="py-2 px-3.5 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Expenses</td>
-                      {data.profitAndLoss.map((p, i) => <td key={i} className="py-2 px-3.5 text-right font-mono tabular-nums">{p.expenses}</td>)}
+                      <td className="py-1.5 sm:py-2 px-2 sm:px-3.5 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Expenses</td>
+                      {data.profitAndLoss.map((p, i) => <td key={i} className="py-1.5 sm:py-2 px-1.5 sm:px-3.5 text-right font-mono tabular-nums whitespace-nowrap">{p.expenses}</td>)}
                     </tr>
                     <tr className="hover:bg-slate-50/60 font-semibold bg-slate-50/40">
-                      <td className="py-2.5 px-3.5 text-emerald-800 sticky left-0 bg-slate-50 z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Operating Profit</td>
-                      {data.profitAndLoss.map((p, i) => <td key={i} className="py-2.5 px-3.5 text-right font-mono tabular-nums text-emerald-700 font-bold">{p.operatingProfit}</td>)}
+                      <td className="py-1.5 sm:py-2 px-2 sm:px-3.5 text-emerald-800 sticky left-0 bg-slate-50 z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Op. Profit</td>
+                      {data.profitAndLoss.map((p, i) => <td key={i} className="py-1.5 sm:py-2 px-1.5 sm:px-3.5 text-right font-mono tabular-nums text-emerald-700 font-bold whitespace-nowrap">{p.operatingProfit}</td>)}
                     </tr>
                     <tr className="hover:bg-slate-50/60 text-slate-900">
-                      <td className="py-2 px-3.5 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">OPM %</td>
-                      {data.profitAndLoss.map((p, i) => <td key={i} className="py-2 px-3.5 text-right font-mono tabular-nums font-semibold">{p.opm}</td>)}
+                      <td className="py-1.5 sm:py-2 px-2 sm:px-3.5 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">OPM %</td>
+                      {data.profitAndLoss.map((p, i) => <td key={i} className="py-1.5 sm:py-2 px-1.5 sm:px-3.5 text-right font-mono tabular-nums font-semibold whitespace-nowrap">{p.opm}</td>)}
                     </tr>
                     <tr className="hover:bg-slate-50/60 font-bold bg-emerald-50/40 border-t border-slate-200">
-                      <td className="py-2.5 px-3.5 text-slate-900 sticky left-0 bg-emerald-50/80 z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Net Profit</td>
-                      {data.profitAndLoss.map((p, i) => <td key={i} className="py-2.5 px-3.5 text-right font-mono tabular-nums text-slate-900 font-extrabold">{p.netProfit}</td>)}
+                      <td className="py-1.5 sm:py-2 px-2 sm:px-3.5 text-slate-900 sticky left-0 bg-emerald-50/80 z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Net Profit</td>
+                      {data.profitAndLoss.map((p, i) => <td key={i} className="py-1.5 sm:py-2 px-1.5 sm:px-3.5 text-right font-mono tabular-nums text-slate-900 font-extrabold whitespace-nowrap">{p.netProfit}</td>)}
                     </tr>
                     <tr className="hover:bg-slate-50/60 text-slate-700 font-mono">
-                      <td className="py-2 px-3.5 font-sans font-semibold sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">EPS in {currencySymbol}</td>
+                      <td className="py-1.5 sm:py-2 px-2 sm:px-3.5 font-sans font-semibold sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">EPS ({currencySymbol})</td>
                       {data.profitAndLoss.map((p, i) => (
-                        <td key={i} className="py-2 px-3.5 text-right font-mono tabular-nums font-bold">
-                          {typeof p.eps === 'string' ? p.eps.replace(/₹/g, currencySymbol) : `${currencySymbol} ${p.eps}`}
+                        <td key={i} className="py-1.5 sm:py-2 px-1.5 sm:px-3.5 text-right font-mono tabular-nums font-bold whitespace-nowrap">
+                          {typeof p.eps === 'string' ? p.eps.replace(/₹/g, currencySymbol) : `${currencySymbol}${p.eps}`}
                         </td>
                       ))}
                     </tr>
                     <tr className="hover:bg-slate-50/60 text-slate-900">
-                      <td className="py-2 px-3.5 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Dividend Payout %</td>
-                      {data.profitAndLoss.map((p, i) => <td key={i} className="py-2 px-3.5 text-right font-mono tabular-nums">{p.dividendPayout}</td>)}
+                      <td className="py-1.5 sm:py-2 px-2 sm:px-3.5 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Div. Payout %</td>
+                      {data.profitAndLoss.map((p, i) => <td key={i} className="py-1.5 sm:py-2 px-1.5 sm:px-3.5 text-right font-mono tabular-nums whitespace-nowrap">{p.dividendPayout}</td>)}
                     </tr>
                   </tbody>
                 </table>
               </div>
             ) : (
-              <p className="text-xs text-slate-600 py-6 text-center">Annual statements are syncing.</p>
+              <p className="text-xs text-slate-600 py-4 text-center">Annual statements are syncing.</p>
             )}
           </div>
-        )}
 
-        {/* Tab 3: Balance Sheet Table */}
-        {activeTab === 'balancesheet' && (
-          <div className="space-y-3 animate-in fade-in duration-150">
-            <div className="flex items-center justify-between text-xs">
-              <h3 className="font-bold text-slate-900">Consolidated Balance Sheet</h3>
-              <span className="text-slate-600 text-xs">As of Fiscal Year End</span>
+        {/* Ad Slot between Profit & Loss and Balance Sheet */}
+        <GoogleAdSlot variant="billboard" adSlot="6303077718" slotLabel="Financial Statements Sponsor" className="px-2.5 sm:px-0" />
+
+        {/* Section 3: Balance Sheet Table */}
+        <div id="fin-balancesheet" className="bg-white sm:rounded-xl border-b sm:border border-slate-200/90 sm:shadow-xs px-2.5 py-3 sm:p-5 space-y-2 sm:space-y-3 scroll-mt-20">
+          <div className="flex items-baseline justify-between gap-2 border-b border-slate-100 pb-2">
+            <div>
+              <h2 className="font-display text-sm sm:text-lg font-bold text-slate-900 tracking-tight">Balance Sheet</h2>
+              <p className="hidden sm:block text-xs text-slate-500">Consolidated Balance Sheet · Assets, Liabilities &amp; Reserves</p>
             </div>
+            <span className="text-[10px] sm:text-xs font-mono text-slate-500 shrink-0">Fiscal Year End</span>
+          </div>
 
             {data.balanceSheet && data.balanceSheet.length > 0 ? (
               <div className="overflow-x-auto border border-slate-200 rounded-lg no-scrollbar">
-                <table className="w-full text-left text-xs font-sans divide-y divide-slate-200">
-                  <thead className="bg-slate-50 text-xs font-bold text-slate-600 uppercase tracking-wider">
+                <table className="w-full text-left text-[10px] sm:text-xs font-sans divide-y divide-slate-200">
+                  <thead className="bg-slate-50 text-[9px] sm:text-xs font-bold text-slate-600 uppercase tracking-tight sm:tracking-wider">
                     <tr>
-                      <th className="py-2.5 px-3.5 sticky left-0 bg-slate-50 z-20 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)] min-w-[140px] sm:min-w-0">Line Item</th>
+                      <th className="py-1.5 sm:py-2.5 px-2 sm:px-3.5 sticky left-0 bg-slate-50 z-20 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Line Item</th>
                       {data.balanceSheet.map((b, idx) => (
-                        <th key={idx} className="py-2.5 px-3.5 text-right font-mono min-w-[85px]">{b.year}</th>
+                        <th key={idx} className="py-1.5 sm:py-2.5 px-1.5 sm:px-3.5 text-right font-mono whitespace-nowrap">{b.year}</th>
                       ))}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-slate-600">
                     <tr className="hover:bg-slate-50/60">
-                      <td className="py-2 px-3.5 font-semibold sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Equity Capital</td>
-                      {data.balanceSheet.map((b, i) => <td key={i} className="py-2 px-3.5 text-right font-mono tabular-nums">{b.equityCapital}</td>)}
+                      <td className="py-1.5 sm:py-2 px-2 sm:px-3.5 font-semibold sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Equity Cap.</td>
+                      {data.balanceSheet.map((b, i) => <td key={i} className="py-1.5 sm:py-2 px-1.5 sm:px-3.5 text-right font-mono tabular-nums whitespace-nowrap">{b.equityCapital}</td>)}
                     </tr>
                     <tr className="hover:bg-slate-50/60">
-                      <td className="py-2 px-3.5 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Reserves & Surplus</td>
-                      {data.balanceSheet.map((b, i) => <td key={i} className="py-2 px-3.5 text-right font-mono tabular-nums">{b.reserves}</td>)}
+                      <td className="py-1.5 sm:py-2 px-2 sm:px-3.5 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Reserves</td>
+                      {data.balanceSheet.map((b, i) => <td key={i} className="py-1.5 sm:py-2 px-1.5 sm:px-3.5 text-right font-mono tabular-nums whitespace-nowrap">{b.reserves}</td>)}
                     </tr>
                     <tr className="hover:bg-slate-50/60">
-                      <td className="py-2 px-3.5 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Borrowings</td>
-                      {data.balanceSheet.map((b, i) => <td key={i} className="py-2 px-3.5 text-right font-mono tabular-nums">{b.borrowings}</td>)}
+                      <td className="py-1.5 sm:py-2 px-2 sm:px-3.5 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Borrowings</td>
+                      {data.balanceSheet.map((b, i) => <td key={i} className="py-1.5 sm:py-2 px-1.5 sm:px-3.5 text-right font-mono tabular-nums whitespace-nowrap">{b.borrowings}</td>)}
                     </tr>
                     <tr className="hover:bg-slate-50/60">
-                      <td className="py-2 px-3.5 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Other Liabilities</td>
-                      {data.balanceSheet.map((b, i) => <td key={i} className="py-2 px-3.5 text-right font-mono tabular-nums">{b.otherLiabilities}</td>)}
+                      <td className="py-1.5 sm:py-2 px-2 sm:px-3.5 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Other Liab.</td>
+                      {data.balanceSheet.map((b, i) => <td key={i} className="py-1.5 sm:py-2 px-1.5 sm:px-3.5 text-right font-mono tabular-nums whitespace-nowrap">{b.otherLiabilities}</td>)}
                     </tr>
                     <tr className="hover:bg-slate-50/60 font-bold bg-slate-50/80 border-t border-slate-200">
-                      <td className="py-2.5 px-3.5 sticky left-0 bg-slate-50 z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Total Liabilities</td>
-                      {data.balanceSheet.map((b, i) => <td key={i} className="py-2.5 px-3.5 text-right font-mono tabular-nums font-bold">{b.totalLiabilities}</td>)}
+                      <td className="py-1.5 sm:py-2 px-2 sm:px-3.5 sticky left-0 bg-slate-50 z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Total Liab.</td>
+                      {data.balanceSheet.map((b, i) => <td key={i} className="py-1.5 sm:py-2 px-1.5 sm:px-3.5 text-right font-mono tabular-nums font-bold whitespace-nowrap">{b.totalLiabilities}</td>)}
                     </tr>
                     <tr className="hover:bg-slate-50/60">
-                      <td className="py-2 px-3.5 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Fixed Assets (Gross/Net)</td>
-                      {data.balanceSheet.map((b, i) => <td key={i} className="py-2 px-3.5 text-right font-mono tabular-nums">{b.fixedAssets}</td>)}
+                      <td className="py-1.5 sm:py-2 px-2 sm:px-3.5 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Fixed Assets</td>
+                      {data.balanceSheet.map((b, i) => <td key={i} className="py-1.5 sm:py-2 px-1.5 sm:px-3.5 text-right font-mono tabular-nums whitespace-nowrap">{b.fixedAssets}</td>)}
                     </tr>
                     <tr className="hover:bg-slate-50/60">
-                      <td className="py-2 px-3.5 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Investments</td>
-                      {data.balanceSheet.map((b, i) => <td key={i} className="py-2 px-3.5 text-right font-mono tabular-nums">{b.investments}</td>)}
+                      <td className="py-1.5 sm:py-2 px-2 sm:px-3.5 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Investments</td>
+                      {data.balanceSheet.map((b, i) => <td key={i} className="py-1.5 sm:py-2 px-1.5 sm:px-3.5 text-right font-mono tabular-nums whitespace-nowrap">{b.investments}</td>)}
                     </tr>
                     <tr className="hover:bg-slate-50/60">
-                      <td className="py-2 px-3.5 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Other Assets & Working Capital</td>
-                      {data.balanceSheet.map((b, i) => <td key={i} className="py-2 px-3.5 text-right font-mono tabular-nums">{b.otherAssets}</td>)}
+                      <td className="py-1.5 sm:py-2 px-2 sm:px-3.5 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Other Assets</td>
+                      {data.balanceSheet.map((b, i) => <td key={i} className="py-1.5 sm:py-2 px-1.5 sm:px-3.5 text-right font-mono tabular-nums whitespace-nowrap">{b.otherAssets}</td>)}
                     </tr>
                     <tr className="hover:bg-slate-50/60 font-bold bg-emerald-50/40 border-t border-slate-200">
-                      <td className="py-2.5 px-3.5 text-slate-900 sticky left-0 bg-emerald-50/80 z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Total Assets</td>
-                      {data.balanceSheet.map((b, i) => <td key={i} className="py-2.5 px-3.5 text-right font-mono tabular-nums text-slate-900 font-extrabold">{b.totalAssets}</td>)}
+                      <td className="py-1.5 sm:py-2 px-2 sm:px-3.5 text-slate-900 sticky left-0 bg-emerald-50/80 z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Total Assets</td>
+                      {data.balanceSheet.map((b, i) => <td key={i} className="py-1.5 sm:py-2 px-1.5 sm:px-3.5 text-right font-mono tabular-nums text-slate-900 font-extrabold whitespace-nowrap">{b.totalAssets}</td>)}
                     </tr>
                   </tbody>
                 </table>
               </div>
             ) : null}
           </div>
-        )}
 
-        {/* Tab 4: Cash Flows Table */}
-        {activeTab === 'cashflow' && (
-          <div className="space-y-3 animate-in fade-in duration-150">
-            <div className="flex items-center justify-between text-xs">
-              <h3 className="font-bold text-slate-900">Cash Flow Statements</h3>
-              <span className="text-slate-600 text-xs">Annual Cash Progression</span>
+        {/* Section 4: Cash Flows Table */}
+        <div id="fin-cashflow" className="bg-white sm:rounded-xl border-b sm:border border-slate-200/90 sm:shadow-xs px-2.5 py-3 sm:p-5 space-y-2 sm:space-y-3 scroll-mt-20">
+          <div className="flex items-baseline justify-between gap-2 border-b border-slate-100 pb-2">
+            <div>
+              <h2 className="font-display text-sm sm:text-lg font-bold text-slate-900 tracking-tight">Cash Flows</h2>
+              <p className="hidden sm:block text-xs text-slate-500">Operating, Investing &amp; Financing Cash Flow Statements</p>
             </div>
+            <span className="text-[10px] sm:text-xs font-mono text-slate-500 shrink-0">Annual Cash</span>
+          </div>
 
             {data.cashFlows && data.cashFlows.length > 0 ? (
               <div className="overflow-x-auto border border-slate-200 rounded-lg no-scrollbar">
-                <table className="w-full text-left text-xs font-sans divide-y divide-slate-200">
-                  <thead className="bg-slate-50 text-xs font-bold text-slate-600 uppercase tracking-wider">
+                <table className="w-full text-left text-[10px] sm:text-xs font-sans divide-y divide-slate-200">
+                  <thead className="bg-slate-50 text-[9px] sm:text-xs font-bold text-slate-600 uppercase tracking-tight sm:tracking-wider">
                     <tr>
-                      <th className="py-2.5 px-3.5 sticky left-0 bg-slate-50 z-20 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)] min-w-[150px] sm:min-w-0">Cash Flow Activity</th>
+                      <th className="py-1.5 sm:py-2.5 px-2 sm:px-3.5 sticky left-0 bg-slate-50 z-20 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Activity</th>
                       {data.cashFlows.map((c, idx) => (
-                        <th key={idx} className="py-2.5 px-3.5 text-right font-mono min-w-[85px]">{c.year}</th>
+                        <th key={idx} className="py-1.5 sm:py-2.5 px-1.5 sm:px-3.5 text-right font-mono whitespace-nowrap">{c.year}</th>
                       ))}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-slate-600">
                     <tr className="hover:bg-slate-50/60">
-                      <td className="py-2.5 px-3.5 font-semibold text-emerald-800 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Cash from Operating Activity</td>
-                      {data.cashFlows.map((c, i) => <td key={i} className="py-2.5 px-3.5 text-right font-mono tabular-nums text-emerald-700 font-bold">{c.operatingCash}</td>)}
+                      <td className="py-1.5 sm:py-2 px-2 sm:px-3.5 font-semibold text-emerald-800 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Operating CF</td>
+                      {data.cashFlows.map((c, i) => <td key={i} className="py-1.5 sm:py-2 px-1.5 sm:px-3.5 text-right font-mono tabular-nums text-emerald-700 font-bold whitespace-nowrap">{c.operatingCash}</td>)}
                     </tr>
                     <tr className="hover:bg-slate-50/60 text-slate-900">
-                      <td className="py-2 px-3.5 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Cash from Investing Activity</td>
-                      {data.cashFlows.map((c, i) => <td key={i} className="py-2 px-3.5 text-right font-mono tabular-nums">{c.investingCash}</td>)}
+                      <td className="py-1.5 sm:py-2 px-2 sm:px-3.5 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Investing CF</td>
+                      {data.cashFlows.map((c, i) => <td key={i} className="py-1.5 sm:py-2 px-1.5 sm:px-3.5 text-right font-mono tabular-nums whitespace-nowrap">{c.investingCash}</td>)}
                     </tr>
                     <tr className="hover:bg-slate-50/60 text-slate-900">
-                      <td className="py-2 px-3.5 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Cash from Financing Activity</td>
-                      {data.cashFlows.map((c, i) => <td key={i} className="py-2 px-3.5 text-right font-mono tabular-nums">{c.financingCash}</td>)}
+                      <td className="py-1.5 sm:py-2 px-2 sm:px-3.5 sticky left-0 bg-white z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Financing CF</td>
+                      {data.cashFlows.map((c, i) => <td key={i} className="py-1.5 sm:py-2 px-1.5 sm:px-3.5 text-right font-mono tabular-nums whitespace-nowrap">{c.financingCash}</td>)}
                     </tr>
                     <tr className="hover:bg-slate-50/60 font-bold bg-slate-50/80 border-t border-slate-200">
-                      <td className="py-2.5 px-3.5 sticky left-0 bg-slate-50 z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Net Cash Flow</td>
-                      {data.cashFlows.map((c, i) => <td key={i} className="py-2.5 px-3.5 text-right font-mono tabular-nums font-bold">{c.netCashFlow}</td>)}
+                      <td className="py-1.5 sm:py-2 px-2 sm:px-3.5 sticky left-0 bg-slate-50 z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">Net Cash Flow</td>
+                      {data.cashFlows.map((c, i) => <td key={i} className="py-1.5 sm:py-2 px-1.5 sm:px-3.5 text-right font-mono tabular-nums font-bold whitespace-nowrap">{c.netCashFlow}</td>)}
                     </tr>
                   </tbody>
                 </table>
               </div>
             ) : null}
           </div>
-        )}
 
-        {/* Tab 5: Ratios & Shareholding */}
-        {activeTab === 'ratios' && (
-          <div className="space-y-4 animate-in fade-in duration-150">
-            <h3 className="text-xs font-bold text-slate-900">Key Valuation & Operational Ratios</h3>
+        {/* Ad Slot between Cash Flows and Ratios */}
+        <GoogleAdSlot variant="billboard" adSlot="7506474019" slotLabel="Cash Flow & Valuation Sponsor" className="px-3 sm:px-0" />
+
+        {/* Section 5: Ratios & Shareholding */}
+        <div id="fin-ratios" className="bg-white sm:rounded-xl border-b sm:border border-slate-200/90 sm:shadow-xs px-2.5 py-3 sm:p-5 space-y-3 scroll-mt-20">
+          <div className="flex items-baseline justify-between gap-2 border-b border-slate-100 pb-2">
+            <div>
+              <h2 className="font-display text-sm sm:text-lg font-bold text-slate-900 tracking-tight">Ratios &amp; Shareholding</h2>
+              <p className="hidden sm:block text-xs text-slate-500">Key Valuation, Operational Ratios &amp; Ownership Breakdown</p>
+            </div>
+            <span className="text-[10px] sm:text-xs font-mono text-slate-500 shrink-0">Fundamentals</span>
+          </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 text-xs">
               <div className="p-3 rounded-lg border border-slate-200 bg-slate-50/60 space-y-1">
@@ -1277,17 +1297,16 @@ export default function CompanyPage() {
               </div>
             </div>
           </div>
-        )}
 
-        {/* Tab 6: Official BSE Filings, Concall Transcripts & Investor Presentations */}
-        {activeTab === 'bse' && (
-          <div className="space-y-4 animate-in fade-in duration-150">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        {/* Section 6: Official BSE Filings, Concall Transcripts & Investor Presentations */}
+        {isIndian && (
+          <div id="fin-bse" className="bg-white sm:rounded-xl border-b sm:border border-slate-200/90 sm:shadow-xs px-2.5 py-3 sm:p-5 space-y-3 scroll-mt-20">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-2">
               <div>
-                <h3 className="text-xs font-bold text-slate-900">
-                  Official BSE Corporate Filings & Concall Transcripts
-                </h3>
-                <p className="text-xs text-slate-600 mt-0.5">
+                <h2 className="font-display text-sm sm:text-lg font-bold text-slate-900 tracking-tight">
+                  BSE Filings &amp; Concalls ({data.bseAnnouncements?.length || 0})
+                </h2>
+                <p className="hidden sm:block text-xs text-slate-500 mt-0.5">
                   Sourced live from official BSE India Regulatory Feed (Scrip Code: {data.bseScripCode || 'Active'})
                 </p>
               </div>
@@ -1381,12 +1400,15 @@ export default function CompanyPage() {
           </div>
         )}
 
-        {/* Tab 7: BSE Bhavcopy Delivery Analytics */}
-        {activeTab === 'delivery' && (
-          <div className="space-y-4 animate-in fade-in duration-150">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xs font-bold text-slate-900">Exchange Delivery & Accumulation Logs (BSE Bhavcopy)</h3>
-              <span className="text-xs text-slate-900 font-mono">Real-Time Daily Settlement</span>
+        {/* Section 7: BSE Bhavcopy Delivery Analytics */}
+        {isIndian && (
+          <div id="fin-delivery" className="bg-white sm:rounded-xl border-b sm:border border-slate-200/90 sm:shadow-xs px-2.5 py-3 sm:p-5 space-y-3 scroll-mt-20">
+            <div className="flex items-baseline justify-between gap-2 border-b border-slate-100 pb-2">
+              <div>
+                <h2 className="font-display text-sm sm:text-lg font-bold text-slate-900 tracking-tight">BSE Bhavcopy Delivery</h2>
+                <p className="hidden sm:block text-xs text-slate-500">Exchange Delivery &amp; Institutional Accumulation Logs</p>
+              </div>
+              <span className="text-[10px] sm:text-xs text-slate-500 font-mono shrink-0">Daily Settlement</span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
