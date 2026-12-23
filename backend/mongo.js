@@ -13,7 +13,7 @@ const FALLBACK_DB_PATH = process.env.VERCEL
   ? path.join('/tmp', 'database.json') 
   : ORIGINAL_DB_PATH;
 
-const MONGODB_URI = process.env.MONGODB_URI || 'mongodb+srv://harikothapalli61_db_user:eSmVuqLM1RkJlmU2@profitsheets.qhgyvkc.mongodb.net/profitsheets?retryWrites=true&w=majority';
+const MONGODB_URI = (process.env.MONGODB_URI || '').trim();
 
 // -------------------------------------------------------------
 // MONGOOSE SCHEMAS & MODELS

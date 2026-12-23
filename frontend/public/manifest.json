@@ -4,18 +4,14 @@
   "description": "Stock Data, Audited Financials, News & 1-Click Zerodha Kite Demat Trading",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f8fafc",
-  "theme_color": "#00965e",
+  "background_color": "#ffffff",
+  "theme_color": "#009973",
   "icons": [
     {
       "src": "/favicon.png",
-      "sizes": "64x64 32x32 24x24 16x16",
-      "type": "image/png"
-    },
-    {
-      "src": "/logo.png",
-      "sizes": "192x192 512x512",
-      "type": "image/png"
+      "sizes": "244x244",
+      "type": "image/png",
+      "purpose": "any"
     }
   ]
 }

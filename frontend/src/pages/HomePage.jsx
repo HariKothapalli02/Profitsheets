@@ -472,8 +472,8 @@ export default function HomePage() {
 
       {/* 2. HERO SECTION (Unboxed on Page Canvas with Roaming Crowd + Stock Scatter) */}
       <section className="reveal-init stagger-1 relative text-center space-y-4 sm:space-y-6">
-        {/* Top Hero Banner with Roaming People Background (dropdown stays unclipped) */}
-        <div className="relative rounded-2xl py-5 sm:py-8 px-2 sm:px-4">
+        {/* Top Hero Banner with Roaming People Background (dropdown stays unclipped & above cards below) */}
+        <div className="relative z-30 rounded-2xl py-5 sm:py-8 px-2 sm:px-4">
           <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl">
             <CandlestickAsciiCanvas className="absolute inset-0 w-full h-full opacity-15 sm:opacity-20" />
             <HeroStockParticles />

@@ -25,6 +25,7 @@ const DIST_PATH = path.join(__dirname, '..', 'frontend', 'dist');
 
 const app = express();
 app.disable('x-powered-by');
+app.set('trust proxy', 1);
 const PORT = process.env.PORT || 5000;
 const JWT_SECRET = process.env.JWT_SECRET || (() => {
   if (process.env.NODE_ENV === 'production') {
@@ -84,8 +85,27 @@ app.use((req, res, next) => {
   }
   next();
 });
+const DEFAULT_ALLOWED_ORIGINS = [
+  'https://profitsheets.com',
+  'https://www.profitsheets.com',
+  'https://test.profitsheets.com',
+  'http://localhost:3000',
+  'http://localhost:5173',
+  'http://127.0.0.1:3000',
+  'http://127.0.0.1:5173'
+];
+const allowedOrigins = new Set(
+  (process.env.CORS_ORIGIN
+    ? process.env.CORS_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean)
+    : DEFAULT_ALLOWED_ORIGINS)
+);
 app.use(cors({
-  origin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean) : true,
+  origin: (origin, callback) => {
+    // Allow non-browser / same-origin server requests with no Origin header
+    if (!origin) return callback(null, true);
+    if (allowedOrigins.has(origin)) return callback(null, true);
+    return callback(new Error('CORS origin not allowed'));
+  },
   credentials: true
 }));
 app.use(express.json({ limit: '256kb' }));
@@ -287,10 +307,10 @@ function issueAuthToken(user, scope = 'user') {
   };
 }
 
-// In-memory sliding window rate limiter for auth endpoints
+// In-memory sliding window rate limiter for auth endpoints (uses Express trust-proxy req.ip)
 const authRateBuckets = new Map();
 function checkAuthRateLimit(req, res, bucket, maxAttempts, windowMs, keyExtra = '') {
-  const ip = (req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').toString().split(',')[0].trim();
+  const ip = String(req.ip || req.socket?.remoteAddress || 'unknown').trim();
   const key = `${bucket}:${ip}:${keyExtra}`;
   const now = Date.now();
   const recent = (authRateBuckets.get(key) || []).filter((ts) => now - ts < windowMs);
@@ -305,7 +325,7 @@ function checkAuthRateLimit(req, res, bucket, maxAttempts, windowMs, keyExtra = 
   return true;
 }
 
-// Auth Middleware (enforces token expiration & invalidation after password reset)
+// Auth Middleware (enforces token expiration, password-reset revocation & fails closed on DB error)
 async function authenticateToken(req, res, next) {
   const authHeader = req.headers['authorization'];
   const token = authHeader && authHeader.split(' ')[1];
@@ -332,9 +352,9 @@ async function authenticateToken(req, res, next) {
       }
       req.user = decoded;
       next();
-    } catch (_) {
-      req.user = decoded;
-      next();
+    } catch (dbErr) {
+      console.error('[Auth] User verification DB error:', dbErr?.message || dbErr);
+      return res.status(503).json({ error: 'Authentication service temporarily unavailable. Please retry.', code: 'AUTH_UNAVAILABLE' });
     }
   });
 }
@@ -356,9 +376,7 @@ async function requireAdmin(req, res, next) {
 }
 
 function getClientIp(req) {
-  const fwd = req.headers['x-forwarded-for'];
-  if (typeof fwd === 'string' && fwd.trim()) return fwd.split(',')[0].trim();
-  return req.ip || req.socket?.remoteAddress || '';
+  return String(req.ip || req.socket?.remoteAddress || '').trim();
 }
 
 function logAuditEvent(req, entry) {
@@ -533,54 +551,11 @@ app.post('/api/auth/signup/verify', async (req, res) => {
   }
 });
 
-// Legacy direct register endpoint (kept with password validation & expiring JWT)
-app.post('/api/auth/register', async (req, res) => {
-  try {
-    const cleanName = String(req.body?.name || '').trim();
-    const cleanEmail = normalizeEmail(req.body?.email);
-    const cleanMobile = normalizeMobile(req.body?.mobile);
-    const password = String(req.body?.password || '');
-
-    if (!checkAuthRateLimit(req, res, 'register', 5, 15 * 60 * 1000, cleanEmail)) return;
-    if (!cleanName || !isValidEmail(cleanEmail) || !password) {
-      return res.status(400).json({ error: 'Name, valid email, and password are required' });
-    }
-    const pwErr = validatePasswordStrength(password);
-    if (pwErr) return res.status(400).json({ error: pwErr });
-
-    const existing = await mongoDao.findUserByEmail(cleanEmail);
-    if (existing) {
-      return res.status(400).json({ error: 'An account with this email already exists' });
-    }
-
-    const hashedPassword = await bcrypt.hash(password, 12);
-    const userId = 'usr_' + Date.now() + crypto.randomBytes(3).toString('hex');
-
-    const newUser = {
-      id: userId,
-      name: cleanName,
-      email: cleanEmail,
-      ...(cleanMobile ? { mobile: cleanMobile } : {}),
-      password: hashedPassword,
-      walletBalance: 0,
-      watchlist: [],
-      createdAt: new Date()
-    };
-
-    await mongoDao.createUser(newUser);
-
-    const auth = issueAuthToken(newUser);
-    res.status(201).json({
-      message: 'Account created successfully',
-      token: auth.token,
-      expiresInSeconds: auth.expiresInSeconds,
-      expiresAt: auth.expiresAt,
-      user: sanitizeUser(newUser)
-    });
-  } catch (err) {
-    console.error('Register error:', err);
-    res.status(500).json({ error: 'Server error during registration' });
-  }
+// Legacy direct register endpoint disabled to enforce OTP signup verification
+app.post('/api/auth/register', (req, res) => {
+  return res.status(410).json({
+    error: 'Direct registration is disabled. Please complete OTP verification via /api/auth/signup/request-otp.'
+  });
 });
 
 // Login (supports Email or Mobile + Password, rate-limited, 2h expiring JWT)
@@ -606,8 +581,8 @@ app.post('/api/auth/login', async (req, res) => {
     }
 
     if (isAdminUser(user)) {
-      return res.status(403).json({
-        error: 'Administrator accounts cannot sign in through the normal login page. Use the Admin Portal.'
+      return res.status(401).json({
+        error: 'Invalid credentials'
       });
     }
 
@@ -704,8 +679,8 @@ app.post('/api/auth/forgot-password/request-otp', async (req, res) => {
     }
 
     const user = await mongoDao.findUserByEmailOrMobile(identifier);
-    if (!user) {
-      return res.status(404).json({ error: 'No account found with this email or mobile number' });
+    if (!user || isAdminUser(user)) {
+      return res.status(404).json({ error: 'No eligible user account found with this email or mobile number' });
     }
 
     const otp = generateOtpCode();
@@ -1687,8 +1662,23 @@ app.get('/api/user/orders/:id/track', authenticateToken, async (req, res) => {
   res.json({ order });
 });
 
+// Per-user async lock to prevent concurrent order double-spend / oversell race conditions
+const userOrderLocks = new Map();
+function withUserOrderLock(userId, task) {
+  const prev = userOrderLocks.get(userId) || Promise.resolve();
+  const next = prev.then(task, task);
+  const cleanup = next.finally(() => {
+    if (userOrderLocks.get(userId) === cleanup) {
+      userOrderLocks.delete(userId);
+    }
+  });
+  userOrderLocks.set(userId, cleanup);
+  return next;
+}
+
 // POST Create new order (Virtual Demo or Zerodha Kite gateway dispatch)
 app.post('/api/user/orders', authenticateToken, async (req, res) => {
+  return withUserOrderLock(req.user.id, async () => {
   const {
     symbol,
     action,
@@ -1709,17 +1699,31 @@ app.post('/api/user/orders', authenticateToken, async (req, res) => {
   }
 
   const actionUpper = String(action).toUpperCase();
+  const orderTypeUpper = String(orderType || 'MARKET').toUpperCase();
   const productUpper = String(product || 'CNC').toUpperCase();
   const isMis = productUpper === 'MIS';
-  const qty = Number(quantity);
-  const unitPrice = Number(price);
+  const qty = Math.floor(Number(quantity));
+  let unitPrice = Number(price);
   if (!['BUY', 'SELL'].includes(actionUpper) || !Number.isFinite(qty) || qty <= 0 || !Number.isFinite(unitPrice) || unitPrice <= 0) {
     return res.status(400).json({ error: 'Invalid order action, quantity, or price' });
   }
-  const totalVal = Number((qty * unitPrice).toFixed(2));
-  const requiredMargin = isMis ? Number((totalVal / 5).toFixed(2)) : totalVal;
   const isVirtualDemo = isDemo || broker.toLowerCase().includes('demo') || broker.toLowerCase().includes('virtual');
   const normalizedVariety = String(variety || 'REGULAR').toUpperCase();
+
+  // Enforce server-side live market price for Virtual Demo MARKET orders (prevents client price tampering)
+  if (isVirtualDemo && orderTypeUpper === 'MARKET') {
+    try {
+      const liveQuote = await fetchLiveQuote(String(symbol).trim().toUpperCase());
+      const serverPrice = Number(liveQuote?.currentPrice ?? liveQuote?.price);
+      if (Number.isFinite(serverPrice) && serverPrice > 0) {
+        unitPrice = Number(serverPrice.toFixed(2));
+      }
+    } catch (_) {
+      // Fall back to validated client price only if upstream quote feed is unreachable
+    }
+  }
+  const totalVal = Number((qty * unitPrice).toFixed(2));
+  const requiredMargin = isMis ? Number((totalVal / 5).toFixed(2)) : totalVal;
 
   // Validate virtual demo balance (BUY: 5x margin for MIS, 1x for CNC) and holdings (SELL) before creating order
   let demoUser = null;
@@ -1838,6 +1842,7 @@ app.post('/api/user/orders', authenticateToken, async (req, res) => {
     order: orderObj,
     walletBalance: balanceApplied && computedNextBalance !== null ? computedNextBalance : Number(demoUser?.walletBalance ?? 0)
   });
+  });
 });
 
 // PATCH / PUT update order status upon execution confirmation in Kite
@@ -1940,17 +1945,20 @@ app.post('/api/kite/postback', async (req, res) => {
     const tag = payload.tag;
     const rawStatus = (payload.status || '').toUpperCase();
 
-    // Verify Kite Connect SHA-256 postback checksum when KITE_API_SECRET is configured
-    const kiteSecret = process.env.KITE_API_SECRET;
-    if (kiteSecret) {
-      const providedChecksum = String(payload.checksum || '').trim();
-      const expectedChecksum = crypto
-        .createHash('sha256')
-        .update(`${orderId || ''}${payload.status || ''}${kiteSecret}`)
-        .digest('hex');
-      if (!providedChecksum || providedChecksum !== expectedChecksum) {
-        return res.status(403).json({ error: 'Invalid Kite postback checksum' });
-      }
+    // Fail closed: require KITE_API_SECRET and verify SHA-256 postback checksum on every webhook
+    const kiteSecret = (process.env.KITE_API_SECRET || '').trim();
+    if (!kiteSecret) {
+      return res.status(503).json({ error: 'Kite postback webhook is not configured' });
+    }
+    const providedChecksum = String(payload.checksum || '').trim();
+    const expectedChecksum = crypto
+      .createHash('sha256')
+      .update(`${orderId || ''}${payload.status || ''}${kiteSecret}`)
+      .digest('hex');
+    const providedBuf = Buffer.from(providedChecksum, 'utf8');
+    const expectedBuf = Buffer.from(expectedChecksum, 'utf8');
+    if (!providedChecksum || providedBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(providedBuf, expectedBuf)) {
+      return res.status(403).json({ error: 'Invalid Kite postback checksum' });
     }
     const normalizedStatus = (rawStatus === 'EXECUTED' || rawStatus === 'COMPLETE') ? 'COMPLETE' : rawStatus;
     const avgPrice = payload.average_price || payload.averagePrice || payload.price;
@@ -2020,10 +2028,29 @@ app.post('/api/user/trades', authenticateToken, async (req, res) => {
   return app.handle(req, res);
 });
 
+// Safe paper balance reset: never trusts client-supplied arbitrary amount; resets strictly to active plan's base virtual cash
 app.post('/api/user/reset-balance', authenticateToken, async (req, res) => {
-  const { amount = 0 } = req.body;
-  await mongoDao.updateUserBalance(req.user.id, Number(amount));
-  res.json({ message: 'Virtual cash balance reset successfully', walletBalance: Number(amount) });
+  try {
+    const user = await mongoDao.findUserById(req.user.id);
+    if (!user) return res.status(404).json({ error: 'User not found' });
+
+    const cfg = await mongoDao.getSetting('pricing_config', DEFAULT_PRICING_CONFIG);
+    const plans = Array.isArray(cfg?.plans) && cfg.plans.length > 0 ? cfg.plans : DEFAULT_PRICING_CONFIG.plans;
+    const activePlanName = String(user.paperPlan || '').trim().toUpperCase();
+    const matchedPlan = activePlanName
+      ? plans.find((p) => String(p.name || '').trim().toUpperCase() === activePlanName)
+      : null;
+    const resetAmount = matchedPlan ? resolvePlanVirtualCash(matchedPlan) : 0;
+
+    await mongoDao.clearOrders(req.user.id);
+    await mongoDao.updateUserBalance(req.user.id, resetAmount);
+    res.json({
+      message: 'Virtual cash balance reset to your active plan limit',
+      walletBalance: resetAmount
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to reset virtual cash balance' });
+  }
 });
 
 function resolvePlanVirtualCash(plan) {
@@ -2103,8 +2130,27 @@ app.post('/api/admin/reset-paper-accounts', authenticateToken, requireAdmin, asy
 });
 
 app.delete('/api/user/orders', authenticateToken, async (req, res) => {
-  await mongoDao.clearOrders(req.user.id);
-  res.json({ message: 'Order history cleared successfully' });
+  try {
+    const user = await mongoDao.findUserById(req.user.id);
+    await mongoDao.clearOrders(req.user.id);
+    // Reconcile virtual cash back to the user's active plan capital so clearing orders doesn't leave orphaned balances
+    let reconciledBalance = 0;
+    if (user?.paperPlan) {
+      const cfg = await mongoDao.getSetting('pricing_config', DEFAULT_PRICING_CONFIG);
+      const plans = Array.isArray(cfg?.plans) && cfg.plans.length > 0 ? cfg.plans : DEFAULT_PRICING_CONFIG.plans;
+      const matchedPlan = plans.find(
+        (p) => String(p.name || '').trim().toUpperCase() === String(user.paperPlan).trim().toUpperCase()
+      );
+      reconciledBalance = matchedPlan ? resolvePlanVirtualCash(matchedPlan) : 0;
+    }
+    await mongoDao.updateUserBalance(req.user.id, reconciledBalance);
+    res.json({
+      message: 'Order history cleared and virtual balance reconciled',
+      walletBalance: reconciledBalance
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to clear order history' });
+  }
 });
 
 // -------------------------------------------------------------

@@ -27,13 +27,14 @@ const AboutPage = lazy(() => import('./pages/AboutPage'));
 const SupportPage = lazy(() => import('./pages/SupportPage'));
 const AdminPage = lazy(() => import('./pages/AdminPage'));
 
-const INTRO_SESSION_KEY = 'ps_intro_seen_at';
-const INTRO_TTL_MS = 30 * 60 * 1000; // Re-show entry animation after 30 mins or on a new browser session
+const INTRO_STORAGE_KEY = 'ps_intro_seen_at';
+const INTRO_TTL_MS = 30 * 60 * 1000; // Re-show animated entry intro only after 30 mins
 
 function shouldShowEntryIntro(isStandalone) {
   if (isStandalone || typeof window === 'undefined') return false;
   try {
-    const raw = window.sessionStorage.getItem(INTRO_SESSION_KEY);
+    // Use localStorage so mobile PWA re-opens within 30 mins don't replay the splash repeatedly
+    const raw = window.localStorage.getItem(INTRO_STORAGE_KEY);
     if (!raw) return true;
     const seenAt = Number(raw);
     if (!Number.isFinite(seenAt)) return true;
@@ -54,7 +55,7 @@ export default function App() {
   useEffect(() => {
     if (showIntro && !isStandaloneRoute) {
       try {
-        window.sessionStorage.setItem(INTRO_SESSION_KEY, String(Date.now()));
+        window.localStorage.setItem(INTRO_STORAGE_KEY, String(Date.now()));
       } catch {
         // ignore storage restrictions
       }
