@@ -1,95 +1,57 @@
 import React, { useEffect, useState, useRef } from 'react';
+import { motion } from 'framer-motion';
 
 export default function HeroText({
   text = 'PROFITSHEETS',
   subtitle = 'Investments made simple',
   accentColor = '#009973',
   accentFromIndex = 6,
-  durationMs = 1450,
+  durationMs = 2100,
   className = '',
   onComplete
 }) {
+  const [started, setStarted] = useState(false);
   const [exiting, setExiting] = useState(false);
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
   const characters = text.split('');
 
   useEffect(() => {
-    const prefersReduced =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const effectiveDuration = prefersReduced ? 250 : durationMs;
+    let raf1 = 0;
+    let raf2 = 0;
+    let fadeTimer = null;
+    let doneTimer = null;
 
-    const fadeTimer = setTimeout(() => {
-      setExiting(true);
-    }, effectiveDuration);
-
-    const doneTimer = setTimeout(() => {
-      if (onCompleteRef.current) onCompleteRef.current();
-    }, effectiveDuration + 380);
+    // Wait 2 animation frames so the browser paints frame 0 before starting the shutter motion
+    raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        setStarted(true);
+        fadeTimer = setTimeout(() => {
+          setExiting(true);
+        }, durationMs);
+        doneTimer = setTimeout(() => {
+          if (onCompleteRef.current) onCompleteRef.current();
+        }, durationMs + 420);
+      });
+    });
 
     return () => {
-      clearTimeout(fadeTimer);
-      clearTimeout(doneTimer);
+      if (raf1) window.cancelAnimationFrame(raf1);
+      if (raf2) window.cancelAnimationFrame(raf2);
+      if (fadeTimer) clearTimeout(fadeTimer);
+      if (doneTimer) clearTimeout(doneTimer);
     };
   }, [durationMs]);
 
   return (
-    <div
-      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center h-screen w-screen overflow-hidden bg-white transition-opacity duration-[380ms] ease-out ${
-        exiting ? 'opacity-0 pointer-events-none' : 'opacity-100'
+    <motion.div
+      initial={{ opacity: 1 }}
+      animate={{ opacity: exiting ? 0 : 1 }}
+      transition={{ duration: 0.42, ease: 'easeOut' }}
+      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center h-screen w-screen overflow-hidden bg-white ${
+        exiting ? 'pointer-events-none' : ''
       } ${className}`}
-      style={{ willChange: 'opacity' }}
     >
-      <style>{`
-        @keyframes ps-shutter-reveal {
-          0% {
-            opacity: 0.2;
-            transform: translate3d(0, 8px, 0);
-          }
-          100% {
-            opacity: 1;
-            transform: translate3d(0, 0, 0);
-          }
-        }
-        @keyframes ps-slice-right {
-          0% {
-            opacity: 0;
-            transform: translate3d(-105%, 0, 0);
-          }
-          45% {
-            opacity: 0.95;
-          }
-          100% {
-            opacity: 0;
-            transform: translate3d(105%, 0, 0);
-          }
-        }
-        @keyframes ps-slice-left {
-          0% {
-            opacity: 0;
-            transform: translate3d(105%, 0, 0);
-          }
-          45% {
-            opacity: 0.95;
-          }
-          100% {
-            opacity: 0;
-            transform: translate3d(-105%, 0, 0);
-          }
-        }
-        @keyframes ps-sub-in {
-          0% {
-            opacity: 0;
-            transform: translate3d(0, 6px, 0);
-          }
-          100% {
-            opacity: 1;
-            transform: translate3d(0, 0, 0);
-          }
-        }
-      `}</style>
-
       {/* Subtle Background Grid */}
       <div
         className="absolute inset-0 opacity-[0.045] pointer-events-none"
@@ -105,82 +67,126 @@ export default function HeroText({
         <div className="flex justify-center items-center w-full whitespace-nowrap">
           {characters.map((char, i) => {
             const isBrandAccent = i >= accentFromIndex;
-            const baseDelay = i * 42;
+            const delay = i * 0.05;
             const displayChar = char === ' ' ? '\u00A0' : char;
 
             return (
               <div key={i} className="relative px-[0.12vw] overflow-hidden">
                 {/* Main Character */}
-                <span
-                  className="font-display text-[10.5vw] sm:text-[9vw] leading-none font-bold tracking-tight inline-block"
-                  style={{
-                    color: isBrandAccent ? accentColor : '#0c324e',
-                    willChange: 'transform, opacity',
-                    animation: `ps-shutter-reveal 620ms cubic-bezier(0.22, 1, 0.36, 1) ${baseDelay + 140}ms both`
+                <motion.span
+                  initial={{ opacity: 0, y: 18, scale: 0.92, filter: 'blur(6px)' }}
+                  animate={
+                    started
+                      ? { opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }
+                      : { opacity: 0, y: 18, scale: 0.92, filter: 'blur(6px)' }
+                  }
+                  transition={{
+                    duration: 0.65,
+                    delay: delay + 0.18,
+                    ease: [0.22, 1, 0.36, 1]
                   }}
+                  className="font-display text-[10.5vw] sm:text-[9vw] leading-none font-bold tracking-tight inline-block"
+                  style={{ color: isBrandAccent ? accentColor : '#0c324e' }}
                 >
                   {displayChar}
-                </span>
+                </motion.span>
 
                 {/* Top Slice Layer */}
-                <span
+                <motion.span
                   aria-hidden="true"
+                  initial={{ x: '-115%', opacity: 0 }}
+                  animate={
+                    started
+                      ? { x: ['-115%', '0%', '115%'], opacity: [0, 1, 0] }
+                      : { x: '-115%', opacity: 0 }
+                  }
+                  transition={{
+                    duration: 0.8,
+                    delay,
+                    ease: [0.22, 1, 0.36, 1]
+                  }}
                   className="font-display absolute inset-0 text-[10.5vw] sm:text-[9vw] leading-none font-bold tracking-tight z-10 pointer-events-none"
                   style={{
                     clipPath: 'polygon(0 0, 100% 0, 100% 35%, 0 35%)',
-                    color: accentColor,
-                    willChange: 'transform, opacity',
-                    animation: `ps-slice-right 780ms cubic-bezier(0.22, 1, 0.36, 1) ${baseDelay}ms both`
+                    color: accentColor
                   }}
                 >
                   {displayChar}
-                </span>
+                </motion.span>
 
                 {/* Middle Slice Layer */}
-                <span
+                <motion.span
                   aria-hidden="true"
+                  initial={{ x: '115%', opacity: 0 }}
+                  animate={
+                    started
+                      ? { x: ['115%', '0%', '-115%'], opacity: [0, 1, 0] }
+                      : { x: '115%', opacity: 0 }
+                  }
+                  transition={{
+                    duration: 0.8,
+                    delay: delay + 0.08,
+                    ease: [0.22, 1, 0.36, 1]
+                  }}
                   className="font-display absolute inset-0 text-[10.5vw] sm:text-[9vw] leading-none font-bold tracking-tight text-[#0c324e] z-10 pointer-events-none"
                   style={{
-                    clipPath: 'polygon(0 35%, 100% 35%, 100% 65%, 0 65%)',
-                    willChange: 'transform, opacity',
-                    animation: `ps-slice-left 780ms cubic-bezier(0.22, 1, 0.36, 1) ${baseDelay + 70}ms both`
+                    clipPath: 'polygon(0 35%, 100% 35%, 100% 65%, 0 65%)'
                   }}
                 >
                   {displayChar}
-                </span>
+                </motion.span>
 
                 {/* Bottom Slice Layer */}
-                <span
+                <motion.span
                   aria-hidden="true"
+                  initial={{ x: '-115%', opacity: 0 }}
+                  animate={
+                    started
+                      ? { x: ['-115%', '0%', '115%'], opacity: [0, 1, 0] }
+                      : { x: '-115%', opacity: 0 }
+                  }
+                  transition={{
+                    duration: 0.8,
+                    delay: delay + 0.16,
+                    ease: [0.22, 1, 0.36, 1]
+                  }}
                   className="font-display absolute inset-0 text-[10.5vw] sm:text-[9vw] leading-none font-bold tracking-tight z-10 pointer-events-none"
                   style={{
                     clipPath: 'polygon(0 65%, 100% 65%, 100% 100%, 0 100%)',
-                    color: accentColor,
-                    willChange: 'transform, opacity',
-                    animation: `ps-slice-right 780ms cubic-bezier(0.22, 1, 0.36, 1) ${baseDelay + 140}ms both`
+                    color: accentColor
                   }}
                 >
                   {displayChar}
-                </span>
+                </motion.span>
               </div>
             );
           })}
         </div>
 
-        <p
+        <motion.p
+          initial={{ opacity: 0, y: 10 }}
+          animate={started ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }}
+          transition={{ duration: 0.55, delay: 0.55, ease: [0.22, 1, 0.36, 1] }}
           className="mt-5 text-xs sm:text-sm uppercase tracking-[0.35em] font-medium text-neutral-500 text-center"
-          style={{
-            willChange: 'transform, opacity',
-            animation: 'ps-sub-in 550ms cubic-bezier(0.22, 1, 0.36, 1) 420ms both'
-          }}
         >
           {subtitle}
-        </p>
+        </motion.p>
+
+        {/* Smooth Brand Accent Sweep Bar */}
+        <div className="mt-4 w-36 sm:w-48 h-[2px] rounded-full bg-neutral-200 overflow-hidden">
+          <motion.div
+            initial={{ scaleX: 0 }}
+            animate={started ? { scaleX: 1 } : { scaleX: 0 }}
+            transition={{ duration: (durationMs - 250) / 1000, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
+            className="h-full w-full origin-left rounded-full"
+            style={{ backgroundColor: accentColor }}
+          />
+        </div>
       </div>
 
       {/* Corner Accents */}
       <div className="absolute top-6 left-6 sm:top-8 sm:left-8 border-l border-t border-black/[0.1] w-10 h-10 sm:w-12 sm:h-12" />
       <div className="absolute bottom-6 right-6 sm:bottom-8 sm:right-8 border-r border-b border-black/[0.1] w-10 h-10 sm:w-12 sm:h-12" />
-    </div>
+    </motion.div>
   );
 }
