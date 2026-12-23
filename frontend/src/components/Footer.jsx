@@ -7,9 +7,9 @@ export default function Footer() {
   const currentYear = new Date().getFullYear();
 
   return (
-    <footer className="shrink-0 w-full bg-white border-t border-black/[0.08] mt-auto font-sans text-neutral-800 pb-[64px] md:pb-0">
+    <footer className="shrink-0 w-full bg-[#f9fcfa] border-t border-[#b6ccc1] mt-auto font-sans text-[#142d36] pb-[64px] md:pb-0">
       {/* Subtle Script Brand Signature Watermark */}
-      <div className="w-full max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 pt-5 pb-2 flex items-center justify-center md:justify-between gap-4">
+      <div className="w-full max-w-[1800px] mx-auto px-[clamp(12px,4.5vw,96px)] pt-5 pb-2 flex items-center justify-center md:justify-between gap-4">
         <Link
           to="/"
           aria-label="ProfitSheets"
@@ -43,7 +43,7 @@ export default function Footer() {
       </div>
 
       {/* Bottom Legal Line */}
-      <div className="w-full max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 pb-3 pt-1 flex items-center justify-center md:justify-between gap-3 text-[11px] text-neutral-500">
+      <div className="w-full max-w-[1800px] mx-auto px-[clamp(12px,4.5vw,96px)] pb-3 pt-1 flex items-center justify-center md:justify-between gap-3 text-[11px] text-neutral-500">
         <div className="flex items-center gap-2 min-w-0">
           <Link to="/" className="font-semibold text-neutral-700 hover:text-[#009973] transition-colors truncate">
             © {currentYear} ProfitSheets

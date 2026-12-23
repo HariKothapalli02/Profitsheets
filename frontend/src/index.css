@@ -4,6 +4,18 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --ps-bg: #f4f8f6;
+  --ps-surface: #fbfdfc;
+  --ps-surface-soft: #eaf2ee;
+  --ps-surface-mint: #e6f5ee;
+  --ps-border: #c2d6cc;
+  --ps-divider: #b6ccc1;
+  --ps-ink: #142d36;
+  --ps-muted: #567079;
+  --ps-accent: #009973;
+}
+
 @layer base {
   html {
     font-size: 14.5px;
@@ -23,8 +35,8 @@
     margin: 0;
     padding: 0;
     min-height: 100%;
-    background-color: #fafafa;
-    color: #171717;
+    background-color: var(--ps-bg);
+    color: var(--ps-ink);
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     font-size: 1rem;
     line-height: 1.55;
@@ -140,20 +152,132 @@
   box-shadow: 2px 0 4px -2px rgba(0, 0, 0, 0.08);
 }
 
-/* Custom Financial UI Scrollbar */
+/* Custom Financial UI Scrollbar — Soft Mint Palette */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #f1f5f9;
+  background: #eaf1ed;
 }
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: #bfd3ca;
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: #009973;
+}
+
+/* Global Soft Flat-Neumorphic Containerless Theme across every page */
+.ps-app-shell {
+  background-color: var(--ps-bg);
+  color: var(--ps-ink);
+}
+
+/* Remove bright white fills on cards & containers on normal pages (exclude fullscreen Auth/Admin standalone routes) */
+.ps-app-shell main:not(.ps-standalone-main) :is(div, section, article, aside).bg-white:not(.absolute):not(.fixed):not([class*="focus-within:"]):not([role="dialog"]) {
+  background-color: var(--ps-bg) !important;
+  border-color: transparent !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+.ps-app-shell main:not(.ps-standalone-main) :is(button, a).bg-white:not(.fixed) {
+  background-color: var(--ps-bg) !important;
+  border-color: var(--ps-divider) !important;
+}
+
+/* Clear horizontal divider line between every major page section instead of boxed walls */
+.ps-app-shell .ps-route-transition > div > :is(div, section, article):not(:last-child),
+.ps-app-shell .ps-route-transition > div > div > :is(div, section, article)[id]:not(:last-child) {
+  border-bottom: 1px solid var(--ps-divider) !important;
+  padding-bottom: 1.5rem;
+}
+
+/* Crisp, clearly visible divider lines & unified sticky-column colors inside tables */
+.ps-app-shell main table {
+  background-color: var(--ps-bg);
+}
+.ps-app-shell main table thead,
+.ps-app-shell main table thead th.sticky {
+  background-color: var(--ps-surface-soft) !important;
+}
+.ps-app-shell main table tbody td.sticky.bg-white {
+  background-color: var(--ps-bg) !important;
+}
+.ps-app-shell main table tbody tr.bg-slate-50\/40,
+.ps-app-shell main table tbody tr.bg-slate-50\/80,
+.ps-app-shell main table tbody tr.bg-slate-50\/40 td.sticky,
+.ps-app-shell main table tbody tr.bg-slate-50\/80 td.sticky {
+  background-color: #ebf3ef !important;
+}
+.ps-app-shell main table tbody tr.bg-emerald-50\/40,
+.ps-app-shell main table tbody tr.bg-emerald-50\/40 td.sticky {
+  background-color: #e4f4ec !important;
+}
+.ps-app-shell main table thead tr {
+  border-bottom: 1px solid var(--ps-divider) !important;
+}
+.ps-app-shell main table tbody tr {
+  border-bottom: 1px solid var(--ps-border) !important;
+}
+.ps-app-shell main table tbody tr:last-child {
+  border-bottom: none !important;
+}
+.ps-app-shell main .divide-y > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--ps-border) !important;
+}
+.ps-app-shell main .border-b,
+.ps-app-shell main .border-t,
+.ps-app-shell main .border-r,
+.ps-app-shell main .border-l {
+  border-color: var(--ps-border);
+}
+
+/* Keep floating dropdowns, popovers, search bars & buttons crisp and legible */
+.ps-app-shell main .absolute.bg-white,
+.ps-app-shell main .fixed .bg-white,
+.ps-app-shell main [class*="focus-within:"].bg-white {
+  background-color: #ffffff !important;
+  border-color: var(--ps-divider) !important;
+}
+
+.ps-app-shell main .bg-\[\#fafafa\],
+.ps-app-shell main .bg-slate-50,
+.ps-app-shell main .bg-neutral-50 {
+  background-color: var(--ps-surface-soft);
+}
+.ps-app-shell main .border-slate-100,
+.ps-app-shell main .border-slate-200,
+.ps-app-shell main .border-slate-200\/80,
+.ps-app-shell main .border-slate-200\/90,
+.ps-app-shell main .border-neutral-100,
+.ps-app-shell main .border-neutral-200,
+.ps-app-shell main .border-black\/\[0\.08\],
+.ps-app-shell main .border-black\/\[0\.06\] {
+  border-color: var(--ps-border);
+}
+.ps-app-shell main .shadow-sm,
+.ps-app-shell main .shadow-md,
+.ps-app-shell main .shadow-lg,
+.ps-app-shell main .shadow-xs,
+.ps-app-shell main .shadow-2xs {
+  box-shadow: none;
+}
+
+/* Smooth GPU route transition */
+@keyframes ps-page-fade-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.ps-route-transition {
+  animation: ps-page-fade-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /* Ticker marquee animation */

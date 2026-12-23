@@ -783,57 +783,54 @@ export default function CompanyPage() {
                 </div>
 
                 {/* Dual Session Comparison Grid (stacked in right sidebar) */}
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-1 gap-2.5">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-1 divide-y md:divide-y-0 md:divide-x lg:divide-x-0 lg:divide-y divide-[#b6ccc1]">
 
-                  {/* 1. TODAY'S CARD */}
-                  <div className={`py-1.5 sm:p-3 sm:rounded-xl sm:border transition-all ${tStats.isBullish
-                    ? 'sm:bg-gradient-to-b sm:from-emerald-50/30 sm:to-white sm:border-emerald-200/80 sm:shadow-xs'
-                    : 'sm:bg-gradient-to-b sm:from-rose-50/30 sm:to-white sm:border-rose-200/80 sm:shadow-xs'
-                    }`}>
+                  {/* 1. TODAY'S SESSION */}
+                  <div className="py-3 md:pr-4 lg:pr-0 lg:py-3 space-y-3">
                     {/* Card Title & Badges */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <span className={`px-2 py-0.5 rounded-md text-xs font-black uppercase tracking-wider ${tStats.isBullish ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'
+                        <span className={`px-2 py-0.5 rounded-md text-xs font-black uppercase tracking-wider ${tStats.isBullish ? 'bg-[#009973] text-white' : 'bg-[#dc2626] text-white'
                           }`}>
                           Today
                         </span>
-                        <span className="text-xs font-bold text-slate-600">
+                        <span className="text-xs font-semibold text-[#567079]">
                           {data.todayDate || 'Current Session'}
                         </span>
                       </div>
 
                       <div className="flex items-center gap-1.5 font-mono text-xs">
-                        <span className="hidden sm:inline text-xs text-slate-900 uppercase font-sans font-semibold">Intraday:</span>
-                        <span className={`font-bold px-2 py-0.5 rounded-md ${tStats.isBullish ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
+                        <span className="hidden sm:inline text-xs text-[#142d36] uppercase font-sans font-semibold">Intraday:</span>
+                        <span className={`font-bold px-2 py-0.5 rounded-md ${tStats.isBullish ? 'bg-[#e4f4ec] text-[#008261]' : 'bg-rose-100/80 text-rose-700'
                           }`}>
                           {tStats.diff >= 0 ? '+' : ''}{tStats.diff.toFixed(2)} ({tStats.movePct}%)
                         </span>
                       </div>
                     </div>
 
-                    {/* 4-Box OHLC Matrix */}
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3 sm:mb-3.5">
-                      <div className="bg-white/90 p-1.5 sm:p-2 rounded-lg border border-slate-200/70 text-center">
-                        <span className="text-xs sm:text-xs font-bold text-slate-900 uppercase tracking-wider block">Open</span>
-                        <span className="font-mono font-bold text-slate-600 text-xs sm:text-sm block mt-0.5 tabular-nums truncate">
+                    {/* 4-Column Hairline OHLC Strip (Same Canvas Color) */}
+                    <div className="grid grid-cols-2 sm:grid-cols-4 border-y border-[#b6ccc1] divide-y sm:divide-y-0 sm:divide-x divide-[#b6ccc1]">
+                      <div className="py-2 px-2 text-center">
+                        <span className="text-[11px] font-bold text-[#567079] uppercase tracking-wider block">Open</span>
+                        <span className="font-mono font-bold text-[#142d36] text-xs sm:text-sm block mt-0.5 tabular-nums truncate">
                           {currencySymbol}{tOpen.toFixed(2)}
                         </span>
                       </div>
-                      <div className="bg-white/90 p-1.5 sm:p-2 rounded-lg border border-slate-200/70 text-center">
-                        <span className="text-xs sm:text-xs font-bold text-emerald-600 uppercase tracking-wider block">High</span>
-                        <span className="font-mono font-bold text-emerald-700 text-xs sm:text-sm block mt-0.5 tabular-nums truncate">
+                      <div className="py-2 px-2 text-center">
+                        <span className="text-[11px] font-bold text-[#008261] uppercase tracking-wider block">High</span>
+                        <span className="font-mono font-bold text-[#008261] text-xs sm:text-sm block mt-0.5 tabular-nums truncate">
                           {currencySymbol}{tHigh.toFixed(2)}
                         </span>
                       </div>
-                      <div className="bg-white/90 p-1.5 sm:p-2 rounded-lg border border-slate-200/70 text-center">
-                        <span className="text-xs sm:text-xs font-bold text-rose-600 uppercase tracking-wider block">Low</span>
+                      <div className="py-2 px-2 text-center">
+                        <span className="text-[11px] font-bold text-rose-600 uppercase tracking-wider block">Low</span>
                         <span className="font-mono font-bold text-rose-700 text-xs sm:text-sm block mt-0.5 tabular-nums truncate">
                           {currencySymbol}{tLow.toFixed(2)}
                         </span>
                       </div>
-                      <div className="bg-white/90 p-1.5 sm:p-2 rounded-lg border border-slate-200/70 text-center">
-                        <span className="text-xs sm:text-xs font-bold text-slate-900 uppercase tracking-wider block">LTP</span>
-                        <span className={`font-mono font-black text-xs sm:text-sm block mt-0.5 tabular-nums truncate ${tStats.isBullish ? 'text-emerald-600' : 'text-rose-600'
+                      <div className="py-2 px-2 text-center">
+                        <span className="text-[11px] font-bold text-[#567079] uppercase tracking-wider block">LTP</span>
+                        <span className={`font-mono font-black text-xs sm:text-sm block mt-0.5 tabular-nums truncate ${tStats.isBullish ? 'text-[#008261]' : 'text-rose-600'
                           }`}>
                           {currencySymbol}{tClose.toFixed(2)}
                         </span>
@@ -841,19 +838,19 @@ export default function CompanyPage() {
                     </div>
 
                     {/* Visual Range Bar (Wick + Body) */}
-                    <div className="space-y-2 pt-1">
-                      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs font-mono text-slate-600">
+                    <div className="space-y-2 pt-0.5">
+                      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs font-mono text-[#567079]">
                         <span>Low: {currencySymbol}{tLow.toFixed(2)}</span>
-                        <span className="hidden sm:inline font-sans font-semibold text-slate-900">
+                        <span className="hidden sm:inline font-sans font-semibold text-[#142d36]">
                           Spread: {currencySymbol}{tStats.range.toFixed(2)} ({tStats.rangePct}%)
                         </span>
                         <span>High: {currencySymbol}{tHigh.toFixed(2)}</span>
                       </div>
 
-                      <div className="relative h-2.5 bg-slate-200/80 rounded-full overflow-visible">
+                      <div className="relative h-2 bg-[#d7e5de] rounded-full overflow-visible">
                         {/* Body Bar */}
                         <div
-                          className={`absolute top-0 bottom-0 rounded-full transition-all duration-300 ${tStats.isBullish ? 'bg-emerald-500 shadow-xs' : 'bg-rose-500 shadow-xs'
+                          className={`absolute top-0 bottom-0 rounded-full transition-all duration-300 ${tStats.isBullish ? 'bg-[#009973]' : 'bg-[#dc2626]'
                             }`}
                           style={{
                             left: `${tStats.bodyLeft}%`,
@@ -862,20 +859,20 @@ export default function CompanyPage() {
                         />
                         {/* Pin Marker for Current Price / Close */}
                         <div
-                          className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-4 h-4 rounded-full bg-slate-900 border-2 border-white shadow-md z-10"
+                          className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-[#142d36] border-2 border-[#f4f8f6] z-10"
                           style={{ left: `${tStats.pinPos}%` }}
                           title={`LTP: ${currencySymbol}${tClose.toFixed(2)}`}
                         />
                       </div>
 
-                      <div className="flex items-center justify-between gap-2 text-xs text-slate-900 pt-0.5">
+                      <div className="flex items-center justify-between gap-2 text-xs text-[#567079] pt-0.5">
                         <span>Day&apos;s Low</span>
-                        <span className="hidden sm:inline font-mono font-bold text-slate-900">
+                        <span className="hidden sm:inline font-mono font-bold text-[#142d36]">
                           {tStats.pinPos <= 15 ? 'Trading at Day Low' : tStats.pinPos >= 85 ? 'Trading at Day High' : `At ${tStats.pinPos.toFixed(0)}% of Range`}
                         </span>
                         <span>Day&apos;s High</span>
                       </div>
-                      <div className="sm:hidden flex items-center justify-between text-xs text-slate-900">
+                      <div className="sm:hidden flex items-center justify-between text-xs text-[#142d36]">
                         <span className="font-semibold">Spread: {currencySymbol}{tStats.range.toFixed(2)} ({tStats.rangePct}%)</span>
                         <span className="font-mono font-bold">
                           {tStats.pinPos <= 15 ? 'At Day Low' : tStats.pinPos >= 85 ? 'At Day High' : `${tStats.pinPos.toFixed(0)}% of Range`}
@@ -884,50 +881,50 @@ export default function CompanyPage() {
                     </div>
                   </div>
 
-                  {/* 2. YESTERDAY'S CARD */}
-                  <div className="pt-3 border-t border-slate-100 sm:pt-4 sm:p-4 sm:rounded-xl sm:border sm:border-slate-200/90 sm:bg-gradient-to-b sm:from-slate-50/50 sm:to-white sm:shadow-xs">
+                  {/* 2. YESTERDAY'S SESSION */}
+                  <div className="py-3 md:pl-4 lg:pl-0 lg:py-3 space-y-3">
                     {/* Card Title & Badges */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <span className="px-2 py-0.5 rounded-md text-xs font-black uppercase tracking-wider bg-slate-200 text-slate-600">
+                        <span className="px-2 py-0.5 rounded-md text-xs font-black uppercase tracking-wider bg-[#e2ece7] text-[#142d36]">
                           Yesterday
                         </span>
-                        <span className="text-xs font-bold text-slate-600">
+                        <span className="text-xs font-semibold text-[#567079]">
                           {data.yesterdayDate || 'Previous Session'}
                         </span>
                       </div>
 
                       <div className="flex items-center gap-1.5 font-mono text-xs">
-                        <span className="hidden sm:inline text-xs text-slate-900 uppercase font-sans font-semibold">Change:</span>
-                        <span className={`font-bold px-2 py-0.5 rounded-md ${yStats.isBullish ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
+                        <span className="hidden sm:inline text-xs text-[#142d36] uppercase font-sans font-semibold">Change:</span>
+                        <span className={`font-bold px-2 py-0.5 rounded-md ${yStats.isBullish ? 'bg-[#e4f4ec] text-[#008261]' : 'bg-rose-100/80 text-rose-700'
                           }`}>
                           {yStats.diff >= 0 ? '+' : ''}{yStats.diff.toFixed(2)} ({yStats.movePct}%)
                         </span>
                       </div>
                     </div>
 
-                    {/* 4-Box OHLC Matrix */}
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3 sm:mb-3.5">
-                      <div className="bg-white/90 p-1.5 sm:p-2 rounded-lg border border-slate-200/70 text-center">
-                        <span className="text-xs sm:text-xs font-bold text-slate-900 uppercase tracking-wider block">Open</span>
-                        <span className="font-mono font-bold text-slate-600 text-xs sm:text-sm block mt-0.5 tabular-nums truncate">
+                    {/* 4-Column Hairline OHLC Strip (Same Canvas Color) */}
+                    <div className="grid grid-cols-2 sm:grid-cols-4 border-y border-[#b6ccc1] divide-y sm:divide-y-0 sm:divide-x divide-[#b6ccc1]">
+                      <div className="py-2 px-2 text-center">
+                        <span className="text-[11px] font-bold text-[#567079] uppercase tracking-wider block">Open</span>
+                        <span className="font-mono font-bold text-[#142d36] text-xs sm:text-sm block mt-0.5 tabular-nums truncate">
                           {currencySymbol}{yOpen.toFixed(2)}
                         </span>
                       </div>
-                      <div className="bg-white/90 p-1.5 sm:p-2 rounded-lg border border-slate-200/70 text-center">
-                        <span className="text-xs sm:text-xs font-bold text-emerald-600 uppercase tracking-wider block">High</span>
-                        <span className="font-mono font-bold text-emerald-700 text-xs sm:text-sm block mt-0.5 tabular-nums truncate">
+                      <div className="py-2 px-2 text-center">
+                        <span className="text-[11px] font-bold text-[#008261] uppercase tracking-wider block">High</span>
+                        <span className="font-mono font-bold text-[#008261] text-xs sm:text-sm block mt-0.5 tabular-nums truncate">
                           {currencySymbol}{yHigh.toFixed(2)}
                         </span>
                       </div>
-                      <div className="bg-white/90 p-1.5 sm:p-2 rounded-lg border border-slate-200/70 text-center">
-                        <span className="text-xs sm:text-xs font-bold text-rose-600 uppercase tracking-wider block">Low</span>
+                      <div className="py-2 px-2 text-center">
+                        <span className="text-[11px] font-bold text-rose-600 uppercase tracking-wider block">Low</span>
                         <span className="font-mono font-bold text-rose-700 text-xs sm:text-sm block mt-0.5 tabular-nums truncate">
                           {currencySymbol}{yLow.toFixed(2)}
                         </span>
                       </div>
-                      <div className="bg-white/90 p-1.5 sm:p-2 rounded-lg border border-slate-200/70 text-center">
-                        <span className="text-xs sm:text-xs font-bold text-slate-700 uppercase tracking-wider block truncate">Close</span>
+                      <div className="py-2 px-2 text-center">
+                        <span className="text-[11px] font-bold text-[#567079] uppercase tracking-wider block truncate">Close</span>
                         <span className="font-mono font-bold text-slate-900 text-xs sm:text-sm block mt-0.5 tabular-nums truncate">
                           {currencySymbol}{yClose.toFixed(2)}
                         </span>
@@ -944,10 +941,10 @@ export default function CompanyPage() {
                         <span>High: {currencySymbol}{yHigh.toFixed(2)}</span>
                       </div>
 
-                      <div className="relative h-2.5 bg-slate-200/80 rounded-full overflow-visible">
+                      <div className="relative h-2 bg-[#d7e5de] rounded-full overflow-visible">
                         {/* Body Bar */}
                         <div
-                          className={`absolute top-0 bottom-0 rounded-full transition-all duration-300 ${yStats.isBullish ? 'bg-emerald-500 shadow-xs' : 'bg-rose-500 shadow-xs'
+                          className={`absolute top-0 bottom-0 rounded-full transition-all duration-300 ${yStats.isBullish ? 'bg-[#009973]' : 'bg-[#dc2626]'
                             }`}
                           style={{
                             left: `${yStats.bodyLeft}%`,
@@ -956,7 +953,7 @@ export default function CompanyPage() {
                         />
                         {/* Pin Marker for Settlement Close */}
                         <div
-                          className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-4 h-4 rounded-full bg-slate-700 border-2 border-white shadow-md z-10"
+                          className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-[#142d36] border-2 border-[#f4f8f6] z-10"
                           style={{ left: `${yStats.pinPos}%` }}
                           title={`Settled Close: ${currencySymbol}${yClose.toFixed(2)}`}
                         />

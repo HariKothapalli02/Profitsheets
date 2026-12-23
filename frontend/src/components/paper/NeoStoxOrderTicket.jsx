@@ -52,11 +52,12 @@ export default function NeoStoxOrderTicket({
   walletBalance = 0,
   availableShares = 0,
   externalLimitPrice = null,
+  initialSide = 'BUY',
   onOrderSuccess,
   onSetRiskLevels,
 }) {
   const [marketSession, setMarketSession] = useState(() => getIndianMarketSession());
-  const [side, setSide] = useState('BUY');
+  const [side, setSide] = useState(initialSide);
   const [product, setProduct] = useState(() => (getIndianMarketSession().isOpen ? 'MIS' : 'CNC'));
   const [orderType, setOrderType] = useState('MARKET'); // 'MARKET' | 'LIMIT' | 'SL' | 'SL-M'
   const [qty, setQty] = useState(1);
@@ -64,6 +65,7 @@ export default function NeoStoxOrderTicket({
   const [triggerPrice, setTriggerPrice] = useState('');
   const [stopLoss, setStopLoss] = useState('');
   const [targetPrice, setTargetPrice] = useState('');
+  const [showRiskInputs, setShowRiskInputs] = useState(false);
   const [showCharges, setShowCharges] = useState(false);
   const [confirmStep, setConfirmStep] = useState(false);
   const [execStage, setExecStage] = useState(''); // '' | 'MARGIN' | 'ROUTING' | 'FILLED'
@@ -86,6 +88,12 @@ export default function NeoStoxOrderTicket({
     const id = setInterval(syncSession, 30000);
     return () => clearInterval(id);
   }, []);
+
+  useEffect(() => {
+    setSide(initialSide);
+    setConfirmStep(false);
+    setFeedback(null);
+  }, [initialSide]);
 
   useEffect(() => {
     setQty(1);
@@ -280,8 +288,8 @@ export default function NeoStoxOrderTicket({
 
   if (!stock) {
     return (
-      <div className="bg-white rounded-xl border border-slate-200/90 p-5 text-center text-xs text-slate-400">
-        Select any stock from the left panel to place a paper trade.
+      <div className="rounded-xl border border-[#b6ccc1] p-5 text-center text-xs text-[#567079]">
+        Select any stock from the watchlist to place a paper trade.
       </div>
     );
   }
@@ -289,10 +297,10 @@ export default function NeoStoxOrderTicket({
   return (
     <form
       onSubmit={handlePrimaryClick}
-      className="bg-white rounded-xl border border-slate-200/90 overflow-hidden shadow-2xs"
+      className="rounded-xl border border-[#b6ccc1] bg-[#f4f8f6] overflow-hidden"
     >
-      {/* BUY / SELL Header Tabs */}
-      <div className="grid grid-cols-2">
+      {/* Clean BUY / SELL Underline Tabs */}
+      <div className="grid grid-cols-2 border-b border-[#b6ccc1]">
         <button
           type="button"
           onClick={() => {
@@ -300,10 +308,10 @@ export default function NeoStoxOrderTicket({
             setConfirmStep(false);
             setFeedback(null);
           }}
-          className={`py-2.5 text-xs font-bold tracking-wide transition-colors cursor-pointer ${
+          className={`py-3 text-xs font-bold tracking-wide transition-colors cursor-pointer border-b-2 ${
             isBuy
-              ? 'bg-[#009973] text-white'
-              : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70'
+              ? 'border-[#009973] text-[#009973] bg-[#eaf5f0]'
+              : 'border-transparent text-[#567079] hover:text-[#142d36]'
           }`}
         >
           BUY {stock.symbol}
@@ -315,46 +323,34 @@ export default function NeoStoxOrderTicket({
             setConfirmStep(false);
             setFeedback(null);
           }}
-          className={`py-2.5 text-xs font-bold tracking-wide transition-colors cursor-pointer ${
+          className={`py-3 text-xs font-bold tracking-wide transition-colors cursor-pointer border-b-2 ${
             !isBuy
-              ? 'bg-rose-600 text-white'
-              : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70'
+              ? 'border-[#dc2626] text-[#dc2626] bg-rose-50/70'
+              : 'border-transparent text-[#567079] hover:text-[#142d36]'
           }`}
         >
           SELL {stock.symbol}
         </button>
       </div>
 
-      {/* Live NSE/BSE Market Hours Session Banner */}
-      <div
-        className={`px-3 py-1.5 border-b text-[10px] font-mono flex items-center justify-between gap-2 ${
-          marketSession.isOpen
-            ? 'bg-emerald-50/70 border-emerald-100 text-emerald-800'
-            : 'bg-amber-50/80 border-amber-200/70 text-amber-900'
-        }`}
-      >
-        <span className="inline-flex items-center gap-1.5 font-sans font-bold">
-          {marketSession.isOpen ? (
-            <>
-              <span className="w-2 h-2 rounded-full bg-[#009973] animate-pulse" />
-              <span>MARKET OPEN · LIVE NSE/BSE</span>
-            </>
-          ) : (
-            <>
-              <Moon className="w-3 h-3 text-amber-700" />
-              <span>MARKET CLOSED · AMO MODE</span>
-            </>
-          )}
-        </span>
-        <span className="text-[10px] opacity-80">
-          {marketSession.isOpen ? '09:15–15:30 IST' : 'Next: 09:15 IST'}
-        </span>
-      </div>
-
-      <div className="p-3 space-y-2.5">
-        {/* Product Type: Intraday (Locked after market hours) vs Overnight */}
-        <div className="space-y-1">
-          <div className="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-lg">
+      <div className="p-3.5 space-y-3.5">
+        {/* Product Type + Single Compact Market Status Pill */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="inline-flex items-center gap-1 p-0.5 rounded-lg bg-[#e7f0ec] border border-[#c2d6cc]">
+            <button
+              type="button"
+              onClick={() => {
+                setProduct('CNC');
+                setConfirmStep(false);
+              }}
+              className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
+                effectiveProduct === 'CNC'
+                  ? 'bg-[#f4f8f6] text-[#142d36] border border-[#b6ccc1]'
+                  : 'text-[#567079] hover:text-[#142d36]'
+              }`}
+            >
+              Delivery
+            </button>
             <button
               type="button"
               disabled={isIntradayBlocked}
@@ -365,91 +361,97 @@ export default function NeoStoxOrderTicket({
               }}
               title={
                 isIntradayBlocked
-                  ? 'Intraday (MIS) is closed outside NSE/BSE market hours (9:15 AM – 3:30 PM IST, Mon–Fri)'
+                  ? 'Intraday (5x) is available during market hours (09:15–15:30 IST, Mon–Fri)'
                   : 'Intraday Margin (5x leverage)'
               }
-              className={`py-1.5 rounded-md text-[11px] font-bold transition-colors flex items-center justify-center gap-1 ${
+              className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors flex items-center gap-1 ${
                 isIntradayBlocked
-                  ? 'text-slate-400 cursor-not-allowed opacity-65'
+                  ? 'text-[#7c949c] cursor-not-allowed opacity-70'
                   : effectiveProduct === 'MIS'
-                  ? 'bg-white text-slate-900 shadow-2xs cursor-pointer'
-                  : 'text-slate-500 hover:text-slate-800 cursor-pointer'
+                  ? 'bg-[#f4f8f6] text-[#142d36] border border-[#b6ccc1] cursor-pointer'
+                  : 'text-[#567079] hover:text-[#142d36] cursor-pointer'
               }`}
             >
-              {isIntradayBlocked && <Lock className="w-3 h-3 text-slate-400" />}
-              <span>Intraday (5x)</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setProduct('CNC');
-                setConfirmStep(false);
-              }}
-              className={`py-1.5 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
-                effectiveProduct === 'CNC'
-                  ? 'bg-white text-slate-900 shadow-2xs'
-                  : 'text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              {isIntradayBlocked ? 'Overnight / AMO (1x)' : 'Overnight (1x)'}
+              {isIntradayBlocked && <Lock className="w-2.5 h-2.5" />}
+              <span>Intraday 5x</span>
             </button>
           </div>
 
-          {isIntradayBlocked && (
-            <p className="text-[10px] text-amber-800 bg-amber-50/80 border border-amber-200/70 rounded-lg px-2 py-1 flex items-center gap-1.5 leading-snug">
-              <Clock className="w-3 h-3 shrink-0 text-amber-700" />
-              <span>Intraday (MIS) is unavailable after market hours. Switched to Overnight (AMO).</span>
-            </p>
-          )}
+          <span
+            title={marketSession.isOpen ? 'NSE/BSE Live Market Hours (09:15–15:30 IST)' : 'Market Closed · After Market Order (AMO) will queue for 09:15 IST'}
+            className={`inline-flex items-center gap-1 text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full border ${
+              marketSession.isOpen
+                ? 'bg-[#e4f4ec] border-[#b6ccc1] text-[#008261]'
+                : 'bg-amber-50/80 border-amber-200/80 text-amber-800'
+            }`}
+          >
+            {marketSession.isOpen ? (
+              <>
+                <span className="w-1.5 h-1.5 rounded-full bg-[#009973] animate-pulse" />
+                <span>LIVE</span>
+              </>
+            ) : (
+              <>
+                <Moon className="w-2.5 h-2.5" />
+                <span>AMO</span>
+              </>
+            )}
+          </span>
         </div>
 
-        {/* Order Type Pills */}
-        <div className="grid grid-cols-4 gap-1">
-          {['MARKET', 'LIMIT', 'SL', 'SL-M'].map((t) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => {
-                setOrderType(t);
-                setConfirmStep(false);
-              }}
-              className={`py-1 rounded-md border text-[10px] font-bold transition-colors cursor-pointer ${
-                orderType === t
-                  ? isBuy
-                    ? 'border-[#009973] bg-emerald-50 text-[#009973]'
-                    : 'border-rose-500 bg-rose-50 text-rose-700'
-                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              {t}
-            </button>
-          ))}
-        </div>
-
-        {/* Quantity + Quick Increment Chips */}
-        <div className="space-y-1">
-          <div className="flex items-center justify-between text-[11px]">
-            <label className="font-semibold text-slate-600">Quantity</label>
-            {!isBuy && (
-              <span className="font-mono text-[10px] text-slate-500">
-                Held: <strong className="text-slate-800">{availableShares}</strong>
+        {/* Quantity Row with Stepper */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between text-xs">
+            <label className="font-semibold text-[#142d36]">Quantity</label>
+            {!isBuy ? (
+              <span className="font-mono text-[11px] text-[#567079]">
+                Held: <strong className="text-[#142d36]">{availableShares}</strong>
+              </span>
+            ) : (
+              <span className="font-mono text-[11px] text-[#567079]">
+                LTP: <strong className="text-[#142d36]">{curr}{ltp.toFixed(2)}</strong>
               </span>
             )}
           </div>
-          <input
-            type="number"
-            min="1"
-            step="1"
-            value={qty}
-            onChange={(e) => {
-              setQty(Math.max(1, parseInt(e.target.value || '1', 10) || 1));
-              setConfirmStep(false);
-            }}
-            className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#009973] focus:outline-none font-mono text-xs font-bold text-slate-900"
-          />
-          <div className="flex items-center gap-1 flex-wrap">
-            {[1, 5, 10, 25, 50, 100].map((inc) => (
+
+          <div className="flex items-center rounded-lg border border-[#b6ccc1] bg-[#f4f8f6] focus-within:border-[#009973] overflow-hidden">
+            <button
+              type="button"
+              onClick={() => {
+                setQty((prev) => Math.max(1, (Number(prev) || 1) - 1));
+                setConfirmStep(false);
+              }}
+              className="px-3 py-2 text-sm font-bold text-[#567079] hover:text-[#142d36] hover:bg-[#e7f0ec] transition-colors cursor-pointer"
+              aria-label="Decrease quantity"
+            >
+              −
+            </button>
+            <input
+              type="number"
+              min="1"
+              step="1"
+              value={qty}
+              onChange={(e) => {
+                setQty(Math.max(1, parseInt(e.target.value || '1', 10) || 1));
+                setConfirmStep(false);
+              }}
+              className="w-full py-2 text-center bg-transparent focus:outline-none font-mono text-sm font-bold text-[#142d36]"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                setQty((prev) => Math.max(1, (Number(prev) || 0) + 1));
+                setConfirmStep(false);
+              }}
+              className="px-3 py-2 text-sm font-bold text-[#567079] hover:text-[#142d36] hover:bg-[#e7f0ec] transition-colors cursor-pointer"
+              aria-label="Increase quantity"
+            >
+              +
+            </button>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            {[5, 10, 25, 50].map((inc) => (
               <button
                 key={inc}
                 type="button"
@@ -457,7 +459,7 @@ export default function NeoStoxOrderTicket({
                   setQty((prev) => Math.max(1, (Number(prev) || 0) + inc));
                   setConfirmStep(false);
                 }}
-                className="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-[10px] font-mono font-semibold text-slate-700 cursor-pointer"
+                className="flex-1 py-1 rounded-md border border-[#c2d6cc] bg-[#eaf2ee] hover:bg-[#dfebe5] text-[11px] font-mono font-semibold text-[#142d36] transition-colors cursor-pointer"
               >
                 +{inc}
               </button>
@@ -469,7 +471,7 @@ export default function NeoStoxOrderTicket({
                   setQty(availableShares);
                   setConfirmStep(false);
                 }}
-                className="px-1.5 py-0.5 rounded bg-rose-50 hover:bg-rose-100 text-[10px] font-mono font-bold text-rose-700 cursor-pointer ml-auto"
+                className="px-2.5 py-1 rounded-md border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[11px] font-mono font-bold text-rose-700 cursor-pointer"
               >
                 MAX
               </button>
@@ -477,10 +479,41 @@ export default function NeoStoxOrderTicket({
           </div>
         </div>
 
-        {/* Price / Trigger Inputs */}
+        {/* Compact Order Type Row */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-semibold text-[#142d36]">Order Type</span>
+            <span className="text-[11px] font-mono text-[#567079]">
+              {orderType === 'MARKET' ? 'At Market Price' : orderType}
+            </span>
+          </div>
+          <div className="grid grid-cols-4 gap-1">
+            {['MARKET', 'LIMIT', 'SL', 'SL-M'].map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => {
+                  setOrderType(t);
+                  setConfirmStep(false);
+                }}
+                className={`py-1.5 rounded-lg border text-[10px] font-bold transition-colors cursor-pointer ${
+                  orderType === t
+                    ? isBuy
+                      ? 'border-[#009973] bg-[#e4f4ec] text-[#008261]'
+                      : 'border-[#dc2626] bg-rose-50 text-rose-700'
+                    : 'border-[#c2d6cc] bg-transparent text-[#567079] hover:text-[#142d36] hover:bg-[#eaf2ee]'
+                }`}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Price / Trigger Inputs (only when Limit / SL / SL-M) */}
         {(orderType === 'LIMIT' || orderType === 'SL') && (
           <div className="space-y-1">
-            <label className="text-[11px] font-semibold text-slate-600 block">Limit Price ({curr})</label>
+            <label className="text-xs font-semibold text-[#142d36] block">Limit Price ({curr})</label>
             <input
               type="number"
               step="0.05"
@@ -489,14 +522,14 @@ export default function NeoStoxOrderTicket({
                 setLimitPrice(e.target.value);
                 setConfirmStep(false);
               }}
-              className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#009973] focus:outline-none font-mono text-xs font-bold text-slate-900"
+              className="w-full px-3 py-2 rounded-lg border border-[#b6ccc1] bg-[#f4f8f6] focus:border-[#009973] focus:outline-none font-mono text-xs font-bold text-[#142d36]"
             />
           </div>
         )}
 
         {(orderType === 'SL' || orderType === 'SL-M') && (
           <div className="space-y-1">
-            <label className="text-[11px] font-semibold text-slate-600 block">Trigger Price ({curr})</label>
+            <label className="text-xs font-semibold text-[#142d36] block">Trigger Price ({curr})</label>
             <input
               type="number"
               step="0.05"
@@ -505,76 +538,95 @@ export default function NeoStoxOrderTicket({
                 setTriggerPrice(e.target.value);
                 setConfirmStep(false);
               }}
-              className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#009973] focus:outline-none font-mono text-xs font-bold text-slate-900"
+              className="w-full px-3 py-2 rounded-lg border border-[#b6ccc1] bg-[#f4f8f6] focus:border-[#009973] focus:outline-none font-mono text-xs font-bold text-[#142d36]"
             />
           </div>
         )}
 
-        {/* Bracket SL & Target + Live Risk/Reward Preview */}
-        <div className="grid grid-cols-2 gap-2 pt-0.5">
-          <div>
-            <label className="text-[10px] font-semibold text-slate-500 flex items-center gap-1 mb-0.5">
-              <ShieldCheck className="w-3 h-3 text-rose-500" />
-              <span>Stop Loss (Opt)</span>
-            </label>
-            <input
-              type="number"
-              step="0.05"
-              placeholder={ltp > 0 ? (ltp * 0.98).toFixed(1) : 'SL'}
-              value={stopLoss}
-              onChange={(e) => setStopLoss(e.target.value)}
-              className="w-full px-2 py-1 rounded-lg border border-slate-200 bg-white focus:border-rose-400 focus:outline-none font-mono text-[11px] text-slate-800"
-            />
-          </div>
-          <div>
-            <label className="text-[10px] font-semibold text-slate-500 flex items-center gap-1 mb-0.5">
-              <Target className="w-3 h-3 text-[#009973]" />
-              <span>Target (Opt)</span>
-            </label>
-            <input
-              type="number"
-              step="0.05"
-              placeholder={ltp > 0 ? (ltp * 1.03).toFixed(1) : 'Target'}
-              value={targetPrice}
-              onChange={(e) => setTargetPrice(e.target.value)}
-              className="w-full px-2 py-1 rounded-lg border border-slate-200 bg-white focus:border-[#009973] focus:outline-none font-mono text-[11px] text-slate-800"
-            />
-          </div>
+        {/* Collapsible Optional Stop Loss & Target */}
+        <div className="border-t border-[#c2d6cc] pt-2.5">
+          <button
+            type="button"
+            onClick={() => setShowRiskInputs((v) => !v)}
+            className="w-full flex items-center justify-between text-[11px] font-semibold text-[#567079] hover:text-[#142d36] cursor-pointer"
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <Target className="w-3.5 h-3.5 text-[#009973]" />
+              <span>Stop Loss &amp; Target</span>
+              {(stopLoss || targetPrice) && (
+                <span className="px-1.5 py-0.5 rounded bg-[#e4f4ec] text-[#008261] text-[10px] font-mono">
+                  Set
+                </span>
+              )}
+            </span>
+            {showRiskInputs ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+          </button>
+
+          {showRiskInputs && (
+            <div className="pt-2.5 space-y-2">
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="text-[10px] font-semibold text-[#567079] flex items-center gap-1 mb-1">
+                    <ShieldCheck className="w-3 h-3 text-rose-500" />
+                    <span>Stop Loss</span>
+                  </label>
+                  <input
+                    type="number"
+                    step="0.05"
+                    placeholder={ltp > 0 ? (ltp * 0.98).toFixed(1) : 'SL'}
+                    value={stopLoss}
+                    onChange={(e) => setStopLoss(e.target.value)}
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-[#b6ccc1] bg-[#f4f8f6] focus:border-rose-400 focus:outline-none font-mono text-xs text-[#142d36]"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-semibold text-[#567079] flex items-center gap-1 mb-1">
+                    <Target className="w-3 h-3 text-[#009973]" />
+                    <span>Target</span>
+                  </label>
+                  <input
+                    type="number"
+                    step="0.05"
+                    placeholder={ltp > 0 ? (ltp * 1.03).toFixed(1) : 'Target'}
+                    value={targetPrice}
+                    onChange={(e) => setTargetPrice(e.target.value)}
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-[#b6ccc1] bg-[#f4f8f6] focus:border-[#009973] focus:outline-none font-mono text-xs text-[#142d36]"
+                  />
+                </div>
+              </div>
+
+              {riskReward && (
+                <div className="px-2.5 py-1.5 rounded-lg bg-[#eaf2ee] border border-[#c2d6cc] flex items-center justify-between text-[10px] font-mono">
+                  <span className="text-rose-600 font-semibold">
+                    Risk: -{curr}{riskReward.maxRisk.toFixed(0)}
+                  </span>
+                  {riskReward.ratio && (
+                    <span className="px-1.5 py-0.5 rounded bg-[#142d36] text-white font-bold">
+                      R:R 1:{riskReward.ratio.toFixed(1)}
+                    </span>
+                  )}
+                  <span className="text-[#008261] font-semibold">
+                    Reward: +{curr}{riskReward.estReward.toFixed(0)}
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
-        {riskReward && (
-          <div className="px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-between text-[10px] font-mono">
-            <span className="text-rose-600 font-semibold">
-              Risk: -{curr}{riskReward.maxRisk.toFixed(0)}
-            </span>
-            {riskReward.ratio && (
-              <span className="px-1.5 py-0.5 rounded bg-slate-900 text-white font-bold">
-                R:R 1:{riskReward.ratio.toFixed(1)}
-              </span>
-            )}
-            <span className="text-[#009973] font-semibold">
-              Reward: +{curr}{riskReward.estReward.toFixed(0)}
-            </span>
-          </div>
-        )}
-
-        {/* Margin + Expandable Statutory Charges & Breakeven */}
-        <div className="rounded-lg bg-slate-50 border border-slate-200/80 p-2 space-y-1 text-[11px] font-mono">
+        {/* Clean Margin Summary */}
+        <div className="border-t border-[#c2d6cc] pt-2.5 space-y-1.5 text-xs font-mono">
           <div className="flex items-center justify-between">
-            <span className="font-sans text-slate-500">Order Value</span>
-            <span className="font-bold text-slate-800">
-              {curr}{orderValue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            <span className="font-sans text-[#567079]">
+              {effectiveProduct === 'MIS' ? 'Margin Required (5x)' : 'Amount Required'}
             </span>
-          </div>
-          <div className="flex items-center justify-between">
-            <span className="font-sans text-slate-500">Margin Required</span>
-            <span className={`font-bold ${insufficientCash ? 'text-rose-600' : 'text-slate-900'}`}>
+            <span className={`font-bold ${insufficientCash ? 'text-rose-600' : 'text-[#142d36]'}`}>
               {curr}{requiredMargin.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </span>
           </div>
           <div className="flex items-center justify-between">
-            <span className="font-sans text-slate-500">Available Margin</span>
-            <span className="font-bold text-[#009973]">
+            <span className="font-sans text-[#567079]">Available Cash</span>
+            <span className="font-bold text-[#008261]">
               ₹{walletBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </span>
           </div>
@@ -582,20 +634,26 @@ export default function NeoStoxOrderTicket({
           <button
             type="button"
             onClick={() => setShowCharges((v) => !v)}
-            className="w-full pt-1 mt-1 border-t border-slate-200/80 flex items-center justify-between text-[10px] text-slate-500 hover:text-slate-800 cursor-pointer"
+            className="w-full pt-1 flex items-center justify-between text-[11px] text-[#567079] hover:text-[#142d36] cursor-pointer"
           >
-            <span className="font-sans font-semibold inline-flex items-center gap-1">
+            <span className="font-sans inline-flex items-center gap-1">
               <Receipt className="w-3 h-3" />
-              <span>Est. Charges &amp; Breakeven</span>
+              <span>Est. Charges</span>
             </span>
-            <span className="inline-flex items-center gap-1 font-bold text-slate-700">
+            <span className="inline-flex items-center gap-1 font-semibold text-[#142d36]">
               <span>{curr}{charges.total.toFixed(2)}</span>
               {showCharges ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
             </span>
           </button>
 
           {showCharges && (
-            <div className="pt-1 space-y-0.5 text-[10px] text-slate-500 border-t border-slate-200/60">
+            <div className="pt-1.5 space-y-1 text-[10px] text-[#567079] border-t border-[#c2d6cc]">
+              {effectiveProduct === 'MIS' && (
+                <div className="flex justify-between">
+                  <span className="font-sans">Full Order Value</span>
+                  <span>{curr}{orderValue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                </div>
+              )}
               <div className="flex justify-between">
                 <span className="font-sans">Brokerage ({effectiveProduct})</span>
                 <span>{curr}{charges.brokerage.toFixed(2)}</span>
@@ -608,7 +666,7 @@ export default function NeoStoxOrderTicket({
                 <span className="font-sans">GST (18%)</span>
                 <span>{curr}{charges.gst.toFixed(2)}</span>
               </div>
-              <div className="flex justify-between font-bold text-slate-800 pt-0.5">
+              <div className="flex justify-between font-bold text-[#142d36] pt-0.5">
                 <span className="font-sans">Breakeven Price</span>
                 <span>{curr}{charges.breakeven.toFixed(2)}</span>
               </div>
@@ -706,19 +764,17 @@ export default function NeoStoxOrderTicket({
           <button
             type="submit"
             disabled={!canSubmit}
-            className={`w-full py-2.5 rounded-xl text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+            className={`w-full py-3 rounded-xl text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
               isBuy
-                ? 'bg-[#009973] hover:bg-[#007f5f]'
-                : 'bg-rose-600 hover:bg-rose-700'
+                ? 'bg-[#009973] hover:bg-[#008261]'
+                : 'bg-[#dc2626] hover:bg-[#b91c1c]'
             }`}
           >
             <Zap className="w-3.5 h-3.5 shrink-0" />
             <span>
               {submitting
-                ? 'Routing Order...'
-                : `Review ${side} ${cleanQty} ${stock.symbol} (${effectiveProduct}${
-                    isIntradayBlocked ? ' · AMO' : ''
-                  }) · ${curr}${(isBuy ? requiredMargin : orderValue).toLocaleString('en-IN', {
+                ? 'Placing Order...'
+                : `${isBuy ? 'Buy' : 'Sell'} ${cleanQty} ${stock.symbol} · ${curr}${(isBuy ? requiredMargin : orderValue).toLocaleString('en-IN', {
                     minimumFractionDigits: 2,
                     maximumFractionDigits: 2,
                   })}`}

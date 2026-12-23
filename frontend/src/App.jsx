@@ -145,7 +145,7 @@ export default function App() {
   }, []);
 
   return (
-    <div className="ps-app-shell min-h-[100dvh] flex flex-col bg-[#fafafa] text-[#171717] font-sans antialiased">
+    <div className="ps-app-shell min-h-[100dvh] flex flex-col bg-[#f4f8f6] text-[#142d36] font-sans antialiased">
       {showIntro && !isStandaloneRoute && (
         <HeroText
           text="PROFITSHEETS"
@@ -183,13 +183,13 @@ export default function App() {
       {/* Top Header (hidden on fullscreen auth & admin routes) */}
       {!isStandaloneRoute && <Navbar />}
 
-      {/* Main Viewport — uniform equal left & right spacing across every page */}
+      {/* Main Viewport — dynamic screen-proportional left & right gutters */}
       <main
         id="app-main-scroll"
         className={
           isStandaloneRoute
-            ? 'flex-1 w-full'
-            : 'flex-1 w-full max-w-[1720px] mx-auto px-3 sm:px-4 lg:px-6 pt-[56px] md:pt-2 pb-3 md:pb-6'
+            ? 'ps-standalone-main flex-1 w-full'
+            : 'flex-1 w-full max-w-[1800px] mx-auto px-[clamp(12px,4.5vw,96px)] pt-[56px] md:pt-2 pb-3 md:pb-6'
         }
       >
         {!isStandaloneRoute && (
@@ -203,6 +203,7 @@ export default function App() {
         )}
         <ErrorBoundary>
           <Suspense fallback={<RoutePageSkeleton />}>
+            <div key={isStandaloneRoute ? 'standalone' : location.pathname} className={isStandaloneRoute ? '' : 'ps-route-transition'}>
             <Routes>
           {/* 1. Root Homepage */}
           <Route path="/" element={<HomePage />} />
@@ -236,6 +237,7 @@ export default function App() {
           {/* 404 Cosmic Not Found Page */}
           <Route path="*" element={<CosmicNotFound />} />
           </Routes>
+            </div>
           </Suspense>
         </ErrorBoundary>
         {!isStandaloneRoute && (

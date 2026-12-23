@@ -31,6 +31,7 @@ import MarketChart from '../components/ui/market-chart';
 import GoogleAdSlot from '../components/GoogleAdSlot';
 import NeoStoxOrderTicket from '../components/paper/NeoStoxOrderTicket';
 import NeoStoxAnalyticsTab from '../components/paper/NeoStoxAnalyticsTab';
+import PaperTradingGuestHero from '../components/paper/PaperTradingGuestHero';
 import { computeHoldingsFromOrders, enrichHoldingsWithQuotes } from '../utils/holdings';
 import { fetchWatchlist, getStoredWatchlist, addWatchlistSymbol } from '../utils/watchlist';
 import { Pricing } from '../components/blocks/pricing';
@@ -101,9 +102,13 @@ export default function PaperTradingPage() {
   const activeSymbolRef = useRef('');
   activeSymbolRef.current = String(activeStock?.symbol || '').toUpperCase();
 
-  // NeoStox Terminal Controls (Inline Order Ticket, SL/Target, Privacy Toggle)
+  // NeoStox Terminal Controls (Company Info Sidebar + Popup Order Ticket, SL/Target, Privacy Toggle)
   const [hideBalance, setHideBalance] = useState(false);
   const [showOrderPanel, setShowOrderPanel] = useState(true);
+  const [orderPopupOpen, setOrderPopupOpen] = useState(false);
+  const [orderPopupSide, setOrderPopupSide] = useState('BUY');
+  const [activeCompanyInfo, setActiveCompanyInfo] = useState(null);
+  const [loadingCompanyInfo, setLoadingCompanyInfo] = useState(false);
   const [editingRiskPos, setEditingRiskPos] = useState(null);
   const [riskSlInput, setRiskSlInput] = useState('');
   const [riskTargetInput, setRiskTargetInput] = useState('');
@@ -128,6 +133,43 @@ export default function PaperTradingPage() {
       return next;
     });
   }, []);
+
+  // Load real company overview & fundamentals for the active Paper Trading stock
+  useEffect(() => {
+    const sym = activeStock?.symbol;
+    if (!sym) {
+      setActiveCompanyInfo(null);
+      return;
+    }
+    let cancelled = false;
+    setLoadingCompanyInfo(true);
+    axios
+      .get(`/api/stocks/financials?symbol=${encodeURIComponent(sym)}`, { timeout: 10000 })
+      .then((res) => {
+        if (!cancelled && res.data && res.data.symbol) {
+          setActiveCompanyInfo(res.data);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setActiveCompanyInfo(null);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingCompanyInfo(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeStock?.symbol]);
+
+  // Close order popup on Escape key
+  useEffect(() => {
+    if (!orderPopupOpen) return;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setOrderPopupOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [orderPopupOpen]);
 
   // Orders & Active Paper Positions
   const [orders, setOrders] = useState([]);
@@ -690,31 +732,7 @@ export default function PaperTradingPage() {
   }
 
   if (!user) {
-    return (
-      <div className="bg-white rounded-3xl border border-slate-200/80 p-10 sm:p-12 text-center max-w-lg mx-auto shadow-sm space-y-4 my-8">
-        <div className="w-14 h-14 rounded-2xl bg-[#009973]/10 text-[#009973] flex items-center justify-center mx-auto">
-          <Briefcase className="w-7 h-7" />
-        </div>
-        <h1 className="font-display text-2xl font-bold text-slate-900">Paper Trading Terminal</h1>
-        <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
-          Sign in to practice trading with ₹10,000 free virtual cash (or upgrade plans), live candlestick charts, and active paper positions.
-        </p>
-        <div className="flex items-center justify-center gap-3 pt-2">
-          <Link
-            to="/login?redirect=%2Fpaper-trading"
-            className="px-6 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-full transition-all"
-          >
-            Sign In
-          </Link>
-          <Link
-            to="/signup?redirect=%2Fpaper-trading"
-            className="px-6 py-2.5 bg-[#009973] hover:bg-[#007f5f] text-white text-xs font-bold rounded-full transition-all"
-          >
-            Create Free Account
-          </Link>
-        </div>
-      </div>
-    );
+    return <PaperTradingGuestHero />;
   }
 
   const walletBalance = Number(user.walletBalance ?? 0);
@@ -1144,7 +1162,7 @@ export default function PaperTradingPage() {
                               : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
                           }`}
                         >
-                          Order Panel
+                          Company Info
                         </button>
                         <Link
                           to={`/company/${activeStock.symbol}?mode=paper`}
@@ -1178,20 +1196,197 @@ export default function PaperTradingPage() {
               </div>
             )}
 
-            {/* NEOSTOX RIGHT TERMINAL: INLINE QUICK ORDER TICKET */}
+            {/* RIGHT PANEL: COMPANY OVERVIEW & QUICK TRADE (OPENS POPUP ORDER TICKET) */}
             {showOrderPanel && (
               <div className={`${showGraph ? 'xl:col-span-4' : 'xl:col-span-12 max-w-md mx-auto w-full'} space-y-3`}>
-                <NeoStoxOrderTicket
-                  stock={activeStock}
-                  walletBalance={walletBalance}
-                  availableShares={activeAvailableShares}
-                  onSetRiskLevels={handleSaveRiskLevels}
-                  onOrderSuccess={() => {
-                    fetchCurrentUser();
-                    fetchPaperOrders();
-                  }}
-                />
+                {activeStock ? (() => {
+                  const info = activeCompanyInfo?.symbol === activeStock.symbol ? activeCompanyInfo : null;
+                  const ltpVal = Number(activeStock.currentPrice || info?.currentPrice || 0);
+                  const prevCloseVal = Number(activeStock.previousClose || info?.previousClose || ltpVal);
+                  const openVal = Number(activeStock.open || info?.open || ltpVal);
+                  const highVal = Number(activeStock.high || info?.high || ltpVal);
+                  const lowVal = Number(activeStock.low || info?.low || ltpVal);
+                  const chgPct = Number(activeStock.changePercent ?? info?.changePercent ?? 0);
+                  const isUp = chgPct >= 0;
+                  const daySpan = Math.max(highVal - lowVal, 0.01);
+                  const dayPosPct = Math.max(0, Math.min(100, ((ltpVal - lowVal) / daySpan) * 100));
+                  const volNum = Number(activeStock.volume || info?.volume || 0);
+                  const volText = volNum >= 10000000
+                    ? `${(volNum / 10000000).toFixed(2)} Cr`
+                    : volNum >= 100000
+                      ? `${(volNum / 100000).toFixed(2)} L`
+                      : volNum > 0 ? volNum.toLocaleString('en-IN') : '—';
+
+                  return (
+                    <div className="rounded-xl border border-[#b6ccc1] bg-[#f4f8f6] p-4 space-y-3.5">
+                      {/* Header: Company Identity & Live LTP */}
+                      <div className="flex items-start justify-between gap-2 pb-3 border-b border-[#c2d6cc]">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <h3 className="font-mono font-bold text-sm text-[#142d36] truncate">
+                              {activeStock.symbol}
+                            </h3>
+                            <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-[#e7f0ec] text-[#567079]">
+                              {activeStock.exchange || info?.exchange || 'NSE'}
+                            </span>
+                            {(info?.sector || activeStock.sector) && (
+                              <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-[#e4f4ec] text-[#008261] truncate max-w-[120px]">
+                                {info?.sector || activeStock.sector}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-[#567079] truncate mt-0.5" title={info?.name || activeStock.name}>
+                            {info?.name || activeStock.name}
+                          </p>
+                        </div>
+
+                        <div className="text-right shrink-0 font-mono">
+                          <span className="text-base font-bold text-[#142d36] block tabular-nums">
+                            {activeCurrSym}{ltpVal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </span>
+                          <span className={`text-[11px] font-semibold tabular-nums ${isUp ? 'text-[#008261]' : 'text-rose-600'}`}>
+                            {isUp ? '+' : ''}{chgPct.toFixed(2)}%
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Primary BUY / SELL Popup Triggers */}
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOrderPopupSide('BUY');
+                            setOrderPopupOpen(true);
+                          }}
+                          className="py-2.5 rounded-xl bg-[#009973] hover:bg-[#008261] text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                        >
+                          <TrendingUp className="w-3.5 h-3.5" />
+                          <span>Buy {activeStock.symbol}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOrderPopupSide('SELL');
+                            setOrderPopupOpen(true);
+                          }}
+                          className="py-2.5 rounded-xl bg-[#dc2626] hover:bg-[#b91c1c] text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                        >
+                          <TrendingDown className="w-3.5 h-3.5" />
+                          <span>Sell {activeStock.symbol}</span>
+                        </button>
+                      </div>
+
+                      {/* Day Range Indicator */}
+                      <div className="space-y-1.5 pt-1">
+                        <div className="flex items-center justify-between text-[11px] font-mono text-[#567079]">
+                          <span>L: {activeCurrSym}{lowVal.toFixed(1)}</span>
+                          <span className="font-sans text-[10px] uppercase tracking-wider font-semibold text-[#6b858e]">Day Range</span>
+                          <span>H: {activeCurrSym}{highVal.toFixed(1)}</span>
+                        </div>
+                        <div className="h-1.5 w-full bg-[#d7e5de] rounded-full overflow-hidden">
+                          <div
+                            className={`h-full rounded-full ${isUp ? 'bg-[#009973]' : 'bg-[#dc2626]'}`}
+                            style={{ width: `${dayPosPct}%` }}
+                          />
+                        </div>
+                      </div>
+
+                      {/* Key Company Fundamentals Matrix */}
+                      <div className="grid grid-cols-2 border-y border-[#c2d6cc] divide-y divide-[#c2d6cc] text-xs">
+                        <div className="py-2 pr-2 border-r border-[#c2d6cc]">
+                          <span className="text-[10px] font-semibold uppercase tracking-wider text-[#6b858e] block">Market Cap</span>
+                          <span className="font-mono font-bold text-[#142d36] tabular-nums">
+                            {loadingCompanyInfo && !info ? '...' : (info?.marketCap && info.marketCap !== '-' ? info.marketCap : '—')}
+                          </span>
+                        </div>
+                        <div className="py-2 pl-3">
+                          <span className="text-[10px] font-semibold uppercase tracking-wider text-[#6b858e] block">Stock P/E</span>
+                          <span className="font-mono font-bold text-[#142d36] tabular-nums">
+                            {loadingCompanyInfo && !info ? '...' : (info?.stockPE && info.stockPE !== '-' ? info.stockPE : '—')}
+                          </span>
+                        </div>
+                        <div className="py-2 pr-2 border-r border-[#c2d6cc]">
+                          <span className="text-[10px] font-semibold uppercase tracking-wider text-[#6b858e] block">ROCE / ROE</span>
+                          <span className="font-mono font-bold text-[#008261] tabular-nums">
+                            {loadingCompanyInfo && !info ? '...' : `${info?.roce && info.roce !== '-' ? info.roce : '—'} / ${info?.roe && info.roe !== '-' ? info.roe : '—'}`}
+                          </span>
+                        </div>
+                        <div className="py-2 pl-3">
+                          <span className="text-[10px] font-semibold uppercase tracking-wider text-[#6b858e] block">Volume</span>
+                          <span className="font-mono font-bold text-[#142d36] tabular-nums">{volText}</span>
+                        </div>
+                        <div className="py-2 pr-2 border-r border-[#c2d6cc]">
+                          <span className="text-[10px] font-semibold uppercase tracking-wider text-[#6b858e] block">Open / Prev Close</span>
+                          <span className="font-mono font-bold text-[#142d36] tabular-nums text-[11px]">
+                            {activeCurrSym}{openVal.toFixed(1)} / {activeCurrSym}{prevCloseVal.toFixed(1)}
+                          </span>
+                        </div>
+                        <div className="py-2 pl-3">
+                          <span className="text-[10px] font-semibold uppercase tracking-wider text-[#6b858e] block">52W Range</span>
+                          <span className="font-mono font-bold text-[#142d36] tabular-nums text-[11px] truncate block">
+                            {info?.highLow && info.highLow !== '-' ? info.highLow : '—'}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Your Holding & Cash Context */}
+                      <div className="flex items-center justify-between text-[11px] font-mono text-[#567079]">
+                        <span>
+                          Held Qty: <strong className="text-[#142d36]">{activeAvailableShares}</strong>
+                        </span>
+                        <span>
+                          Cash: <strong className="text-[#008261]">₹{walletBalance.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</strong>
+                        </span>
+                      </div>
+
+                      {info?.about && (
+                        <p className="text-[11px] text-[#567079] leading-relaxed line-clamp-2 pt-1 border-t border-[#c2d6cc]">
+                          {info.about}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })() : (
+                  <div className="rounded-xl border border-[#b6ccc1] p-5 text-center text-xs text-[#567079]">
+                    Select a stock from the watchlist to view company info &amp; trade.
+                  </div>
+                )}
               </div>
+            )}
+
+            {/* POPUP ORDER TICKET MODAL */}
+            {orderPopupOpen && activeStock && typeof document !== 'undefined' && createPortal(
+              <div
+                className="fixed inset-0 z-[9999] flex items-center justify-center bg-[#0d1f26]/55 backdrop-blur-[4px] p-4 overflow-y-auto"
+                onClick={() => setOrderPopupOpen(false)}
+              >
+                <div
+                  className="relative w-full max-w-[420px] my-auto"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setOrderPopupOpen(false)}
+                    aria-label="Close order ticket"
+                    className="absolute -top-3 -right-3 z-20 w-8 h-8 rounded-full bg-[#f4f8f6] border border-[#b6ccc1] text-[#142d36] hover:bg-[#e4f0ea] flex items-center justify-center cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                  <NeoStoxOrderTicket
+                    stock={activeStock}
+                    walletBalance={walletBalance}
+                    availableShares={activeAvailableShares}
+                    initialSide={orderPopupSide}
+                    onSetRiskLevels={handleSaveRiskLevels}
+                    onOrderSuccess={() => {
+                      fetchCurrentUser();
+                      fetchPaperOrders();
+                      setTimeout(() => setOrderPopupOpen(false), 900);
+                    }}
+                  />
+                </div>
+              </div>,
+              document.body
             )}
           </div>
 

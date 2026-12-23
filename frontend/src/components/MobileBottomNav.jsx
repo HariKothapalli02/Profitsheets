@@ -175,7 +175,7 @@ export default function MobileBottomNav() {
   }, [getIndexForPath]);
 
   return (
-    <div className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-[#f6f4f9] pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_20px_rgba(15,23,42,0.08)]">
+    <div className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-[#f9fcfa] border-t border-[#b6ccc1] pb-[env(safe-area-inset-bottom)]">
       <div className="w-full">
         <MeniscusTabBar
           items={items}

@@ -62,7 +62,7 @@ export default function HomePage() {
   const [popularStocks, setPopularStocks] = useState([]);
   const [popularLoading, setPopularLoading] = useState(true);
   const [popularTab, setPopularTab] = useState('ALL'); // 'ALL' | 'GAINERS' | 'LOSERS' | 'VOLUME' | 'BLUECHIPS'
-  const [stockViewMode, setStockViewMode] = useState(() => (typeof window !== 'undefined' && window.innerWidth < 640 ? 'LIST' : 'GRID')); // 'GRID' | 'LIST'
+  const [stockViewMode, setStockViewMode] = useState('LIST'); // 'GRID' | 'LIST'
   const [showAllMoversMobile, setShowAllMoversMobile] = useState(false);
 
   // Admin-controlled homepage Trending chips & Active Market Horizon cards
@@ -370,24 +370,12 @@ export default function HomePage() {
     return list.slice(0, 8);
   }, [popularStocks, popularTab]);
 
-  // Mini Trend Sparkline Generator
-  const renderSparkline = (isUp) => {
-    const points = isUp
-      ? "0,14 10,12 20,13 30,8 40,9 50,5 60,7 70,2 80,1"
-      : "0,2 10,4 20,3 30,8 40,7 50,11 60,10 70,13 80,15";
-    return (
-      <svg className="w-12 sm:w-16 h-3.5 sm:h-4 overflow-visible shrink-0" viewBox="0 0 80 16" aria-hidden="true">
-        <polyline
-          fill="none"
-          stroke={isUp ? "#16a34a" : "#dc2626"}
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          points={points}
-        />
-      </svg>
-    );
-  };
+  // Compact Trend Icon (replaces wide zig-zag sparkline)
+  const renderSparkline = (isUp) => (
+    isUp
+      ? <TrendingUp className="w-4 h-4 text-[#009973] inline-block shrink-0" aria-hidden="true" />
+      : <TrendingDown className="w-4 h-4 text-[#dc2626] inline-block shrink-0" aria-hidden="true" />
+  );
 
   return (
     <div className="space-y-5 sm:space-y-10 pb-8 sm:pb-10 px-4 sm:px-0 font-sans text-neutral-900">
@@ -669,7 +657,7 @@ export default function HomePage() {
                       key={sym}
                       type="button"
                       onClick={() => handleSelectCompany(sym)}
-                      className="w-full min-w-0 group text-left bg-white rounded-xl border border-black/[0.08] hover:border-black/[0.2] p-4 sm:p-5 transition-colors cursor-pointer flex flex-col justify-between space-y-3"
+                      className="w-full min-w-0 group text-left bg-[#f4f8f6] hover:bg-[#eaf2ee] rounded-xl border border-[#b6ccc1] p-4 sm:p-5 transition-colors cursor-pointer flex flex-col justify-between space-y-3"
                     >
                       <div className="flex items-start justify-between gap-3 w-full">
                         <div>
@@ -1059,22 +1047,11 @@ export default function HomePage() {
                             {cardCurrencySymbol}{Number(stock.price || 0).toLocaleString(isUSD ? 'en-US' : 'en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                           </td>
                           <td className="py-2.5 px-2 text-center">
-                            <svg
-                              width="44"
-                              height="16"
-                              viewBox="0 0 44 16"
-                              className="inline-block"
-                              aria-hidden="true"
-                            >
-                              <polyline
-                                fill="none"
-                                stroke={isPositive ? '#009973' : '#dc2626'}
-                                strokeWidth="1.75"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                points={isPositive ? '2,13 11,10 19,12 28,6 35,8 42,2' : '2,3 11,6 19,4 28,10 35,8 42,14'}
-                              />
-                            </svg>
+                            {isPositive ? (
+                              <TrendingUp className="w-4 h-4 text-[#009973] inline-block" aria-hidden="true" />
+                            ) : (
+                              <TrendingDown className="w-4 h-4 text-[#dc2626] inline-block" aria-hidden="true" />
+                            )}
                           </td>
                           <td className={`py-2.5 pl-2 text-right font-mono font-semibold tabular-nums whitespace-nowrap ${isPositive ? 'text-[#009973]' : 'text-[#dc2626]'}`}>
                             {isPositive ? '+' : ''}{Number(stock.changePercent || 0).toFixed(2)}%
@@ -1120,36 +1097,83 @@ export default function HomePage() {
                 ) : (
                   filteredPopular.map((stock, i) => {
                     const isPositive = (stock.changePercent || 0) >= 0;
+                    const range = Math.max((stock.high || stock.price) - (stock.low || stock.price), 0.01);
+                    const posPct = Math.max(0, Math.min(100, (((stock.price - (stock.low || stock.price)) / range) * 100)));
                     const isIndianStock = stock.exchange === 'NSE' || stock.exchange === 'BSE' || stock.currency === 'INR' || (!['AAPL', 'NVDA', 'MSFT', 'TSLA', 'GOOGL', 'AMZN', 'META'].includes(stock.symbol?.toUpperCase()));
                     const cardCurrencySymbol = stock.currencySymbol || (isIndianStock ? '₹' : '$');
                     const isUSD = cardCurrencySymbol === '$';
                     const hiddenOnMobile = !showAllMoversMobile && i >= 4;
+                    const volLabel = stock.volume >= 10000000
+                      ? `${(stock.volume / 10000000).toFixed(1)}Cr`
+                      : stock.volume >= 100000
+                        ? `${(stock.volume / 100000).toFixed(1)}L`
+                        : stock.volume > 0 ? String(stock.volume) : '—';
 
                     return (
                       <div
                         key={i}
                         onClick={() => handleSelectCompany(stock.symbol)}
-                        className={`${hiddenOnMobile ? 'hidden sm:flex' : 'flex'} p-4 hover:bg-neutral-50 transition-colors cursor-pointer items-center justify-between gap-4 group min-h-[60px]`}
+                        className={`${hiddenOnMobile ? 'hidden sm:grid' : 'grid'} grid-cols-[minmax(160px,1.4fr)_1fr_auto] md:grid-cols-[minmax(180px,1.4fr)_minmax(170px,1.4fr)_96px_112px_44px_124px] px-3 py-3.5 hover:bg-[#eaf2ee] transition-colors cursor-pointer items-center gap-4 group min-h-[64px]`}
                       >
-                        <div className="min-w-0 flex-1">
+                        {/* Stock Name & Symbol */}
+                        <div className="min-w-0">
                           <div className="flex items-center gap-2">
-                            <span className="font-semibold text-neutral-900 text-sm sm:text-base group-hover:text-[#009973] transition-colors">
+                            <span className="font-semibold text-[#142d36] text-sm sm:text-base group-hover:text-[#009973] transition-colors truncate">
                               {stock.symbol}
                             </span>
-                            <span className="hidden sm:inline text-xs px-2 py-0.5 rounded-md bg-neutral-100 text-neutral-500">
+                            <span className="hidden sm:inline text-[11px] font-mono px-2 py-0.5 rounded-md bg-[#e7f0ec] text-[#567079] shrink-0">
                               {stock.exchange || 'NSE'}
                             </span>
                           </div>
-                          <p className="text-xs sm:text-[13px] text-neutral-500 truncate mt-0.5" title={stock.name}>
+                          <p className="text-xs sm:text-[13px] text-[#567079] truncate mt-0.5" title={stock.name}>
                             {stock.name || stock.symbol}
                           </p>
                         </div>
 
+                        {/* Middle: Intraday Range Bar */}
+                        <div className="space-y-1.5 min-w-0">
+                          <div className="h-1.5 w-full bg-[#d7e5de] rounded-full overflow-hidden">
+                            <div
+                              className={`h-full rounded-full ${isPositive ? 'bg-[#009973]' : 'bg-[#dc2626]'}`}
+                              style={{ width: `${posPct}%` }}
+                            />
+                          </div>
+                          <div className="flex items-center justify-between text-[11px] font-mono text-[#567079] gap-2">
+                            <span>L: {cardCurrencySymbol}{Number(stock.low || stock.price).toFixed(1)}</span>
+                            <span className="hidden lg:inline text-[10px] font-sans text-[#6b858e]">Day range</span>
+                            <span>H: {cardCurrencySymbol}{Number(stock.high || stock.price).toFixed(1)}</span>
+                          </div>
+                        </div>
+
+                        {/* Volume */}
+                        <div className="hidden md:block text-right font-mono">
+                          <span className="text-[10px] font-sans uppercase tracking-wider text-[#6b858e] block">Vol</span>
+                          <span className="text-xs font-semibold text-[#142d36] tabular-nums">{volLabel}</span>
+                        </div>
+
+                        {/* 52W High */}
+                        <div className="hidden md:block text-right font-mono">
+                          <span className="text-[10px] font-sans uppercase tracking-wider text-[#6b858e] block">52W High</span>
+                          <span className="text-xs font-semibold text-[#142d36] tabular-nums">
+                            {stock.fiftyTwoWeekHigh ? `${cardCurrencySymbol}${Number(stock.fiftyTwoWeekHigh).toLocaleString(isUSD ? 'en-US' : 'en-IN')}` : '—'}
+                          </span>
+                        </div>
+
+                        {/* Compact Trend Icon */}
+                        <div className="hidden md:flex items-center justify-center">
+                          {isPositive ? (
+                            <TrendingUp className="w-4 h-4 text-[#009973]" aria-hidden="true" />
+                          ) : (
+                            <TrendingDown className="w-4 h-4 text-[#dc2626]" aria-hidden="true" />
+                          )}
+                        </div>
+
+                        {/* Price & 1D Change */}
                         <div className="text-right shrink-0 font-mono">
-                          <span className="text-sm sm:text-base font-semibold text-neutral-900 block tabular-nums">
+                          <span className="text-sm sm:text-base font-semibold text-[#142d36] block tabular-nums">
                             {cardCurrencySymbol}{Number(stock.price || 0).toLocaleString(isUSD ? 'en-US' : 'en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                           </span>
-                          <span className={`inline-flex items-center text-xs font-semibold px-2 py-0.5 rounded-md mt-1 tabular-nums ${isPositive ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
+                          <span className={`inline-flex items-center text-xs font-semibold px-2 py-0.5 rounded-md mt-1 tabular-nums ${isPositive ? 'bg-[#e4f4ec] text-[#008261]' : 'bg-rose-100/80 text-rose-700'
                             }`}>
                             {isPositive ? '+' : ''}{Number(stock.changePercent || 0).toFixed(2)}%
                           </span>
@@ -1170,11 +1194,11 @@ export default function HomePage() {
               )}
             </div>
           ) : (
-            /* Card Grid View with Enhanced Legibility */
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
+            /* Hairline-Separated Grid View (No Boxed Containers) */
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
               {popularLoading && filteredPopular.length === 0 ? (
                 [1, 2, 3, 4, 5, 6, 7, 8].map(n => (
-                  <div key={n} className="h-40 rounded-xl bg-white border border-black/[0.08] p-3.5 flex flex-col justify-between">
+                  <div key={n} className="h-40 border-b border-[#b6ccc1] sm:border-r sm:[&:nth-child(2n)]:border-r-0 lg:[&:nth-child(2n)]:border-r lg:[&:nth-child(4n)]:border-r-0 p-4 sm:p-5 flex flex-col justify-between">
                     <div className="flex items-start justify-between">
                       <div className="space-y-1.5">
                         <Skeleton className="h-4 w-20 rounded" />
@@ -1205,7 +1229,7 @@ export default function HomePage() {
                     <div
                       key={i}
                       onClick={() => handleSelectCompany(stock.symbol)}
-                      className="bg-white hover:bg-[#fafafa] rounded-xl border border-black/[0.08] hover:border-black/[0.16] p-4 sm:p-5 transition-colors cursor-pointer flex flex-col justify-between space-y-3 group"
+                      className="border-b border-[#b6ccc1] sm:border-r sm:[&:nth-child(2n)]:border-r-0 lg:[&:nth-child(2n)]:border-r lg:[&:nth-child(4n)]:border-r-0 hover:bg-[#eaf2ee] p-4 sm:p-5 transition-colors cursor-pointer flex flex-col justify-between space-y-3 group"
                     >
                       <div>
                         {/* Header: Symbol & Sector */}

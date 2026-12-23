@@ -1,7 +1,8 @@
 import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { Lock, X, ArrowRight, ShieldCheck, UserPlus, LogIn } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { Lock, X, ArrowRight, ShieldCheck, UserPlus, LogIn, Sparkles } from 'lucide-react';
 
 export default function AuthRequiredModal({ isOpen, onClose, symbol = '', action = 'BUY' }) {
   const navigate = useNavigate();
@@ -25,6 +26,8 @@ export default function AuthRequiredModal({ isOpen, onClose, symbol = '', action
   if (!isOpen) return null;
 
   const returnUrl = symbol ? `/company/${encodeURIComponent(symbol)}` : '/';
+  const isWatchlistAction = String(action || '').toUpperCase() === 'WATCHLIST';
+  const isSellAction = String(action || '').toUpperCase() === 'SELL';
 
   const handleSignIn = () => {
     onClose();
@@ -37,74 +40,102 @@ export default function AuthRequiredModal({ isOpen, onClose, symbol = '', action
   };
 
   const modalContent = (
-    <div 
-      className="fixed inset-0 top-0 left-0 right-0 bottom-0 w-screen h-screen min-h-screen z-[99999] flex items-center justify-center bg-black/70 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto"
+    <div
+      className="fixed inset-0 z-[99999] flex items-center justify-center bg-[#0d1f26]/55 backdrop-blur-[4px] p-4 overflow-y-auto"
       onClick={onClose}
     >
-      {/* Origin UI Modal Card */}
-      <div 
+      <motion.div
         role="dialog"
         aria-modal="true"
         aria-labelledby="auth-modal-title"
-        className="relative w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-2xl p-6 sm:p-7 space-y-5 z-10 animate-in zoom-in-95 duration-150 font-sans my-auto"
+        initial={{ opacity: 0, scale: 0.96, y: 10 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+        className="relative w-full max-w-[440px] bg-[#f4f8f6] rounded-2xl border border-[#b6ccc1] overflow-hidden font-sans my-auto"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Close Button */}
-        <button
-          onClick={onClose}
-          aria-label="Close dialog"
-          className="absolute right-4 top-4 p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
-        >
-          <X className="w-4 h-4" />
-        </button>
+        {/* Top Accent Hairline */}
+        <div className={`h-1 w-full ${isSellAction ? 'bg-[#dc2626]' : 'bg-[#009973]'}`} />
 
-        {/* Modal Icon & Header */}
-        <div className="flex items-start space-x-3.5">
-          <div className="w-11 h-11 rounded-xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center shrink-0">
-            <Lock className="w-5 h-5" />
-          </div>
-          <div className="space-y-1">
-            <h3 id="auth-modal-title" className="text-base font-bold text-slate-900 tracking-tight">
-              Sign In Required to Trade
-            </h3>
-            <p className="text-xs text-slate-500 leading-relaxed">
-              Order execution and portfolio tracking require an authenticated session. Please sign in to place a <strong className="text-slate-800">{action}</strong> order for <span className="font-mono font-bold text-slate-800">{symbol || 'stocks'}</span>.
-            </p>
-          </div>
-        </div>
-
-        {/* Feature Highlights */}
-        <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2 text-xs">
-          <div className="flex items-center gap-2 text-slate-700 font-medium">
-            <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-            <span>₹5,00,000 complimentary virtual trading capital</span>
-          </div>
-          <div className="flex items-center gap-2 text-slate-700 font-medium">
-            <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-            <span>Real-time NSE / BSE order execution & trade journal</span>
-          </div>
-        </div>
-
-        {/* Actions */}
-        <div className="space-y-2.5 pt-1">
+        <div className="p-6 sm:p-7 space-y-5">
+          {/* Close Button */}
           <button
-            onClick={handleSignIn}
-            className="w-full py-2.5 px-4 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] transition-all flex items-center justify-center gap-2 shadow-xs cursor-pointer"
+            type="button"
+            onClick={onClose}
+            aria-label="Close dialog"
+            className="absolute right-4 top-5 w-8 h-8 rounded-full flex items-center justify-center text-[#567079] hover:text-[#142d36] hover:bg-[#e5efea] transition-colors cursor-pointer"
           >
-            <LogIn className="w-4 h-4" />
-            <span>Sign In to Your Account</span>
-            <ArrowRight className="w-3.5 h-3.5" />
+            <X className="w-4 h-4" />
           </button>
 
-          <button
-            onClick={handleSignUp}
-            className="w-full py-2.5 px-4 rounded-xl text-xs font-bold text-slate-700 hover:text-slate-900 bg-white hover:bg-slate-50 border border-slate-300 transition-colors flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <UserPlus className="w-4 h-4 text-slate-500" />
-            <span>Create Free Account</span>
-          </button>
+          {/* Header */}
+          <div className="flex items-start gap-3.5 pr-8">
+            <div className="w-11 h-11 rounded-xl bg-[#e4f4ec] border border-[#b6ccc1] text-[#009973] flex items-center justify-center shrink-0">
+              <Lock className="w-5 h-5" />
+            </div>
+            <div className="space-y-1.5">
+              <h3 id="auth-modal-title" className="font-display text-lg font-bold text-[#142d36] tracking-tight leading-snug">
+                {isWatchlistAction ? 'Sign In to Save Watchlist' : 'Sign In Required to Trade'}
+              </h3>
+              <p className="text-xs sm:text-[13px] text-[#567079] leading-relaxed">
+                {isWatchlistAction ? (
+                  <>
+                    Sign in to follow{' '}
+                    <span className="font-mono font-bold text-[#142d36]">{symbol || 'stocks'}</span> and sync your watchlist across devices.
+                  </>
+                ) : (
+                  <>
+                    Order execution and portfolio tracking require an active session. Sign in to place a{' '}
+                    <span
+                      className={`inline-flex items-center px-1.5 py-0.5 rounded font-mono text-[11px] font-bold ${
+                        isSellAction ? 'bg-rose-100 text-rose-700' : 'bg-[#dff3ea] text-[#008261]'
+                      }`}
+                    >
+                      {action}
+                    </span>{' '}
+                    order for{' '}
+                    <span className="font-mono font-bold text-[#142d36]">{symbol || 'stocks'}</span>.
+                  </>
+                )}
+              </p>
+            </div>
+          </div>
+
+          {/* Feature Highlights */}
+          <div className="rounded-xl bg-[#eaf2ee] border border-[#c2d6cc] divide-y divide-[#c2d6cc] text-xs">
+            <div className="flex items-center gap-2.5 px-3.5 py-2.5 text-[#142d36] font-medium">
+              <Sparkles className="w-4 h-4 text-[#009973] shrink-0" />
+              <span>₹10,000 free virtual trading capital to start instantly</span>
+            </div>
+            <div className="flex items-center gap-2.5 px-3.5 py-2.5 text-[#142d36] font-medium">
+              <ShieldCheck className="w-4 h-4 text-[#009973] shrink-0" />
+              <span>Real-time NSE / BSE execution, MIS 5x &amp; trade journal</span>
+            </div>
+          </div>
+
+          {/* Actions */}
+          <div className="space-y-2.5 pt-1">
+            <button
+              type="button"
+              onClick={handleSignIn}
+              className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold text-white bg-[#009973] hover:bg-[#008261] active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <LogIn className="w-4 h-4" />
+              <span>Sign In to Your Account</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={handleSignUp}
+              className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold text-[#142d36] bg-[#eaf2ee] hover:bg-[#dfebe5] border border-[#b6ccc1] active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <UserPlus className="w-4 h-4 text-[#009973]" />
+              <span>Create Free Account</span>
+            </button>
+          </div>
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 
@@ -112,4 +143,3 @@ export default function AuthRequiredModal({ isOpen, onClose, symbol = '', action
     ? createPortal(modalContent, document.body)
     : modalContent;
 }
-

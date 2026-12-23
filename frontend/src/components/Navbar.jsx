@@ -215,8 +215,8 @@ export default function Navbar() {
   }, [activeNavItem]);
 
   return (
-    <header className="shrink-0 fixed md:sticky top-0 inset-x-0 z-40 bg-white border-b border-black/[0.08] shadow-[0_1px_4px_rgba(15,23,42,0.04)]">
-      <div className="w-full max-w-[1720px] mx-auto px-3 sm:px-6 lg:px-8 xl:px-10">
+    <header className="shrink-0 fixed md:sticky top-0 inset-x-0 z-40 bg-[#f9fcfa]/95 backdrop-blur-md border-b border-[#b6ccc1]">
+      <div className="w-full max-w-[1800px] mx-auto px-[clamp(12px,4.5vw,96px)]">
         <div className="flex items-center justify-between h-[50px] md:h-[72px] gap-3 md:gap-4">
 
           {/* Left: Logo & Desktop Navigation */}
