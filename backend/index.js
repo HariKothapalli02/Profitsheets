@@ -11,7 +11,7 @@ import zlib from 'zlib';
 import { fileURLToPath } from 'url';
 
 import { initMongoDB, mongoDao } from './mongo.js';
-import { POPULAR_SYMBOLS, fetchLiveQuote, fetchLiveCandles, searchStocks } from './yahooData.js';
+import { POPULAR_SYMBOLS, fetchLiveQuote, fetchLiveCandles, searchStocks, isValidSymbolFormat } from './yahooData.js';
 import { getCompanyFinancials } from './financialData.js';
 import { fetchBseCorporateAnnouncements, fetchMarketWideBseAnnouncements } from './bseAnnouncements.js';
 import { ANGEL_API_KEY, fetchAngelMarketQuote, fetchAngelCandles, setAngelSession, getAngelSession } from './angelData.js';
@@ -1357,15 +1357,19 @@ app.get('/api/stocks/sector/:sectorName', async (req, res) => {
 // Single Live Quote
 app.get('/api/stocks/quote', async (req, res) => {
   const { symbol, fresh } = req.query;
-  if (!symbol) return res.status(400).json({ error: 'Symbol parameter is required' });
+  if (!symbol || !isValidSymbolFormat(String(symbol))) {
+    return res.status(400).json({ error: 'Invalid stock symbol format', notFound: true });
+  }
 
   try {
     const quote = await fetchLiveQuote(symbol, { forceFresh: fresh === '1' });
+    if (!quote || !quote.price) {
+      return res.status(404).json({ error: 'Stock symbol not found', notFound: true, symbol: String(symbol).trim().toUpperCase() });
+    }
     res.json(quote);
   } catch (err) {
-    console.warn(`Quote endpoint fallback for ${symbol}:`, err.message);
-    const quote = await fetchLiveQuote(symbol);
-    res.json(quote);
+    console.warn(`Quote endpoint error for ${symbol}:`, err.message);
+    res.status(502).json({ error: 'Failed to fetch live quote' });
   }
 });
 
@@ -1385,10 +1389,15 @@ app.get('/api/stocks/search', async (req, res) => {
 // Real Candlestick Chart Data (1D, 1W, 1M, 1Y, 5Y)
 app.get('/api/stocks/candles', async (req, res) => {
   const { symbol, timeframe = '1M', fresh } = req.query;
-  if (!symbol) return res.status(400).json({ error: 'Symbol is required' });
+  if (!symbol || !isValidSymbolFormat(String(symbol))) {
+    return res.status(400).json({ error: 'Invalid stock symbol format', notFound: true });
+  }
 
   try {
     const candles = await fetchLiveCandles(symbol, timeframe, { forceFresh: fresh === '1' });
+    if (candles === null) {
+      return res.status(404).json({ error: 'Stock symbol not found', notFound: true, symbol: String(symbol).trim().toUpperCase() });
+    }
     res.json({ symbol, timeframe, candles });
   } catch (err) {
     res.status(500).json({ error: 'Failed to fetch candles' });
@@ -1398,10 +1407,15 @@ app.get('/api/stocks/candles', async (req, res) => {
 // Complete Fundamental Financials (Powered by Clean API & Audited Datastore)
 app.get('/api/stocks/fundamentals', async (req, res) => {
   const { symbol } = req.query;
-  if (!symbol) return res.status(400).json({ error: 'Symbol is required' });
+  if (!symbol || !isValidSymbolFormat(String(symbol))) {
+    return res.status(400).json({ error: 'Invalid stock symbol format', notFound: true });
+  }
 
   try {
     const data = await getCompanyFinancials(symbol);
+    if (!data) {
+      return res.status(404).json({ error: 'Company or stock symbol not found', notFound: true, symbol: String(symbol).trim().toUpperCase() });
+    }
     res.json(data);
   } catch (err) {
     console.error('Fundamentals fetch error:', err.message);
@@ -1416,8 +1430,13 @@ const inFlightFinancials = new Map();
 app.get('/api/stocks/financials', async (req, res) => {
   try {
     const { symbol } = req.query;
-    if (!symbol) return res.status(400).json({ error: 'Symbol is required' });
+    if (!symbol || !isValidSymbolFormat(String(symbol))) {
+      return res.status(400).json({ error: 'Invalid stock symbol format', notFound: true });
+    }
     const cleanSym = String(symbol).trim().toUpperCase().replace('.NS', '').replace('.BO', '');
+    if (!isValidSymbolFormat(cleanSym)) {
+      return res.status(400).json({ error: 'Invalid stock symbol format', notFound: true });
+    }
 
     let task = inFlightFinancials.get(cleanSym);
     if (!task) {
@@ -1431,16 +1450,13 @@ app.get('/api/stocks/financials', async (req, res) => {
     }
 
     const financials = await task;
+    if (!financials) {
+      return res.status(404).json({ error: 'Company or stock symbol not found', notFound: true, symbol: cleanSym });
+    }
     res.json(financials);
   } catch (err) {
-    console.error('Financials fetch error, executing resilient fallback:', err.message);
-    try {
-      const sym = (req.query?.symbol || 'RELIANCE').trim().toUpperCase();
-      const fallback = await getCompanyFinancials(sym);
-      res.json(fallback);
-    } catch (err2) {
-      res.status(500).json({ error: 'Failed to fetch financials' });
-    }
+    console.error('Financials fetch error:', err.message);
+    res.status(500).json({ error: 'Failed to fetch financials' });
   }
 });
 
@@ -1711,9 +1727,15 @@ app.post('/api/user/orders', authenticateToken, async (req, res) => {
   const normalizedVariety = String(variety || 'REGULAR').toUpperCase();
 
   // Enforce server-side live market price for Virtual Demo MARKET orders (prevents client price tampering)
+  if (!isValidSymbolFormat(String(symbol || ''))) {
+    return res.status(400).json({ error: 'Invalid stock symbol format' });
+  }
   if (isVirtualDemo && orderTypeUpper === 'MARKET') {
     try {
       const liveQuote = await fetchLiveQuote(String(symbol).trim().toUpperCase());
+      if (!liveQuote) {
+        return res.status(404).json({ error: 'Stock symbol not found' });
+      }
       const serverPrice = Number(liveQuote?.currentPrice ?? liveQuote?.price);
       if (Number.isFinite(serverPrice) && serverPrice > 0) {
         unitPrice = Number(serverPrice.toFixed(2));

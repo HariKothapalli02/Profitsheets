@@ -1,14 +1,24 @@
 import { ANGEL_TOKENS, ANGEL_API_KEY, fetchAngelMarketQuote } from './angelData.js';
-import { fetchLiveQuote, generateFallbackQuote, KNOWN_PRICES } from './yahooData.js';
-import { getDetailedFinancialStatements, fetchYahooMarketCap, generateFallbackStatements } from './financialStatements.js';
+import { fetchLiveQuote, isValidSymbolFormat } from './yahooData.js';
+import { getDetailedFinancialStatements, fetchYahooMarketCap } from './financialStatements.js';
 import { fetchBseCorporateAnnouncements, getBseScripCode } from './bseAnnouncements.js';
 import { mongoDao } from './mongo.js';
 
 const inFlightFinancials = new Map();
 
+// Detect previously poisoned synthetic cache documents in MongoDB
+function isSyntheticCachedPayload(doc, sym) {
+  if (!doc) return true;
+  if (doc.isSynthetic || doc.provider === 'ProfitSheets Intelligent Fundamental Engine') return true;
+  if (Number(doc.currentPrice) === 345.5 && doc.name === `${sym} Limited` && (!doc.token || doc.token === '-')) return true;
+  return false;
+}
+
 // Real-Time Financial Provider with MongoDB Atlas 24-Hour Cache Shield
 export async function getCompanyFinancials(symbol, eodhdApiKey = process.env.EODHD_API_KEY || null) {
-  const sym = (symbol || '').trim().toUpperCase().replace('.NS', '').replace('.BO', '');
+  if (!symbol || !isValidSymbolFormat(String(symbol))) return null;
+  const sym = String(symbol).trim().toUpperCase().replace('.NS', '').replace('.BO', '');
+  if (!isValidSymbolFormat(sym)) return null;
   if (inFlightFinancials.has(sym)) {
     return inFlightFinancials.get(sym);
   }
@@ -20,7 +30,7 @@ export async function getCompanyFinancials(symbol, eodhdApiKey = process.env.EOD
 }
 
 async function _getCompanyFinancialsInternal(sym, eodhdApiKey = process.env.EODHD_API_KEY || null) {
-  const info = ANGEL_TOKENS[sym] || { token: '', exchange: 'NSE', name: `${sym} Limited` };
+  const info = ANGEL_TOKENS[sym] || { token: '', exchange: 'NSE', name: '' };
   const bseCode = getBseScripCode(sym);
 
   // 1 & 2. Concurrently check MongoDB Atlas 24h Cache AND fetch fresh live quote
@@ -67,26 +77,30 @@ async function _getCompanyFinancialsInternal(sym, eodhdApiKey = process.env.EODH
               volume: liveQ.volume,
               fiftyTwoWeekHigh: liveQ.fiftyTwoWeekHigh,
               fiftyTwoWeekLow: liveQ.fiftyTwoWeekLow,
-              marketCap: liveQ.marketCap
+              marketCap: liveQ.marketCap,
+              isLiveQuote: liveQ.isLiveQuote !== false,
+              isFallback: Boolean(liveQ.isFallback)
             };
           }
         } catch (e) {
           console.warn(`Quote fetch notice for ${sym}:`, e.message);
         }
+      } else {
+        q = { ...q, isLiveQuote: true, isFallback: false };
       }
       return q;
     })()
   ]);
 
-  let quote = angelOrLiveQuote;
+  const quote = angelOrLiveQuote;
 
-  if (!quote || !quote.price) {
-    const fq = generateFallbackQuote(sym);
-    quote = { ...fq, token: info.token };
+  // Reject non-existent / unverified symbols: never fabricate ₹345.50 or cache dummy data
+  if (!quote || !quote.price || !Number.isFinite(Number(quote.price)) || Number(quote.price) <= 0) {
+    return null;
   }
 
-  // 3. If valid 24h cache found in MongoDB Atlas, merge live quote and return in < 20ms!
-  if (cached && cached.data) {
+  // 3. If valid (non-poisoned) 24h cache found in MongoDB Atlas, merge live quote and return in < 20ms!
+  if (cached && cached.data && !isSyntheticCachedPayload(cached.data, sym)) {
     const cachedData = cached.data;
     const currentPriceVal = quote?.price || cachedData.currentPrice || 0;
     const isUSD = quote?.currency === 'USD' || ['AAPL', 'NVDA', 'MSFT', 'TSLA', 'GOOGL', 'AMZN', 'META'].includes(sym.toUpperCase()) || (!sym.endsWith('.NS') && !sym.endsWith('.BO') && !ANGEL_TOKENS[sym] && (quote?.exchange === 'NMS' || quote?.exchange === 'NASDAQ' || quote?.exchange === 'NYSE' || quote?.currency === 'USD'));
@@ -208,6 +222,9 @@ async function _getCompanyFinancialsInternal(sym, eodhdApiKey = process.env.EODH
       yesterdayLow: quote?.yesterdayLow || cachedData.yesterdayLow || quote?.previousClose || 0,
       today: quote?.today || cachedData.today,
       yesterday: quote?.yesterday || cachedData.yesterday,
+      isLiveQuote: Boolean(quote?.isLiveQuote && !quote?.isFallback),
+      bseVerified: Boolean(bseCode || (cachedData.bseAnnouncements && cachedData.bseAnnouncements.length > 0)),
+      fundamentalsAvailable: Boolean((quarters && quarters.length > 0) || (profitAndLoss && profitAndLoss.length > 0)),
       cached: true,
       cacheSource: cached.source,
       cachedAt: cached.updatedAt
@@ -226,13 +243,19 @@ async function _getCompanyFinancialsInternal(sym, eodhdApiKey = process.env.EODH
   const currency = isUSD ? 'USD' : 'INR';
 
   const currentPriceVal = quote?.price || 0;
-  const finalStatements = (statements && statements.quarters && statements.quarters.length > 0)
-    ? statements
-    : generateFallbackStatements(sym, isIndian, currentPriceVal);
+  // Never fabricate financial statements if Yahoo/EODHD returns nothing
+  const finalStatements = statements || null;
+  const hasRealFundamentals = Boolean(
+    finalStatements &&
+    ((finalStatements.quarters && finalStatements.quarters.length > 0) ||
+      (finalStatements.profitAndLoss && finalStatements.profitAndLoss.length > 0) ||
+      (finalStatements.balanceSheet && finalStatements.balanceSheet.length > 0) ||
+      (finalStatements.cashFlows && finalStatements.cashFlows.length > 0))
+  );
 
   const highLowVal = (quote?.fiftyTwoWeekHigh && quote?.fiftyTwoWeekLow)
     ? `${currencySymbol} ${quote.fiftyTwoWeekHigh} / ${quote.fiftyTwoWeekLow}`
-    : (quote?.high && quote?.low ? `${currencySymbol} ${quote.high} / ${quote.low}` : `${currencySymbol} ${(currentPriceVal * 1.25).toFixed(2)} / ${(currentPriceVal * 0.75).toFixed(2)}`);
+    : (quote?.high && quote?.low ? `${currencySymbol} ${quote.high} / ${quote.low}` : '-');
 
   let marketCapFormatted = quote?.marketCap 
     ? (isIndian 
@@ -251,28 +274,15 @@ async function _getCompanyFinancialsInternal(sym, eodhdApiKey = process.env.EODH
         marketCapFormatted = isIndian
           ? `₹ ${(liveMc / 10000000).toLocaleString('en-IN', { maximumFractionDigits: 0 })} Cr.`
           : `$ ${(liveMc >= 1e12 ? (liveMc / 1e12).toFixed(2) + ' T' : (liveMc / 1e9).toFixed(2) + ' B')}`;
-      } else if (finalStatements?.balanceSheet?.[0]?.equityCapital && currentPriceVal > 0) {
-        const eqCap = parseFloat(String(finalStatements.balanceSheet[0].equityCapital).replace(/,/g, ''));
-        const fv = parseFloat(String(faceValueVal || '10').replace(/[^0-9.]/g, '')) || 10;
-        if (eqCap > 0 && fv > 0) {
-          const calcCr = (eqCap * currentPriceVal) / fv;
-          marketCapFormatted = isIndian
-            ? `₹ ${Math.round(calcCr).toLocaleString('en-IN')} Cr.`
-            : `$ ${(calcCr >= 1000 ? (calcCr / 1000).toFixed(2) + ' T' : calcCr.toFixed(2) + ' B')}`;
-        }
       }
     }
   }
 
-  if (!marketCapFormatted || marketCapFormatted === '-') {
-    const calcPrice = currentPriceVal || 350;
-    const estCap = isIndian ? (calcPrice * 250000000) : (calcPrice * 1000000000);
-    marketCapFormatted = isIndian
-      ? `₹ ${Math.round(estCap / 10000000).toLocaleString('en-IN')} Cr.`
-      : `$ ${(estCap >= 1e12 ? (estCap / 1e12).toFixed(2) + ' T' : (estCap / 1e9).toFixed(2) + ' B')}`;
+  if (!marketCapFormatted) {
+    marketCapFormatted = '-';
   }
 
-  let companyName = quote?.name || info.name || `${sym} Limited`;
+  let companyName = quote?.name || info.name || sym;
   let sectorName = 'Equities';
   if (sym === 'TATAMOTORS') {
     companyName = 'Tata Motors Limited';
@@ -295,6 +305,9 @@ async function _getCompanyFinancialsInternal(sym, eodhdApiKey = process.env.EODH
     ? `https://www.bseindia.com/stock-share-price/${encodeURIComponent(sym)}/${encodeURIComponent(bseCode)}/`
     : `https://www.bseindia.com/stock-share-price/${encodeURIComponent(sym)}`;
 
+  const bseVerified = Boolean(bseCode || (bseAnnouncements && bseAnnouncements.length > 0));
+  const isLiveQuote = Boolean(quote && !quote.isFallback);
+
   const result = {
     symbol: sym,
     token: info.token || quote?.token || bseCode || '-',
@@ -309,13 +322,17 @@ async function _getCompanyFinancialsInternal(sym, eodhdApiKey = process.env.EODH
     marketCap: marketCapFormatted,
     currentPrice: currentPriceVal,
     highLow: highLowVal,
-    stockPE: quote?.pe ? String(quote.pe) : (finalStatements?.ratios?.forwardPE || '24.2'),
-    bookValue: finalStatements?.ratios?.bookValue ? finalStatements.ratios.bookValue.replace(/₹/g, currencySymbol) : `${currencySymbol} 112.50`,
-    dividendYield: finalStatements?.ratios?.dividendYield || '1.20%',
-    roce: finalStatements?.ratios?.roce || '21.4%',
-    roe: finalStatements?.ratios?.roe || '18.5%',
-    faceValue: finalStatements?.ratios?.faceValue ? finalStatements.ratios.faceValue.replace(/₹/g, currencySymbol) : `${currencySymbol} 10.0`,
-    volume: quote?.volume || finalStatements?.deliveryAnalytics?.tradedVolume || 1845000,
+    stockPE: quote?.pe ? String(quote.pe) : (finalStatements?.ratios?.forwardPE || '-'),
+    bookValue: finalStatements?.ratios?.bookValue && finalStatements.ratios.bookValue !== '-'
+      ? finalStatements.ratios.bookValue.replace(/₹/g, currencySymbol)
+      : '-',
+    dividendYield: finalStatements?.ratios?.dividendYield || '-',
+    roce: finalStatements?.ratios?.roce || '-',
+    roe: finalStatements?.ratios?.roe || '-',
+    faceValue: finalStatements?.ratios?.faceValue && finalStatements.ratios.faceValue !== '-'
+      ? finalStatements.ratios.faceValue.replace(/₹/g, currencySymbol)
+      : '-',
+    volume: quote?.volume || finalStatements?.deliveryAnalytics?.tradedVolume || 0,
     previousClose: quote?.previousClose || 0,
     change: quote?.change || 0,
     changePercent: quote?.changePercent || 0,
@@ -332,16 +349,16 @@ async function _getCompanyFinancialsInternal(sym, eodhdApiKey = process.env.EODH
     yesterdayLow: quote?.yesterdayLow || quote?.previousClose || 0,
     today: quote?.today || null,
     yesterday: quote?.yesterday || null,
-    about: `${companyName} is listed on ${quote?.exchange || info.exchange || 'NSE/BSE'}. Audited financial statements and corporate filings are sourced directly from official exchange archives.`,
-    keyPoints: `BSE Scrip: ${bseCode || 'Active'}. Official live filings with direct PDF downloads verified.`,
+    about: `${companyName} is listed on ${quote?.exchange || info.exchange || 'NSE/BSE'}. Financial statements and corporate filings are sourced directly from exchange archives when available.`,
+    keyPoints: bseCode ? `BSE Scrip: ${bseCode}. Official live filings with direct PDF downloads verified.` : 'Exchange ticker verified.',
     pros: [
       `Real-time market feed powered by Angel One SmartAPI / Exchange ticker`,
-      `Audited corporate statements with official BSE announcements and PDF concall links`
+      ...(bseVerified ? [`Audited corporate statements with official BSE announcements and PDF concall links`] : [])
     ],
     cons: [
       `Exchange filings are updated automatically as new quarterly XBRL statements are released`
     ],
-    // Audited Financial Statements
+    // Audited Financial Statements (empty arrays when unavailable — never fabricated)
     quarters: finalStatements?.quarters || [],
     profitAndLoss: finalStatements?.profitAndLoss || [],
     balanceSheet: finalStatements?.balanceSheet || [],
@@ -351,15 +368,20 @@ async function _getCompanyFinancialsInternal(sym, eodhdApiKey = process.env.EODH
       marketCap: marketCapFormatted,
       'Market Cap': marketCapFormatted
     },
-    shareholding: finalStatements?.shareholding || { promoters: '52%', institutions: '28%', public: '20%' },
-    deliveryAnalytics: finalStatements?.deliveryAnalytics || { deliveryPercent: '48.5%', source: 'BSE Bhavcopy' },
+    shareholding: finalStatements?.shareholding || { promoters: '-', institutions: '-', public: '-' },
+    deliveryAnalytics: finalStatements?.deliveryAnalytics || { deliveryPercent: '-', tradedVolume: quote?.volume || 0, deliveryQuantity: 0, twentyDayAvgVolume: 0, accumulationSignal: '-', source: 'Exchange Delivery Logs' },
     bseAnnouncements: bseAnnouncements || [],
+    isLiveQuote,
+    bseVerified,
+    fundamentalsAvailable: hasRealFundamentals,
     cached: false,
     cachedAt: new Date()
   };
 
-  // 5. Asynchronously persist to MongoDB Atlas (24-Hour TTL) so the user gets instant response
-  mongoDao.saveCachedFinancials(sym, result).catch(e => console.warn('Cache save error:', e.message));
+  // 5. Only persist verified live quotes to MongoDB Atlas (never cache fallback/dummy records)
+  if (isLiveQuote) {
+    mongoDao.saveCachedFinancials(sym, result).catch(e => console.warn('Cache save error:', e.message));
+  }
 
   return result;
 }

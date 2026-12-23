@@ -129,8 +129,6 @@ export default function Navbar() {
         handleSelectStock(searchResults[selectedIndex]);
       } else if (searchResults.length > 0) {
         handleSelectStock(searchResults[0]);
-      } else if (searchQuery.trim()) {
-        handleSelectStock({ symbol: searchQuery.trim().toUpperCase() });
       }
     } else if (e.key === 'Escape') {
       setIsFocused(false);

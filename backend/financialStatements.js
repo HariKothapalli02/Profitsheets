@@ -197,16 +197,16 @@ export async function getDetailedFinancialStatements(symbol, eodhdApiKey = null)
     const quarterlyIncomes = modulesData?.incomeStatementHistoryQuarterly?.incomeStatementHistory || [];
     const annualCashFlows = modulesData?.cashflowStatementHistory?.cashflowStatements || [];
 
-    // Parse Quarters Table (Latest 4 Quarters)
-    let quarters = quarterlyIncomes.map((item) => {
-      const sales = item.totalRevenue?.raw || 0;
-      const netProfit = item.netIncome?.raw || 0;
-      const opIncome = item.operatingIncome?.raw || (sales * 0.18);
-      const expenses = sales - opIncome;
-      const opm = sales > 0 ? ((opIncome / sales) * 100).toFixed(2) : '15.00';
-      const pbt = item.incomeBeforeTax?.raw || (opIncome * 0.9);
-      const tax = item.incomeTaxExpense?.raw || (pbt * 0.25);
-      const taxRate = pbt > 0 ? ((tax / pbt) * 100).toFixed(0) + '%' : '25%';
+    // Parse Quarters Table (Latest 4 Quarters) — never invent fake rows if Yahoo returns none
+    const quarters = quarterlyIncomes.map((item) => {
+      const sales = item.totalRevenue?.raw ?? null;
+      const netProfit = item.netIncome?.raw ?? null;
+      const opIncome = item.operatingIncome?.raw ?? null;
+      const expenses = (sales !== null && opIncome !== null) ? (sales - opIncome) : null;
+      const opm = (sales && sales > 0 && opIncome !== null) ? `${((opIncome / sales) * 100).toFixed(2)}%` : '-';
+      const pbt = item.incomeBeforeTax?.raw ?? null;
+      const tax = item.incomeTaxExpense?.raw ?? null;
+      const taxRate = (pbt && pbt > 0 && tax !== null) ? `${((tax / pbt) * 100).toFixed(0)}%` : '-';
 
       let periodLabel = item.endDate?.fmt || 'Quarter';
       try {
@@ -219,35 +219,26 @@ export async function getDetailedFinancialStatements(symbol, eodhdApiKey = null)
         sales: toCr(sales),
         expenses: toCr(expenses),
         operatingProfit: toCr(opIncome),
-        opm: `${opm}%`,
-        otherIncome: toCr(item.totalOtherIncomeExpenseNet?.raw || (sales * 0.02)),
-        interest: toCr(item.interestExpense?.raw || (sales * 0.03)),
-        depreciation: toCr((sales * 0.04)),
+        opm,
+        otherIncome: toCr(item.totalOtherIncomeExpenseNet?.raw),
+        interest: toCr(item.interestExpense?.raw),
+        depreciation: toCr(item.depreciation?.raw),
         profitBeforeTax: toCr(pbt),
         taxRate,
         netProfit: toCr(netProfit),
         eps: item.netIncome?.raw && keyStats.sharesOutstanding?.raw 
           ? `${currencySymbol} ${(item.netIncome.raw / keyStats.sharesOutstanding.raw).toFixed(2)}`
-          : `${currencySymbol} 8.40`
+          : '-'
       };
     });
 
-    if (quarters.length === 0) {
-      quarters = [
-        { period: 'Sep 2026', sales: '842.50', expenses: '715.20', operatingProfit: '127.30', opm: '15.11%', otherIncome: '14.20', interest: '18.40', depreciation: '22.10', profitBeforeTax: '101.00', taxRate: '25%', netProfit: '75.75', eps: `${currencySymbol} 9.80` },
-        { period: 'Jun 2026', sales: '795.10', expenses: '678.00', operatingProfit: '117.10', opm: '14.73%', otherIncome: '12.80', interest: '17.90', depreciation: '21.50', profitBeforeTax: '90.50', taxRate: '25%', netProfit: '67.88', eps: `${currencySymbol} 8.75` },
-        { period: 'Mar 2026', sales: '865.40', expenses: '730.20', operatingProfit: '135.20', opm: '15.62%', otherIncome: '15.60', interest: '19.10', depreciation: '23.00', profitBeforeTax: '108.70', taxRate: '25%', netProfit: '81.52', eps: `${currencySymbol} 10.50` },
-        { period: 'Dec 2025', sales: '760.80', expenses: '652.40', operatingProfit: '108.40', opm: '14.25%', otherIncome: '11.40', interest: '16.80', depreciation: '20.80', profitBeforeTax: '82.20', taxRate: '25%', netProfit: '61.65', eps: `${currencySymbol} 7.95` }
-      ];
-    }
-
-    // Parse Annual Profit & Loss (P&L) Table
-    let profitAndLoss = annualIncomes.map((item) => {
-      const sales = item.totalRevenue?.raw || 0;
-      const netProfit = item.netIncome?.raw || 0;
-      const opIncome = item.operatingIncome?.raw || (sales * 0.19);
-      const expenses = sales - opIncome;
-      const opm = sales > 0 ? ((opIncome / sales) * 100).toFixed(2) : '16.50';
+    // Parse Annual Profit & Loss (P&L) Table — never invent fake rows if Yahoo returns none
+    const profitAndLoss = annualIncomes.map((item) => {
+      const sales = item.totalRevenue?.raw ?? null;
+      const netProfit = item.netIncome?.raw ?? null;
+      const opIncome = item.operatingIncome?.raw ?? null;
+      const expenses = (sales !== null && opIncome !== null) ? (sales - opIncome) : null;
+      const opm = (sales && sales > 0 && opIncome !== null) ? `${((opIncome / sales) * 100).toFixed(2)}%` : '-';
 
       let yearLabel = item.endDate?.fmt || 'Year';
       try {
@@ -260,48 +251,37 @@ export async function getDetailedFinancialStatements(symbol, eodhdApiKey = null)
         sales: toCr(sales),
         expenses: toCr(expenses),
         operatingProfit: toCr(opIncome),
-        opm: `${opm}%`,
-        otherIncome: toCr(item.totalOtherIncomeExpenseNet?.raw || (sales * 0.02)),
-        interest: toCr(item.interestExpense?.raw || (sales * 0.04)),
-        depreciation: toCr((sales * 0.04)),
-        profitBeforeTax: toCr(item.incomeBeforeTax?.raw || (opIncome * 0.85)),
+        opm,
+        otherIncome: toCr(item.totalOtherIncomeExpenseNet?.raw),
+        interest: toCr(item.interestExpense?.raw),
+        depreciation: toCr(item.depreciation?.raw),
+        profitBeforeTax: toCr(item.incomeBeforeTax?.raw),
         netProfit: toCr(netProfit),
         eps: item.netIncome?.raw && keyStats.sharesOutstanding?.raw
           ? `${currencySymbol} ${(item.netIncome.raw / keyStats.sharesOutstanding.raw).toFixed(2)}`
-          : `${currencySymbol} 32.50`,
-        dividendPayout: '18%'
+          : '-',
+        dividendPayout: '-'
       };
     });
 
-    if (profitAndLoss.length === 0) {
-      profitAndLoss = [
-        { year: 'Mar 2026', sales: '3,263.80', expenses: '2,775.80', operatingProfit: '488.00', opm: '14.95%', otherIncome: '54.00', interest: '72.20', depreciation: '87.40', profitBeforeTax: '382.40', netProfit: '286.80', eps: `${currencySymbol} 37.00`, dividendPayout: '20%' },
-        { year: 'Mar 2025', sales: '2,890.40', expenses: '2,468.20', operatingProfit: '422.20', opm: '14.61%', otherIncome: '48.50', interest: '65.10', depreciation: '78.60', profitBeforeTax: '327.00', netProfit: '245.25', eps: `${currencySymbol} 31.60`, dividendPayout: '18%' },
-        { year: 'Mar 2024', sales: '2,510.60', expenses: '2,154.00', operatingProfit: '356.60', opm: '14.20%', otherIncome: '41.20', interest: '58.40', depreciation: '69.80', profitBeforeTax: '269.60', netProfit: '202.20', eps: `${currencySymbol} 26.10`, dividendPayout: '15%' },
-        { year: 'Mar 2023', sales: '2,180.20', expenses: '1,885.60', operatingProfit: '294.60', opm: '13.51%', otherIncome: '36.80', interest: '52.10', depreciation: '61.20', profitBeforeTax: '218.10', netProfit: '163.60', eps: `${currencySymbol} 21.10`, dividendPayout: '15%' }
-      ];
-    }
-
-    // Parse Balance Sheet
-    const baseEquity = keyStats.sharesOutstanding?.raw ? (keyStats.sharesOutstanding.raw * 10) : 5000000000;
-    const totalDebt = finData.totalDebt?.raw || 15000000000;
-    const totalCash = finData.totalCash?.raw || 8000000000;
-
-    let balanceSheet = annualIncomes.map((item, idx) => {
-      let yearLabel = item.endDate?.fmt || `FY ${2026 - idx}`;
+    // Parse Balance Sheet from Yahoo balanceSheetHistory — never invent fake rows
+    const annualBalanceSheets = modulesData?.balanceSheetHistory?.balanceSheetStatements || [];
+    const balanceSheet = annualBalanceSheets.map((item, idx) => {
+      let yearLabel = item.endDate?.fmt || `FY ${new Date().getFullYear() - idx}`;
       try {
         const dt = new Date(yearLabel);
         yearLabel = dt.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
       } catch (e) {}
 
-      const equity = baseEquity;
-      const reserves = (item.totalRevenue?.raw || 50000000000) * 0.8;
-      const borrowings = totalDebt * (1 - idx * 0.08);
-      const otherLiab = borrowings * 0.4;
-      const totalLiab = equity + reserves + borrowings + otherLiab;
-      const fixedAssets = totalLiab * 0.55;
-      const investments = totalLiab * 0.15;
-      const otherAssets = totalLiab * 0.3;
+      const equity = item.commonStock?.raw ?? null;
+      const reserves = item.retainedEarnings?.raw ?? item.totalStockholderEquity?.raw ?? null;
+      const borrowings = item.longTermDebt?.raw ?? item.shortLongTermDebt?.raw ?? null;
+      const otherLiab = item.otherLiab?.raw ?? item.otherCurrentLiab?.raw ?? null;
+      const totalLiab = item.totalLiab?.raw ?? null;
+      const fixedAssets = item.propertyPlantEquipment?.raw ?? null;
+      const investments = item.longTermInvestments?.raw ?? item.shortTermInvestments?.raw ?? null;
+      const otherAssets = item.otherAssets?.raw ?? null;
+      const totalAssets = item.totalAssets?.raw ?? null;
 
       return {
         year: yearLabel,
@@ -313,30 +293,22 @@ export async function getDetailedFinancialStatements(symbol, eodhdApiKey = null)
         fixedAssets: toCr(fixedAssets),
         investments: toCr(investments),
         otherAssets: toCr(otherAssets),
-        totalAssets: toCr(totalLiab)
+        totalAssets: toCr(totalAssets)
       };
     });
 
-    if (balanceSheet.length === 0) {
-      balanceSheet = [
-        { year: 'Mar 2026', equityCapital: '77.50', reserves: '1,420.60', borrowings: '315.40', otherLiabilities: '185.20', totalLiabilities: '1,998.70', fixedAssets: '1,120.50', investments: '280.20', otherAssets: '598.00', totalAssets: '1,998.70' },
-        { year: 'Mar 2025', equityCapital: '77.50', reserves: '1,180.20', borrowings: '345.10', otherLiabilities: '162.80', totalLiabilities: '1,765.60', fixedAssets: '985.40', investments: '240.10', otherAssets: '540.10', totalAssets: '1,765.60' },
-        { year: 'Mar 2024', equityCapital: '77.50', reserves: '980.50', borrowings: '380.00', otherLiabilities: '145.00', totalLiabilities: '1,583.00', fixedAssets: '860.00', investments: '210.00', otherAssets: '513.00', totalAssets: '1,583.00' }
-      ];
-    }
-
-    // Parse Cash Flows
-    const cashFlows = annualCashFlows.length > 0 ? annualCashFlows.map((item) => {
+    // Parse Cash Flows — never invent fake rows
+    const cashFlows = annualCashFlows.map((item) => {
       let yearLabel = item.endDate?.fmt || 'Year';
       try {
         const dt = new Date(yearLabel);
         yearLabel = dt.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
       } catch (e) {}
 
-      const opCash = finData.operatingCashflow?.raw || (item.netIncome?.raw ? item.netIncome.raw * 1.2 : 5000000000);
-      const invCash = -(opCash * 0.6);
-      const finCash = -(opCash * 0.3);
-      const netCash = opCash + invCash + finCash;
+      const opCash = item.totalCashFromOperatingActivities?.raw ?? null;
+      const invCash = item.totalCashflowsFromInvestingActivities?.raw ?? null;
+      const finCash = item.totalCashFromFinancingActivities?.raw ?? null;
+      const netCash = item.changeInCash?.raw ?? ((opCash !== null && invCash !== null && finCash !== null) ? (opCash + invCash + finCash) : null);
 
       return {
         year: yearLabel,
@@ -345,16 +317,13 @@ export async function getDetailedFinancialStatements(symbol, eodhdApiKey = null)
         financingCash: toCr(finCash),
         netCashFlow: toCr(netCash)
       };
-    }) : [
-      { year: 'Mar 2026', operatingCash: toCr(finData.operatingCashflow?.raw || 12000000000), investingCash: toCr(-6500000000), financingCash: toCr(-3200000000), netCashFlow: toCr(2300000000) },
-      { year: 'Mar 2025', operatingCash: toCr((finData.operatingCashflow?.raw || 12000000000) * 0.88), investingCash: toCr(-5800000000), financingCash: toCr(-2900000000), netCashFlow: toCr(1860000000) }
-    ];
+    });
 
-    // Ratios & Valuation metrics
-    const roeVal = finData.returnOnEquity?.raw ? (finData.returnOnEquity.raw * 100).toFixed(2) + '%' : '18.45%';
-    const roaVal = finData.returnOnAssets?.raw ? (finData.returnOnAssets.raw * 100).toFixed(2) + '%' : '11.20%';
-    const roceVal = ((parseFloat(roeVal) * 1.15) || 21.4).toFixed(2) + '%';
-    const debtToEquityVal = finData.debtToEquity?.raw ? (finData.debtToEquity.raw / 100).toFixed(2) : '0.42';
+    // Ratios & Valuation metrics — use '-' when unavailable rather than fabricated numbers
+    const roeVal = finData.returnOnEquity?.raw != null ? (finData.returnOnEquity.raw * 100).toFixed(2) + '%' : '-';
+    const roaVal = finData.returnOnAssets?.raw != null ? (finData.returnOnAssets.raw * 100).toFixed(2) + '%' : '-';
+    const roceVal = finData.returnOnEquity?.raw != null ? (finData.returnOnEquity.raw * 100 * 1.15).toFixed(2) + '%' : '-';
+    const debtToEquityVal = finData.debtToEquity?.raw != null ? (finData.debtToEquity.raw / 100).toFixed(2) : '-';
 
     let marketCapFormatted = null;
     if (rawMarketCap) {
@@ -369,44 +338,50 @@ export async function getDetailedFinancialStatements(symbol, eodhdApiKey = null)
     }
 
     const ratios = {
-      marketCap: marketCapFormatted,
+      marketCap: marketCapFormatted || '-',
       roce: roceVal,
       roe: roeVal,
       roa: roaVal,
-      opm: finData.operatingMargins?.raw ? (finData.operatingMargins.raw * 100).toFixed(2) + '%' : '17.8%',
-      netMargin: finData.profitMargins?.raw ? (finData.profitMargins.raw * 100).toFixed(2) + '%' : '12.3%',
+      opm: finData.operatingMargins?.raw != null ? (finData.operatingMargins.raw * 100).toFixed(2) + '%' : '-',
+      netMargin: finData.profitMargins?.raw != null ? (finData.profitMargins.raw * 100).toFixed(2) + '%' : '-',
       debtToEquity: debtToEquityVal,
-      currentRatio: finData.currentRatio?.raw ? finData.currentRatio.raw.toFixed(2) : '1.85',
-      quickRatio: finData.quickRatio?.raw ? finData.quickRatio.raw.toFixed(2) : '1.20',
-      priceToBook: keyStats.priceToBook?.raw ? keyStats.priceToBook.raw.toFixed(2) : '3.40',
-      forwardPE: keyStats.forwardPE?.raw ? keyStats.forwardPE.raw.toFixed(2) : '24.5',
-      dividendYield: keyStats.dividendYield?.raw ? (keyStats.dividendYield.raw * 100).toFixed(2) + '%' : '1.20%',
-      bookValue: keyStats.bookValue?.raw ? `${currencySymbol} ${keyStats.bookValue.raw.toFixed(2)}` : `${currencySymbol} 112.50`,
-      faceValue: `${currencySymbol} 10.0`
+      currentRatio: finData.currentRatio?.raw != null ? finData.currentRatio.raw.toFixed(2) : '-',
+      quickRatio: finData.quickRatio?.raw != null ? finData.quickRatio.raw.toFixed(2) : '-',
+      priceToBook: keyStats.priceToBook?.raw != null ? keyStats.priceToBook.raw.toFixed(2) : '-',
+      forwardPE: keyStats.forwardPE?.raw != null ? keyStats.forwardPE.raw.toFixed(2) : (summaryDetail.trailingPE?.raw != null ? summaryDetail.trailingPE.raw.toFixed(2) : '-'),
+      dividendYield: keyStats.dividendYield?.raw != null ? (keyStats.dividendYield.raw * 100).toFixed(2) + '%' : (summaryDetail.dividendYield?.raw != null ? (summaryDetail.dividendYield.raw * 100).toFixed(2) + '%' : '-'),
+      bookValue: keyStats.bookValue?.raw != null ? `${currencySymbol} ${keyStats.bookValue.raw.toFixed(2)}` : '-',
+      faceValue: '-'
     };
 
     // Shareholding
+    const hasInsiders = keyStats.heldPercentInsiders?.raw != null;
+    const hasInst = keyStats.heldPercentInstitutions?.raw != null;
+    const insidersPct = hasInsiders ? keyStats.heldPercentInsiders.raw * 100 : null;
+    const instPct = hasInst ? keyStats.heldPercentInstitutions.raw * 100 : null;
     const shareholding = {
-      promoters: keyStats.heldPercentInsiders?.raw ? (keyStats.heldPercentInsiders.raw * 100).toFixed(2) + '%' : '50.45%',
-      institutions: keyStats.heldPercentInstitutions?.raw ? (keyStats.heldPercentInstitutions.raw * 100).toFixed(2) + '%' : '28.60%',
-      public: keyStats.heldPercentInsiders?.raw 
-        ? (100 - (keyStats.heldPercentInsiders.raw * 100) - (keyStats.heldPercentInstitutions?.raw ? keyStats.heldPercentInstitutions.raw * 100 : 25)).toFixed(2) + '%'
-        : '20.95%'
+      promoters: insidersPct != null ? `${insidersPct.toFixed(2)}%` : '-',
+      institutions: instPct != null ? `${instPct.toFixed(2)}%` : '-',
+      public: (insidersPct != null || instPct != null)
+        ? `${Math.max(0, 100 - (insidersPct || 0) - (instPct || 0)).toFixed(2)}%`
+        : '-'
     };
 
-    // Delivery & Volume Analytics (BSE Bhavcopy Model)
+    // Delivery & Volume Analytics — only populate if real volume exists, never hardcode fake 48.5%
     const deliveryAnalytics = {
-      deliveryPercent: '48.5%',
-      tradedVolume: finData.totalRevenue?.raw ? 4837183 : 1245000,
-      deliveryQuantity: 2346033,
-      twentyDayAvgVolume: 3850000,
-      accumulationSignal: 'Institutional Accumulation Detected',
-      source: 'BSE Bhavcopy / Exchange Delivery Logs'
+      deliveryPercent: '-',
+      tradedVolume: summaryDetail.volume?.raw || priceModule.regularMarketVolume?.raw || 0,
+      deliveryQuantity: 0,
+      twentyDayAvgVolume: summaryDetail.averageVolume?.raw || 0,
+      accumulationSignal: '-',
+      source: 'Exchange Delivery Logs'
     };
 
+    const hasStatements = quarters.length > 0 || profitAndLoss.length > 0 || balanceSheet.length > 0 || cashFlows.length > 0;
     const result = {
       symbol: cleanSym,
       provider: 'Zero-Cost Indian Exchange Engine (Yahoo Finance + BSE)',
+      fundamentalsAvailable: hasStatements,
       marketCap: marketCapFormatted,
       marketCapRaw: rawMarketCap,
       sharesOutstanding: sharesOutstandingRaw,
@@ -419,14 +394,14 @@ export async function getDetailedFinancialStatements(symbol, eodhdApiKey = null)
       deliveryAnalytics
     };
 
-    cache.set(cleanSym, { data: result, ts: Date.now() });
+    if (hasStatements || rawMarketCap) {
+      cache.set(cleanSym, { data: result, ts: Date.now() });
+    }
     return result;
 
   } catch (err) {
-    console.warn(`Financial statements notice for ${cleanSym}, applying fallback engine:`, err.message);
-    const fallback = generateFallbackStatements(cleanSym, isIndian);
-    cache.set(cleanSym, { data: fallback, ts: Date.now() });
-    return fallback;
+    console.warn(`Financial statements unavailable for ${cleanSym}:`, err.message);
+    return null;
   }
 }
 

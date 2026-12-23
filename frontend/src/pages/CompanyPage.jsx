@@ -37,6 +37,13 @@ import MarketSnapshotCard from '../components/ui/market-snapshot';
 import { CompanyPageSkeleton } from '../components/LoadingAnimations';
 import GoogleAdSlot from '../components/GoogleAdSlot';
 
+const isValidClientSymbol = (sym) => {
+  if (!sym || typeof sym !== 'string') return false;
+  const trimmed = sym.trim().toUpperCase();
+  if (!trimmed || trimmed.length > 28 || /\s/.test(trimmed)) return false;
+  return /^\^?[A-Z0-9][A-Z0-9&.\-=]{0,26}$/.test(trimmed);
+};
+
 export default function CompanyPage() {
   const { symbol } = useParams();
   const location = useLocation();
@@ -46,6 +53,7 @@ export default function CompanyPage() {
 
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [notFound, setNotFound] = useState(false);
   const [chartCandles, setChartCandles] = useState([]);
   const [chartStatus, setChartStatus] = useState('loading');
   const [isWatchlisted, setIsWatchlisted] = useState(false);
@@ -82,12 +90,12 @@ export default function CompanyPage() {
     setTimeout(() => setToast(null), 3000);
   };
 
-  // Remember last viewed stock screen per user for the Screen tab
+  // Remember last viewed stock screen per user only when symbol actually loaded
   useEffect(() => {
-    if (symbol) {
-      setLastScreenSymbol(currentSymbol, user?.id);
+    if (symbol && data?.symbol && !notFound) {
+      setLastScreenSymbol(data.symbol, user?.id);
     }
-  }, [symbol, currentSymbol, user?.id]);
+  }, [symbol, data?.symbol, notFound, user?.id]);
 
   // Watchlist synchronization
   useEffect(() => {
@@ -204,21 +212,28 @@ export default function CompanyPage() {
 
   useEffect(() => {
     setData(null);
-    setLoading(true);
     setActiveTab('quarters');
     setBseCategoryFilter('ALL');
     setShowQuickTrade(true);
     setMobileHoverPoint(null);
     setMobilePeriod('3M');
+    if (!isValidClientSymbol(currentSymbol)) {
+      setNotFound(true);
+      setLoading(false);
+      setChartCandles([]);
+      setChartStatus('empty');
+      return;
+    }
+    setNotFound(false);
+    setLoading(true);
     fetchCompanyData();
     fetchCompanyNews();
     fetchCompanyCandles();
-    if (currentSymbol) addRecentSearch(currentSymbol);
   }, [currentSymbol]);
 
-  // Automatic 10-second live price & chart polling (paused when browser tab is hidden)
+  // Automatic 10-second live price & chart polling (paused when browser tab is hidden or symbol not found)
   useEffect(() => {
-    if (!currentSymbol) return;
+    if (!currentSymbol || notFound || !data?.symbol) return;
     let isMounted = true;
 
     const pollLiveQuoteAndChart = async () => {
@@ -295,7 +310,7 @@ export default function CompanyPage() {
       clearInterval(intervalId);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [currentSymbol]);
+  }, [currentSymbol, notFound, data?.symbol]);
 
   const fetchCompanyData = async (retryCount = 0) => {
     setLoading(true);
@@ -303,11 +318,20 @@ export default function CompanyPage() {
       const res = await axios.get(`/api/stocks/financials?symbol=${encodeURIComponent(currentSymbol)}`, { timeout: 15000 });
       if (res.data && res.data.symbol) {
         setData(res.data);
+        setNotFound(false);
+        addRecentSearch(res.data.symbol);
         setLoading(false);
         return;
       }
       throw new Error('Invalid or empty payload');
     } catch (err) {
+      const status = err?.response?.status;
+      if (status === 400 || status === 404 || err?.response?.data?.notFound) {
+        setData(null);
+        setNotFound(true);
+        setLoading(false);
+        return;
+      }
       console.warn(`Failed to load company financials for ${currentSymbol} (attempt ${retryCount + 1}):`, err);
       if (retryCount < 3) {
         setTimeout(() => fetchCompanyData(retryCount + 1), 1000);
@@ -372,24 +396,32 @@ export default function CompanyPage() {
 
   if (!data) {
     return (
-      <div className="py-20 text-center space-y-4 max-w-md mx-auto">
-        <div className="w-12 h-12 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center mx-auto">
+      <div className="py-20 px-4 text-center space-y-4 max-w-md mx-auto">
+        <div className={`w-12 h-12 rounded-xl flex items-center justify-center mx-auto ${notFound ? 'bg-amber-50 text-amber-600 border border-amber-200/70' : 'bg-slate-100 text-slate-600'}`}>
           <Info className="w-6 h-6" />
         </div>
-        <div className="space-y-1">
-          <h2 className="text-lg font-bold text-slate-900">Financial Data Temporarily Unavailable</h2>
-          <p className="text-xs text-slate-600">Could not retrieve live quote for symbol {currentSymbol}. Please retry or check your connection.</p>
+        <div className="space-y-1.5">
+          <h2 className="text-lg font-bold text-slate-900">
+            {notFound ? 'Stock / Company Not Found' : 'Financial Data Temporarily Unavailable'}
+          </h2>
+          <p className="text-xs text-slate-600 leading-relaxed">
+            {notFound
+              ? `"${currentSymbol}" does not match a valid listed stock symbol on NSE, BSE, or US exchanges. Please search and select a verified company from the search bar.`
+              : `Could not retrieve live quote for symbol ${currentSymbol}. Please retry or check your connection.`}
+          </p>
         </div>
         <div className="flex items-center justify-center gap-3">
-          <button
-            onClick={() => fetchCompanyData(0)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-600 text-white rounded-lg text-xs font-semibold hover:bg-emerald-700 transition-colors shadow-sm cursor-pointer"
-          >
-            Retry Loading
-          </button>
+          {!notFound && (
+            <button
+              onClick={() => fetchCompanyData(0)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-600 text-white rounded-lg text-xs font-semibold hover:bg-emerald-700 transition-colors shadow-sm cursor-pointer"
+            >
+              Retry Loading
+            </button>
+          )}
           <Link
             to="/"
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-100 text-slate-700 rounded-lg text-xs font-semibold hover:bg-slate-200 transition-colors"
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#009973] text-white rounded-lg text-xs font-semibold hover:bg-[#007f5f] transition-colors shadow-sm"
           >
             Back to Homepage
           </Link>
@@ -446,30 +478,46 @@ export default function CompanyPage() {
 
               {/* Status Pips & Meta Info (Clean & light on mobile) */}
               <div className="flex flex-wrap items-center gap-2 text-xs sm:text-[13px] text-neutral-500 font-medium">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
-                  <span className="inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-                  {isIndian ? 'NSE Live' : `${data.exchange || 'NASDAQ'} Live`}
-                </span>
-                <span className="hidden sm:inline text-neutral-300">•</span>
-                <span className="hidden sm:inline text-neutral-700 font-semibold">{data.exchange || 'NSE'}</span>
+                {data.isLiveQuote !== false && (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
+                    <span className="inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                    {isIndian ? `${data.exchange || 'NSE'} Live` : `${data.exchange || 'NASDAQ'} Live`}
+                  </span>
+                )}
+                {data.exchange && (
+                  <>
+                    <span className="hidden sm:inline text-neutral-300">•</span>
+                    <span className="hidden sm:inline text-neutral-700 font-semibold">{data.exchange}</span>
+                  </>
+                )}
                 {isIndian ? (
                   <>
-                    <span className="hidden sm:inline text-neutral-300">•</span>
-                    <span className="hidden sm:inline text-neutral-500 text-xs">Token: {data.token || 'Active'}</span>
-                    <span className="hidden sm:inline text-neutral-300">•</span>
-                    <span className="hidden sm:inline-flex text-emerald-700 font-medium text-xs items-center gap-1">
-                      <ShieldCheck className="w-4 h-4" />
-                      BSE filings verified
-                    </span>
+                    {data.token && data.token !== '-' && (
+                      <>
+                        <span className="hidden sm:inline text-neutral-300">•</span>
+                        <span className="hidden sm:inline text-neutral-500 text-xs">Token: {data.token}</span>
+                      </>
+                    )}
+                    {data.bseVerified && (
+                      <>
+                        <span className="hidden sm:inline text-neutral-300">•</span>
+                        <span className="hidden sm:inline-flex text-emerald-700 font-medium text-xs items-center gap-1">
+                          <ShieldCheck className="w-4 h-4" />
+                          BSE filings verified
+                        </span>
+                      </>
+                    )}
                   </>
                 ) : (
-                  <>
-                    <span className="hidden sm:inline text-neutral-300">•</span>
-                    <span className="hidden sm:inline-flex text-emerald-700 font-medium text-xs items-center gap-1">
-                      <ShieldCheck className="w-4 h-4" />
-                      SEC / US Exchange Verified
-                    </span>
-                  </>
+                  data.isLiveQuote !== false && (
+                    <>
+                      <span className="hidden sm:inline text-neutral-300">•</span>
+                      <span className="hidden sm:inline-flex text-emerald-700 font-medium text-xs items-center gap-1">
+                        <ShieldCheck className="w-4 h-4" />
+                        US Exchange Verified
+                      </span>
+                    </>
+                  )
                 )}
               </div>
             </div>
@@ -549,36 +597,40 @@ export default function CompanyPage() {
         <div className="reveal-init stagger-1 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 pt-0.5">
           <div className="bg-[#fafafa] hover:bg-neutral-100/70 p-2.5 rounded-xl border border-black/[0.06] transition-colors">
             <span className="text-xs sm:text-[13px] font-semibold text-neutral-600 block truncate">Market cap</span>
-            <p className="font-mono font-bold text-neutral-900 text-base sm:text-lg mt-0.5 tabular-nums truncate">{data.marketCap || '-'}</p>
+            <p className="font-mono font-bold text-neutral-900 text-base sm:text-lg mt-0.5 tabular-nums truncate">{data.marketCap && data.marketCap !== '-' ? data.marketCap : '—'}</p>
           </div>
 
           <div className="bg-[#fafafa] hover:bg-neutral-100/70 p-2.5 rounded-xl border border-black/[0.06] transition-colors">
             <span className="text-xs sm:text-[13px] font-semibold text-neutral-600 block truncate">Stock P/E</span>
-            <p className="font-mono font-bold text-neutral-900 text-base sm:text-lg mt-0.5 tabular-nums truncate">{data.stockPE || '24.5'}</p>
+            <p className="font-mono font-bold text-neutral-900 text-base sm:text-lg mt-0.5 tabular-nums truncate">{data.stockPE && data.stockPE !== '-' ? data.stockPE : '—'}</p>
           </div>
 
           <div className="bg-[#fafafa] hover:bg-neutral-100/70 p-2.5 rounded-xl border border-black/[0.06] transition-colors">
             <span className="text-xs sm:text-[13px] font-semibold text-neutral-600 block truncate">ROCE / ROE</span>
-            <p className="font-mono font-bold text-[#009973] text-base sm:text-lg mt-0.5 tabular-nums truncate">{data.roce || '21.4%'} / {data.roe || '18.5%'}</p>
+            <p className="font-mono font-bold text-[#009973] text-base sm:text-lg mt-0.5 tabular-nums truncate">
+              {data.roce && data.roce !== '-' ? data.roce : '—'} / {data.roe && data.roe !== '-' ? data.roe : '—'}
+            </p>
           </div>
 
           <div className="bg-[#fafafa] hover:bg-neutral-100/70 p-2.5 rounded-xl border border-black/[0.06] transition-colors">
             <span className="text-xs sm:text-[13px] font-semibold text-neutral-600 block truncate">Book value</span>
             <p className="font-mono font-bold text-neutral-900 text-base sm:text-lg mt-0.5 tabular-nums truncate">
-              {data.bookValue ? data.bookValue.replace(/₹/g, currencySymbol) : `${currencySymbol} 112.50`}
+              {data.bookValue && data.bookValue !== '-' ? data.bookValue.replace(/₹/g, currencySymbol) : '—'}
             </p>
           </div>
 
           <div className="bg-[#fafafa] hover:bg-neutral-100/70 p-2.5 rounded-xl border border-black/[0.06] transition-colors">
             <span className="text-xs sm:text-[13px] font-semibold text-neutral-600 block truncate">52-week range</span>
             <p className="font-mono font-bold text-neutral-900 text-sm sm:text-base mt-0.5 tabular-nums truncate">
-              {data.highLow ? data.highLow.replace(/₹/g, currencySymbol) : '-'}
+              {data.highLow && data.highLow !== '-' ? data.highLow.replace(/₹/g, currencySymbol) : '—'}
             </p>
           </div>
 
           <div className="bg-[#fafafa] hover:bg-neutral-100/70 p-2.5 rounded-xl border border-black/[0.06] transition-colors">
             <span className="text-xs sm:text-[13px] font-semibold text-neutral-600 block truncate">Delivery %</span>
-            <p className="font-mono font-bold text-emerald-700 text-base sm:text-lg mt-0.5 tabular-nums truncate">{data.deliveryAnalytics?.deliveryPercent || '48.5%'}</p>
+            <p className="font-mono font-bold text-emerald-700 text-base sm:text-lg mt-0.5 tabular-nums truncate">
+              {data.deliveryAnalytics?.deliveryPercent && data.deliveryAnalytics.deliveryPercent !== '-' ? data.deliveryAnalytics.deliveryPercent : '—'}
+            </p>
           </div>
         </div>
       </div>
@@ -1045,7 +1097,9 @@ export default function CompanyPage() {
                 </table>
               </div>
             ) : (
-              <p className="text-xs text-slate-600 py-4 text-center">Quarterly reports are being compiled from exchange XBRL files.</p>
+              <p className="text-xs text-slate-500 py-5 text-center bg-slate-50/70 rounded-lg border border-dashed border-slate-200">
+                Quarterly financials unavailable for {data.symbol}.
+              </p>
             )}
           </div>
 
@@ -1107,7 +1161,9 @@ export default function CompanyPage() {
                 </table>
               </div>
             ) : (
-              <p className="text-xs text-slate-600 py-4 text-center">Annual statements are syncing.</p>
+              <p className="text-xs text-slate-500 py-5 text-center bg-slate-50/70 rounded-lg border border-dashed border-slate-200">
+                Annual Profit &amp; Loss financials unavailable for {data.symbol}.
+              </p>
             )}
           </div>
 
@@ -1175,7 +1231,11 @@ export default function CompanyPage() {
                   </tbody>
                 </table>
               </div>
-            ) : null}
+            ) : (
+              <p className="text-xs text-slate-500 py-5 text-center bg-slate-50/70 rounded-lg border border-dashed border-slate-200">
+                Balance Sheet financials unavailable for {data.symbol}.
+              </p>
+            )}
           </div>
 
         {/* Section 4: Cash Flows Table */}
@@ -1219,7 +1279,11 @@ export default function CompanyPage() {
                   </tbody>
                 </table>
               </div>
-            ) : null}
+            ) : (
+              <p className="text-xs text-slate-500 py-5 text-center bg-slate-50/70 rounded-lg border border-dashed border-slate-200">
+                Cash Flow statements unavailable for {data.symbol}.
+              </p>
+            )}
           </div>
 
         {/* Ad Slot between Cash Flows and Ratios */}
@@ -1238,42 +1302,42 @@ export default function CompanyPage() {
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 text-xs">
               <div className="p-3 rounded-lg border border-slate-200 bg-slate-50/60 space-y-1">
                 <span className="text-xs text-slate-900 uppercase font-bold block">ROCE %</span>
-                <span className="text-base font-extrabold font-mono text-emerald-700 block">{data.ratios?.roce || '21.4%'}</span>
+                <span className="text-base font-extrabold font-mono text-emerald-700 block">{data.ratios?.roce && data.ratios.roce !== '-' ? data.ratios.roce : '—'}</span>
                 <span className="text-xs text-slate-900 block">Return on Capital</span>
               </div>
               <div className="p-3 rounded-lg border border-slate-200 bg-slate-50/60 space-y-1">
                 <span className="text-xs text-slate-900 uppercase font-bold block">ROE %</span>
-                <span className="text-base font-extrabold font-mono text-emerald-700 block">{data.ratios?.roe || '18.5%'}</span>
+                <span className="text-base font-extrabold font-mono text-emerald-700 block">{data.ratios?.roe && data.ratios.roe !== '-' ? data.ratios.roe : '—'}</span>
                 <span className="text-xs text-slate-900 block">Return on Equity</span>
               </div>
               <div className="p-3 rounded-lg border border-slate-200 bg-slate-50/60 space-y-1">
                 <span className="text-xs text-slate-900 uppercase font-bold block">Operating Margin (OPM)</span>
-                <span className="text-base font-extrabold font-mono text-slate-600 block">{data.ratios?.opm || '17.8%'}</span>
+                <span className="text-base font-extrabold font-mono text-slate-600 block">{data.ratios?.opm && data.ratios.opm !== '-' ? data.ratios.opm : '—'}</span>
                 <span className="text-xs text-slate-900 block">Core Margin</span>
               </div>
               <div className="p-3 rounded-lg border border-slate-200 bg-slate-50/60 space-y-1">
                 <span className="text-xs text-slate-900 uppercase font-bold block">Debt to Equity</span>
-                <span className="text-base font-extrabold font-mono text-slate-600 block">{data.ratios?.debtToEquity || '0.42'}</span>
+                <span className="text-base font-extrabold font-mono text-slate-600 block">{data.ratios?.debtToEquity && data.ratios.debtToEquity !== '-' ? data.ratios.debtToEquity : '—'}</span>
                 <span className="text-xs text-slate-900 block">Solvency Ratio</span>
               </div>
               <div className="p-3 rounded-lg border border-slate-200 bg-slate-50/60 space-y-1">
                 <span className="text-xs text-slate-900 uppercase font-bold block">Price to Book (P/B)</span>
-                <span className="text-base font-extrabold font-mono text-slate-600 block">{data.ratios?.priceToBook || '3.40'}</span>
+                <span className="text-base font-extrabold font-mono text-slate-600 block">{data.ratios?.priceToBook && data.ratios.priceToBook !== '-' ? data.ratios.priceToBook : '—'}</span>
                 <span className="text-xs text-slate-900 block">Asset Multiple</span>
               </div>
               <div className="p-3 rounded-lg border border-slate-200 bg-slate-50/60 space-y-1">
                 <span className="text-xs text-slate-900 uppercase font-bold block">Forward P/E</span>
-                <span className="text-base font-extrabold font-mono text-slate-600 block">{data.ratios?.forwardPE || '24.5'}</span>
+                <span className="text-base font-extrabold font-mono text-slate-600 block">{data.ratios?.forwardPE && data.ratios.forwardPE !== '-' ? data.ratios.forwardPE : '—'}</span>
                 <span className="text-xs text-slate-900 block">Earnings Multiple</span>
               </div>
               <div className="p-3 rounded-lg border border-slate-200 bg-slate-50/60 space-y-1">
                 <span className="text-xs text-slate-900 uppercase font-bold block">Current Ratio</span>
-                <span className="text-base font-extrabold font-mono text-slate-600 block">{data.ratios?.currentRatio || '1.85'}</span>
+                <span className="text-base font-extrabold font-mono text-slate-600 block">{data.ratios?.currentRatio && data.ratios.currentRatio !== '-' ? data.ratios.currentRatio : '—'}</span>
                 <span className="text-xs text-slate-900 block">Liquidity</span>
               </div>
               <div className="p-3 rounded-lg border border-slate-200 bg-slate-50/60 space-y-1">
                 <span className="text-xs text-slate-900 uppercase font-bold block">Dividend Yield</span>
-                <span className="text-base font-extrabold font-mono text-slate-600 block">{data.ratios?.dividendYield || '1.20%'}</span>
+                <span className="text-base font-extrabold font-mono text-slate-600 block">{data.ratios?.dividendYield && data.ratios.dividendYield !== '-' ? data.ratios.dividendYield : '—'}</span>
                 <span className="text-xs text-slate-900 block">Annual Cash Return</span>
               </div>
             </div>
@@ -1284,15 +1348,15 @@ export default function CompanyPage() {
               <div className="grid grid-cols-3 gap-3 text-xs">
                 <div className="p-3 rounded-lg border border-slate-200 bg-slate-50 text-center">
                   <span className="text-xs text-slate-900 block font-semibold">PROMOTERS</span>
-                  <span className="text-sm font-bold font-mono text-slate-900">{data.shareholding?.promoters || '52.4%'}</span>
+                  <span className="text-sm font-bold font-mono text-slate-900">{data.shareholding?.promoters && data.shareholding.promoters !== '-' ? data.shareholding.promoters : '—'}</span>
                 </div>
                 <div className="p-3 rounded-lg border border-slate-200 bg-slate-50 text-center">
                   <span className="text-xs text-slate-900 block font-semibold">FII / DII INSTITUTIONS</span>
-                  <span className="text-sm font-bold font-mono text-slate-900">{data.shareholding?.institutions || '28.6%'}</span>
+                  <span className="text-sm font-bold font-mono text-slate-900">{data.shareholding?.institutions && data.shareholding.institutions !== '-' ? data.shareholding.institutions : '—'}</span>
                 </div>
                 <div className="p-3 rounded-lg border border-slate-200 bg-slate-50 text-center">
                   <span className="text-xs text-slate-900 block font-semibold">PUBLIC & RETAIL</span>
-                  <span className="text-sm font-bold font-mono text-slate-900">{data.shareholding?.public || '19.0%'}</span>
+                  <span className="text-sm font-bold font-mono text-slate-900">{data.shareholding?.public && data.shareholding.public !== '-' ? data.shareholding.public : '—'}</span>
                 </div>
               </div>
             </div>

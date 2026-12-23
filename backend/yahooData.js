@@ -134,14 +134,34 @@ export function resolveYahooSymbol(symbol) {
   return `${s}.NS`;
 }
 
+export function isValidSymbolFormat(symbol) {
+  if (typeof symbol !== 'string') return false;
+  const trimmed = symbol.trim().toUpperCase();
+  if (!trimmed || trimmed.length > 28) return false;
+  if (/\s/.test(trimmed)) return false;
+  // Allow valid equity, index (^NSEI), FX/commodity (INR=X, BZ=F), BSE/NSE (.NS, .BO), hyphenated/ampersand tickers (M&M, BAJAJ-AUTO, BRK-B)
+  return /^\^?[A-Z0-9][A-Z0-9&.\-=]{0,26}$/.test(trimmed);
+}
+
+export function isKnownMasterSymbol(cleanSym) {
+  if (!cleanSym) return false;
+  return Boolean(
+    KNOWN_PRICES[cleanSym] ||
+    SYMBOL_ALIASES[cleanSym] ||
+    POPULAR_SYMBOLS.some(p => p.symbol === cleanSym || p.yahoo === cleanSym)
+  );
+}
+
 export function generateFallbackQuote(cleanSym) {
   const isUSD = ['AAPL', 'NVDA', 'MSFT', 'TSLA', 'GOOGL', 'AMZN', 'META'].includes(cleanSym);
   const isIndian = !isUSD;
   const currencySymbol = isUSD ? '$' : '₹';
   const currency = isUSD ? 'USD' : 'INR';
   const known = KNOWN_PRICES[cleanSym] || POPULAR_SYMBOLS.find(p => p.symbol === cleanSym);
+  if (!known) return null;
 
-  const price = known?.price || 345.50;
+  const price = known.price;
+  if (!price || !Number.isFinite(Number(price)) || Number(price) <= 0) return null;
   const change = Number((price * 0.012).toFixed(2));
   const changePercent = 1.20;
   const previousClose = Number((price - change).toFixed(2));
@@ -151,13 +171,13 @@ export function generateFallbackQuote(cleanSym) {
   const now = new Date();
   const todayDate = now.toISOString().split('T')[0];
   const yesterdayDate = new Date(Date.now() - 86400000).toISOString().split('T')[0];
-  const calcMarketCap = known?.marketCap || (isIndian ? Math.round(price * 250000000) : Math.round(price * 1500000000));
+  const calcMarketCap = known.marketCap || null;
 
-  let displayName = known?.name || `${cleanSym} Limited`;
+  let displayName = known.name || cleanSym;
   if (cleanSym === 'TATAMOTORS') displayName = 'Tata Motors Limited';
 
   const fallbackYahoo = SYMBOL_ALIASES[cleanSym] || `${cleanSym}.${isIndian ? 'NS' : 'US'}`;
-  const kiteResolved = resolveKiteFromYahoo(cleanSym, fallbackYahoo, known?.exchange);
+  const kiteResolved = resolveKiteFromYahoo(cleanSym, fallbackYahoo, known.exchange);
 
   return {
     symbol: cleanSym,
@@ -165,7 +185,7 @@ export function generateFallbackQuote(cleanSym) {
     kiteSymbol: kiteResolved.kiteSymbol,
     kiteExchange: kiteResolved.kiteExchange,
     name: displayName,
-    exchange: isIndian ? (known?.exchange || 'NSE') : 'US',
+    exchange: isIndian ? (known.exchange || 'NSE') : 'US',
     currency,
     currencySymbol,
     price,
@@ -188,10 +208,12 @@ export function generateFallbackQuote(cleanSym) {
     yesterdayDate,
     today: { date: todayDate, open, close: price, high, low },
     yesterday: { date: yesterdayDate, open: Number((previousClose * 0.99).toFixed(2)), close: previousClose, high: Number((previousClose * 1.01).toFixed(2)), low: Number((previousClose * 0.985).toFixed(2)) },
-    volume: 1845000,
-    fiftyTwoWeekHigh: known?.high52 || Number((price * 1.25).toFixed(2)),
-    fiftyTwoWeekLow: known?.low52 || Number((price * 0.75).toFixed(2)),
+    volume: 0,
+    fiftyTwoWeekHigh: known.high52 || null,
+    fiftyTwoWeekLow: known.low52 || null,
     marketCap: calcMarketCap,
+    isLiveQuote: false,
+    isFallback: true,
     timestamp: Date.now()
   };
 }
@@ -243,11 +265,12 @@ export function generateSyntheticCandles(basePrice, timeframe = '1M') {
   return candles;
 }
 
-// Fetch 100% Genuine Live Stock Quote with Multi-Candidate, Coalescing and Fallback Resilience
+// Fetch 100% Genuine Live Stock Quote with Multi-Candidate, Coalescing and Strict Validation
 export async function fetchLiveQuote(symbol, options = {}) {
   const { forceFresh = false } = options || {};
-  if (!symbol) symbol = 'RELIANCE';
-  const cleanSym = symbol.trim().toUpperCase().replace('.NS', '').replace('.BO', '');
+  if (!symbol || !isValidSymbolFormat(String(symbol))) return null;
+  const cleanSym = String(symbol).trim().toUpperCase().replace('.NS', '').replace('.BO', '');
+  if (!isValidSymbolFormat(cleanSym)) return null;
   const cached = cache.quotes.get(cleanSym) || cache.quotes.get(symbol);
   if (cached) {
     const age = Date.now() - cached.ts;
@@ -373,10 +396,12 @@ async function _fetchLiveQuoteInternal(symbol, cleanSym) {
               high: yesterdayHigh,
               low: yesterdayLow
             },
-            volume: meta.regularMarketVolume || 1845000,
-            fiftyTwoWeekHigh: Number((meta.fiftyTwoWeekHigh || price * 1.25).toFixed(2)),
-            fiftyTwoWeekLow: Number((meta.fiftyTwoWeekLow || price * 0.75).toFixed(2)),
-            marketCap: calcMarketCap,
+            volume: meta.regularMarketVolume || 0,
+            fiftyTwoWeekHigh: meta.fiftyTwoWeekHigh ? Number(meta.fiftyTwoWeekHigh.toFixed(2)) : null,
+            fiftyTwoWeekLow: meta.fiftyTwoWeekLow ? Number(meta.fiftyTwoWeekLow.toFixed(2)) : null,
+            marketCap: meta.marketCap || (sharesCount && price > 0 ? Math.round(price * sharesCount) : null),
+            isLiveQuote: true,
+            isFallback: false,
             timestamp: meta.regularMarketTime ? meta.regularMarketTime * 1000 : Date.now()
           };
 
@@ -390,16 +415,21 @@ async function _fetchLiveQuoteInternal(symbol, cleanSym) {
     }
   }
 
-  // Fallback quote when all Yahoo endpoints are unavailable
+  // Only allow fallback quote for verified master-list symbols during transient upstream outages.
+  // For unknown / non-existent symbols, return null so callers respond with 404.
   const fallbackQuote = generateFallbackQuote(cleanSym);
-  cache.quotes.set(cleanSym, { data: fallbackQuote, ts: Date.now() });
-  return fallbackQuote;
+  if (fallbackQuote) {
+    return fallbackQuote;
+  }
+  return null;
 }
 
-// Fetch Candlestick Data (5M, 1H, 1D, 1W, 1M, 1Y, 3Y) with Candidates, Coalescing and Fallback
+// Fetch Candlestick Data (5M, 1H, 1D, 1W, 1M, 1Y, 3Y) with Candidates, Coalescing and Strict Validation
 export async function fetchLiveCandles(symbol, timeframe = '1M', options = {}) {
   const { forceFresh = false } = options || {};
-  const cleanSym = (symbol || 'RELIANCE').trim().toUpperCase().replace('.NS', '').replace('.BO', '');
+  if (!symbol || !isValidSymbolFormat(String(symbol))) return null;
+  const cleanSym = String(symbol).trim().toUpperCase().replace('.NS', '').replace('.BO', '');
+  if (!isValidSymbolFormat(cleanSym)) return null;
   const cacheKey = `${cleanSym}_${timeframe}`;
   const cached = cache.candles.get(cacheKey);
   const effectiveCandleTtl = forceFresh
@@ -527,12 +557,13 @@ async function _fetchLiveCandlesInternal(symbol, cleanSym, timeframe, cacheKey) 
     return existingCached.data;
   }
 
-  // Only fall back to synthetic candles when no real history has ever been loaded, and do NOT cache them as fresh
+  // Never fabricate synthetic candles for unknown/non-existent symbols.
+  // Return [] for verified/known symbols with unavailable history, or null for unknown symbols.
   const liveCachedQuote = cache.quotes.get(cleanSym)?.data;
-  const baseQuote = liveCachedQuote || KNOWN_PRICES[cleanSym] || POPULAR_SYMBOLS.find(p => p.symbol === cleanSym) || { price: 345.50 };
-  const basePrice = Number(baseQuote.price || baseQuote.currentPrice || 345.50);
-  const synthCandles = generateSyntheticCandles(basePrice, tf);
-  return synthCandles;
+  if (liveCachedQuote || isKnownMasterSymbol(cleanSym)) {
+    return [];
+  }
+  return null;
 }
 
 // Global Live Stock Search (Searches curated list + online query with caching & coalescing)

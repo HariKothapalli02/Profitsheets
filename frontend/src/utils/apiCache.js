@@ -2,7 +2,7 @@ import axios from 'axios';
 
 const responseCache = new Map(); // key -> { data, ts }
 const inFlightRequests = new Map(); // key -> Promise
-const SESSION_PREFIX = 'ps_api_swr:';
+const SESSION_PREFIX = 'ps_api_swr_v2:';
 
 function getCachePolicy(url = '') {
   if (!url || typeof url !== 'string') return { freshMs: 0, swrMs: 0, persist: false };
@@ -129,6 +129,16 @@ export function installApiFastCache() {
             writeCachedEntry(cacheKey, res.data, policy.persist);
           }
           return res;
+        })
+        .catch((err) => {
+          const status = err?.response?.status;
+          if (status === 400 || status === 404) {
+            responseCache.delete(cacheKey);
+            if (policy.persist && typeof window !== 'undefined') {
+              try { window.sessionStorage.removeItem(SESSION_PREFIX + cacheKey); } catch {}
+            }
+          }
+          throw err;
         })
         .finally(() => {
           inFlightRequests.delete(cacheKey);

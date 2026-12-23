@@ -325,8 +325,6 @@ export default function HomePage() {
         handleSelectCompany(results[selectedIndex].symbol);
       } else if (results.length > 0) {
         handleSelectCompany(results[0].symbol);
-      } else if (query.trim()) {
-        handleSelectCompany(query.trim().toUpperCase());
       }
     } else if (e.key === 'Escape') {
       setIsInputFocused(false);
