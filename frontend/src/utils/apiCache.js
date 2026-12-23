@@ -2,7 +2,7 @@ import axios from 'axios';
 
 const responseCache = new Map(); // key -> { data, ts }
 const inFlightRequests = new Map(); // key -> Promise
-const SESSION_PREFIX = 'ps_api_swr_v2:';
+const SESSION_PREFIX = 'ps_api_swr_v3:';
 
 function getCachePolicy(url = '') {
   if (!url || typeof url !== 'string') return { freshMs: 0, swrMs: 0, persist: false };

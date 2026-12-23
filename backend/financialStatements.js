@@ -145,6 +145,92 @@ export function generateFallbackStatements(cleanSym, isIndian = true, basePrice 
   };
 }
 
+const TIMESERIES_TYPES = [
+  // Quarterly P&L
+  'quarterlyOperatingRevenue',
+  'quarterlyTotalExpenses',
+  'quarterlyOperatingIncome',
+  'quarterlyNormalizedEBITDA',
+  'quarterlyOtherNonOperatingIncomeExpenses',
+  'quarterlyInterestExpense',
+  'quarterlyPretaxIncome',
+  'quarterlyTaxProvision',
+  'quarterlyNetIncome',
+  // Annual P&L
+  'annualOperatingRevenue',
+  'annualTotalExpenses',
+  'annualOperatingIncome',
+  'annualNormalizedEBITDA',
+  'annualOtherNonOperatingIncomeExpenses',
+  'annualInterestExpense',
+  'annualReconciledDepreciation',
+  'annualPretaxIncome',
+  'annualTaxProvision',
+  'annualNetIncome',
+  'annualCashDividendsPaid',
+  // Annual Balance Sheet
+  'annualCommonStock',
+  'annualRetainedEarnings',
+  'annualStockholdersEquity',
+  'annualTotalDebt',
+  'annualTotalLiabilitiesNetMinorityInterest',
+  'annualNetPPE',
+  'annualInvestmentinFinancialAssets',
+  'annualLongTermEquityInvestment',
+  'annualCurrentAssets',
+  'annualTotalAssets',
+  // Annual Cash Flow
+  'annualOperatingCashFlow',
+  'annualInvestingCashFlow',
+  'annualFinancingCashFlow',
+  'annualChangesInCash'
+];
+
+async function fetchYahooTimeseries(yahooSymbol) {
+  try {
+    const period2 = Math.floor(Date.now() / 1000) + 86400 * 30;
+    const period1 = period2 - 86400 * 365 * 6; // ~6 years of history
+    const url = `https://query1.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/${encodeURIComponent(yahooSymbol)}?type=${TIMESERIES_TYPES.join(',')}&period1=${period1}&period2=${period2}`;
+    const res = await axios.get(url, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+      },
+      timeout: 8000
+    });
+    const results = res.data?.timeseries?.result || [];
+    const byDate = { annual: new Map(), quarterly: new Map() };
+
+    for (const item of results) {
+      const typeKey = item?.meta?.type?.[0];
+      if (!typeKey) continue;
+      const bucket = typeKey.startsWith('quarterly') ? byDate.quarterly : byDate.annual;
+      const entries = Array.isArray(item[typeKey]) ? item[typeKey] : [];
+      for (const entry of entries) {
+        const dt = entry?.asOfDate;
+        const raw = entry?.reportedValue?.raw;
+        if (!dt || raw === undefined || raw === null || Number.isNaN(Number(raw))) continue;
+        if (!bucket.has(dt)) bucket.set(dt, { asOfDate: dt });
+        bucket.get(dt)[typeKey] = Number(raw);
+      }
+    }
+    return byDate;
+  } catch (e) {
+    console.warn(`Yahoo fundamentals-timeseries notice for ${yahooSymbol}:`, e.message);
+    return { annual: new Map(), quarterly: new Map() };
+  }
+}
+
+function formatStatementPeriod(dateStr, fallback = 'Period') {
+  if (!dateStr) return fallback;
+  try {
+    const dt = new Date(dateStr);
+    if (!Number.isNaN(dt.getTime())) {
+      return dt.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
+    }
+  } catch {}
+  return dateStr;
+}
+
 // Main Financial Statements Provider
 export async function getDetailedFinancialStatements(symbol, eodhdApiKey = null) {
   const cleanSym = (symbol || '').trim().toUpperCase().replace('.NS', '').replace('.BO', '');
@@ -169,14 +255,17 @@ export async function getDetailedFinancialStatements(symbol, eodhdApiKey = null)
     }
   }
 
-  // 2. TIER 2: Zero-Cost Yahoo Finance Fundamentals Engine (P&L, Balance Sheet, Cash Flow, Ratios)
+  // 2. TIER 2: Zero-Cost Yahoo Finance Fundamentals Engine (Timeseries v1 + QuoteSummary v10)
   try {
     const yahooSymbol = resolveYahooSymbol(cleanSym);
-    const { crumb, cookie } = await getYahooCrumbSession();
+    const [{ crumb, cookie }, tsData] = await Promise.all([
+      getYahooCrumbSession(),
+      fetchYahooTimeseries(yahooSymbol)
+    ]);
 
     let modulesData = null;
     if (crumb && cookie) {
-      const url = `https://query2.finance.yahoo.com/v10/finance/quoteSummary/${encodeURIComponent(yahooSymbol)}?crumb=${crumb}&modules=incomeStatementHistory,incomeStatementHistoryQuarterly,balanceSheetHistory,balanceSheetHistoryQuarterly,cashflowStatementHistory,defaultKeyStatistics,financialData,summaryDetail,price`;
+      const url = `https://query2.finance.yahoo.com/v10/finance/quoteSummary/${encodeURIComponent(yahooSymbol)}?crumb=${encodeURIComponent(crumb)}&modules=incomeStatementHistory,incomeStatementHistoryQuarterly,balanceSheetHistory,balanceSheetHistoryQuarterly,cashflowStatementHistory,defaultKeyStatistics,financialData,summaryDetail,price`;
       const res = await axios.get(url, {
         headers: {
           'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
@@ -195,101 +284,135 @@ export async function getDetailedFinancialStatements(symbol, eodhdApiKey = null)
     const sharesOutstandingRaw = keyStats.sharesOutstanding?.raw || summaryDetail.sharesOutstanding?.raw || null;
     const annualIncomes = modulesData?.incomeStatementHistory?.incomeStatementHistory || [];
     const quarterlyIncomes = modulesData?.incomeStatementHistoryQuarterly?.incomeStatementHistory || [];
-    const annualCashFlows = modulesData?.cashflowStatementHistory?.cashflowStatements || [];
 
-    // Parse Quarters Table (Latest 4 Quarters) — never invent fake rows if Yahoo returns none
-    const quarters = quarterlyIncomes.map((item) => {
-      const sales = item.totalRevenue?.raw ?? null;
-      const netProfit = item.netIncome?.raw ?? null;
-      const opIncome = item.operatingIncome?.raw ?? null;
-      const expenses = (sales !== null && opIncome !== null) ? (sales - opIncome) : null;
-      const opm = (sales && sales > 0 && opIncome !== null) ? `${((opIncome / sales) * 100).toFixed(2)}%` : '-';
-      const pbt = item.incomeBeforeTax?.raw ?? null;
-      const tax = item.incomeTaxExpense?.raw ?? null;
+    // Helper: index quoteSummary rows by YYYY-MM-DD endDate
+    const qSummaryByDate = new Map();
+    for (const item of quarterlyIncomes) {
+      if (item?.endDate?.fmt) qSummaryByDate.set(item.endDate.fmt, item);
+    }
+    const aSummaryByDate = new Map();
+    for (const item of annualIncomes) {
+      if (item?.endDate?.fmt) aSummaryByDate.set(item.endDate.fmt, item);
+    }
+
+    // Parse Quarters Table (Latest 4 Quarters) — merge fundamentals-timeseries + quoteSummary
+    const qDates = Array.from(new Set([
+      ...Array.from(tsData.quarterly.keys()),
+      ...Array.from(qSummaryByDate.keys())
+    ])).sort((a, b) => b.localeCompare(a)).slice(0, 4);
+
+    const quarters = qDates.map((dateKey) => {
+      const ts = tsData.quarterly.get(dateKey) || {};
+      const qs = qSummaryByDate.get(dateKey) || {};
+
+      const sales = ts.quarterlyOperatingRevenue ?? qs.totalRevenue?.raw ?? null;
+      const opIncome = ts.quarterlyOperatingIncome ?? qs.operatingIncome?.raw ?? qs.ebit?.raw ?? null;
+      const expenses = ts.quarterlyTotalExpenses ?? ((sales !== null && opIncome !== null) ? (sales - opIncome) : null);
+      const ebitdaOrOp = ts.quarterlyNormalizedEBITDA ?? opIncome;
+      const opm = (sales && sales > 0 && ebitdaOrOp !== null) ? `${((ebitdaOrOp / sales) * 100).toFixed(2)}%` : '-';
+      const otherInc = ts.quarterlyOtherNonOperatingIncomeExpenses ?? qs.totalOtherIncomeExpenseNet?.raw ?? null;
+      const interest = ts.quarterlyInterestExpense ?? qs.interestExpense?.raw ?? null;
+      const pbt = ts.quarterlyPretaxIncome ?? qs.incomeBeforeTax?.raw ?? null;
+      const tax = ts.quarterlyTaxProvision ?? qs.incomeTaxExpense?.raw ?? null;
       const taxRate = (pbt && pbt > 0 && tax !== null) ? `${((tax / pbt) * 100).toFixed(0)}%` : '-';
-
-      let periodLabel = item.endDate?.fmt || 'Quarter';
-      try {
-        const dt = new Date(periodLabel);
-        periodLabel = dt.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
-      } catch (e) {}
+      const netProfit = ts.quarterlyNetIncome ?? qs.netIncome?.raw ?? null;
 
       return {
-        period: periodLabel,
+        period: formatStatementPeriod(dateKey, 'Quarter'),
         sales: toCr(sales),
         expenses: toCr(expenses),
-        operatingProfit: toCr(opIncome),
+        operatingProfit: toCr(ebitdaOrOp),
         opm,
-        otherIncome: toCr(item.totalOtherIncomeExpenseNet?.raw),
-        interest: toCr(item.interestExpense?.raw),
-        depreciation: toCr(item.depreciation?.raw),
+        otherIncome: toCr(otherInc),
+        interest: toCr(interest),
+        depreciation: '-',
         profitBeforeTax: toCr(pbt),
         taxRate,
         netProfit: toCr(netProfit),
-        eps: item.netIncome?.raw && keyStats.sharesOutstanding?.raw 
-          ? `${currencySymbol} ${(item.netIncome.raw / keyStats.sharesOutstanding.raw).toFixed(2)}`
+        eps: netProfit !== null && sharesOutstandingRaw
+          ? `${currencySymbol} ${(netProfit / sharesOutstandingRaw).toFixed(2)}`
           : '-'
       };
     });
 
-    // Parse Annual Profit & Loss (P&L) Table — never invent fake rows if Yahoo returns none
-    const profitAndLoss = annualIncomes.map((item) => {
-      const sales = item.totalRevenue?.raw ?? null;
-      const netProfit = item.netIncome?.raw ?? null;
-      const opIncome = item.operatingIncome?.raw ?? null;
-      const expenses = (sales !== null && opIncome !== null) ? (sales - opIncome) : null;
-      const opm = (sales && sales > 0 && opIncome !== null) ? `${((opIncome / sales) * 100).toFixed(2)}%` : '-';
+    // Parse Annual Profit & Loss (P&L) Table — merge fundamentals-timeseries + quoteSummary
+    const aDates = Array.from(new Set([
+      ...Array.from(tsData.annual.keys()),
+      ...Array.from(aSummaryByDate.keys())
+    ])).sort((a, b) => b.localeCompare(a)).slice(0, 4);
 
-      let yearLabel = item.endDate?.fmt || 'Year';
-      try {
-        const dt = new Date(yearLabel);
-        yearLabel = dt.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
-      } catch (e) {}
+    const profitAndLoss = aDates.map((dateKey) => {
+      const ts = tsData.annual.get(dateKey) || {};
+      const qs = aSummaryByDate.get(dateKey) || {};
+
+      const sales = ts.annualOperatingRevenue ?? qs.totalRevenue?.raw ?? null;
+      const opIncome = ts.annualOperatingIncome ?? qs.operatingIncome?.raw ?? qs.ebit?.raw ?? null;
+      const expenses = ts.annualTotalExpenses ?? ((sales !== null && opIncome !== null) ? (sales - opIncome) : null);
+      const opm = (sales && sales > 0 && opIncome !== null) ? `${((opIncome / sales) * 100).toFixed(2)}%` : '-';
+      const otherInc = ts.annualOtherNonOperatingIncomeExpenses ?? qs.totalOtherIncomeExpenseNet?.raw ?? null;
+      const interest = ts.annualInterestExpense ?? qs.interestExpense?.raw ?? null;
+      const depreciation = ts.annualReconciledDepreciation ?? qs.depreciation?.raw ?? null;
+      const pbt = ts.annualPretaxIncome ?? qs.incomeBeforeTax?.raw ?? null;
+      const netProfit = ts.annualNetIncome ?? qs.netIncome?.raw ?? null;
+      const divPaid = ts.annualCashDividendsPaid != null ? Math.abs(ts.annualCashDividendsPaid) : null;
+      const dividendPayout = (divPaid !== null && netProfit && netProfit > 0)
+        ? `${Math.min(100, (divPaid / netProfit) * 100).toFixed(0)}%`
+        : '-';
 
       return {
-        year: yearLabel,
+        year: formatStatementPeriod(dateKey, 'Year'),
         sales: toCr(sales),
         expenses: toCr(expenses),
         operatingProfit: toCr(opIncome),
         opm,
-        otherIncome: toCr(item.totalOtherIncomeExpenseNet?.raw),
-        interest: toCr(item.interestExpense?.raw),
-        depreciation: toCr(item.depreciation?.raw),
-        profitBeforeTax: toCr(item.incomeBeforeTax?.raw),
+        otherIncome: toCr(otherInc),
+        interest: toCr(interest),
+        depreciation: toCr(depreciation),
+        profitBeforeTax: toCr(pbt),
         netProfit: toCr(netProfit),
-        eps: item.netIncome?.raw && keyStats.sharesOutstanding?.raw
-          ? `${currencySymbol} ${(item.netIncome.raw / keyStats.sharesOutstanding.raw).toFixed(2)}`
+        eps: netProfit !== null && sharesOutstandingRaw
+          ? `${currencySymbol} ${(netProfit / sharesOutstandingRaw).toFixed(2)}`
           : '-',
-        dividendPayout: '-'
+        dividendPayout
       };
     });
 
-    // Parse Balance Sheet from Yahoo balanceSheetHistory — never invent fake rows
-    const annualBalanceSheets = modulesData?.balanceSheetHistory?.balanceSheetStatements || [];
-    const balanceSheet = annualBalanceSheets.map((item, idx) => {
-      let yearLabel = item.endDate?.fmt || `FY ${new Date().getFullYear() - idx}`;
-      try {
-        const dt = new Date(yearLabel);
-        yearLabel = dt.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
-      } catch (e) {}
+    // Parse Balance Sheet from fundamentals-timeseries (real audited annual balance sheet)
+    const bsDates = Array.from(tsData.annual.keys())
+      .filter((dt) => {
+        const row = tsData.annual.get(dt);
+        return row && (row.annualTotalAssets != null || row.annualStockholdersEquity != null || row.annualTotalDebt != null);
+      })
+      .sort((a, b) => b.localeCompare(a))
+      .slice(0, 4);
 
-      const equity = item.commonStock?.raw ?? null;
-      const reserves = item.retainedEarnings?.raw ?? item.totalStockholderEquity?.raw ?? null;
-      const borrowings = item.longTermDebt?.raw ?? item.shortLongTermDebt?.raw ?? null;
-      const otherLiab = item.otherLiab?.raw ?? item.otherCurrentLiab?.raw ?? null;
-      const totalLiab = item.totalLiab?.raw ?? null;
-      const fixedAssets = item.propertyPlantEquipment?.raw ?? null;
-      const investments = item.longTermInvestments?.raw ?? item.shortTermInvestments?.raw ?? null;
-      const otherAssets = item.otherAssets?.raw ?? null;
-      const totalAssets = item.totalAssets?.raw ?? null;
+    const balanceSheet = bsDates.map((dateKey) => {
+      const ts = tsData.annual.get(dateKey) || {};
+      const equity = ts.annualCommonStock ?? null;
+      const totalEquity = ts.annualStockholdersEquity ?? null;
+      const reserves = ts.annualRetainedEarnings ?? ((totalEquity !== null && equity !== null) ? (totalEquity - equity) : totalEquity);
+      const borrowings = ts.annualTotalDebt ?? null;
+      const totalLiabOnly = ts.annualTotalLiabilitiesNetMinorityInterest ?? null;
+      const otherLiab = (totalLiabOnly !== null && borrowings !== null) ? Math.max(0, totalLiabOnly - borrowings) : null;
+      const totalAssets = ts.annualTotalAssets ?? ((totalLiabOnly !== null && totalEquity !== null) ? (totalLiabOnly + totalEquity) : null);
+      const totalLiabAndEquity = totalAssets ?? totalLiabOnly;
+      const fixedAssets = ts.annualNetPPE ?? null;
+      const invFin = ts.annualInvestmentinFinancialAssets ?? 0;
+      const invEq = ts.annualLongTermEquityInvestment ?? 0;
+      const investments = (ts.annualInvestmentinFinancialAssets != null || ts.annualLongTermEquityInvestment != null)
+        ? (invFin + invEq)
+        : null;
+      const otherAssets = (totalAssets !== null && fixedAssets !== null)
+        ? Math.max(0, totalAssets - fixedAssets - (investments || 0))
+        : (ts.annualCurrentAssets ?? null);
 
       return {
-        year: yearLabel,
+        year: formatStatementPeriod(dateKey, 'Year'),
         equityCapital: toCr(equity),
         reserves: toCr(reserves),
         borrowings: toCr(borrowings),
         otherLiabilities: toCr(otherLiab),
-        totalLiabilities: toCr(totalLiab),
+        totalLiabilities: toCr(totalLiabAndEquity),
         fixedAssets: toCr(fixedAssets),
         investments: toCr(investments),
         otherAssets: toCr(otherAssets),
@@ -297,21 +420,24 @@ export async function getDetailedFinancialStatements(symbol, eodhdApiKey = null)
       };
     });
 
-    // Parse Cash Flows — never invent fake rows
-    const cashFlows = annualCashFlows.map((item) => {
-      let yearLabel = item.endDate?.fmt || 'Year';
-      try {
-        const dt = new Date(yearLabel);
-        yearLabel = dt.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
-      } catch (e) {}
+    // Parse Cash Flows from fundamentals-timeseries (real audited annual cash flows)
+    const cfDates = Array.from(tsData.annual.keys())
+      .filter((dt) => {
+        const row = tsData.annual.get(dt);
+        return row && (row.annualOperatingCashFlow != null || row.annualInvestingCashFlow != null || row.annualFinancingCashFlow != null);
+      })
+      .sort((a, b) => b.localeCompare(a))
+      .slice(0, 4);
 
-      const opCash = item.totalCashFromOperatingActivities?.raw ?? null;
-      const invCash = item.totalCashflowsFromInvestingActivities?.raw ?? null;
-      const finCash = item.totalCashFromFinancingActivities?.raw ?? null;
-      const netCash = item.changeInCash?.raw ?? ((opCash !== null && invCash !== null && finCash !== null) ? (opCash + invCash + finCash) : null);
+    const cashFlows = cfDates.map((dateKey) => {
+      const ts = tsData.annual.get(dateKey) || {};
+      const opCash = ts.annualOperatingCashFlow ?? null;
+      const invCash = ts.annualInvestingCashFlow ?? null;
+      const finCash = ts.annualFinancingCashFlow ?? null;
+      const netCash = ts.annualChangesInCash ?? ((opCash !== null && invCash !== null && finCash !== null) ? (opCash + invCash + finCash) : null);
 
       return {
-        year: yearLabel,
+        year: formatStatementPeriod(dateKey, 'Year'),
         operatingCash: toCr(opCash),
         investingCash: toCr(invCash),
         financingCash: toCr(finCash),

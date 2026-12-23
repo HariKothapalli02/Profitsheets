@@ -6,11 +6,13 @@ import { mongoDao } from './mongo.js';
 
 const inFlightFinancials = new Map();
 
-// Detect previously poisoned synthetic cache documents in MongoDB
+// Detect previously poisoned synthetic cache or pre-timeseries incomplete cache documents in MongoDB
+const FUNDAMENTALS_SCHEMA_VERSION = 2;
 function isSyntheticCachedPayload(doc, sym) {
   if (!doc) return true;
   if (doc.isSynthetic || doc.provider === 'ProfitSheets Intelligent Fundamental Engine') return true;
   if (Number(doc.currentPrice) === 345.5 && doc.name === `${sym} Limited` && (!doc.token || doc.token === '-')) return true;
+  if (Number(doc.fundamentalsVersion || 0) < FUNDAMENTALS_SCHEMA_VERSION) return true;
   return false;
 }
 
@@ -374,6 +376,7 @@ async function _getCompanyFinancialsInternal(sym, eodhdApiKey = process.env.EODH
     isLiveQuote,
     bseVerified,
     fundamentalsAvailable: hasRealFundamentals,
+    fundamentalsVersion: FUNDAMENTALS_SCHEMA_VERSION,
     cached: false,
     cachedAt: new Date()
   };
