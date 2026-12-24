@@ -2542,7 +2542,7 @@ app.post('/api/admin/news', authenticateToken, requireAdmin, async (req, res) =>
     };
 
     const existing = await getManualNewsList();
-    const updated = [item, ...existing].slice(0, 50);
+    const updated = [item, ...existing].slice(0, 200);
     await mongoDao.setSetting('manual_news', updated);
 
     logAuditEvent(req, {

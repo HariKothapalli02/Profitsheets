@@ -280,6 +280,49 @@
   animation: ps-page-fade-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* Admin Panel Clean Flat Soft-Mint Theme & Smooth Transitions (Zero Heavy Depth Shadows) */
+.ps-admin-neu {
+  background-color: #f4f8f6;
+  color: #142d36;
+}
+.ps-admin-neu .ps-neu-card,
+.ps-admin-neu :is(div, section, article).bg-white:not(.fixed):not(.absolute) {
+  background-color: #f4f8f6 !important;
+  border: 1px solid #c2d6cc !important;
+  box-shadow: none !important;
+  transition: background-color 220ms cubic-bezier(0.22, 1, 0.36, 1), border-color 220ms ease;
+}
+.ps-admin-neu :is(div, section, article).bg-white:not(.fixed):not(.absolute):hover {
+  border-color: #a8c3b6 !important;
+}
+.ps-admin-neu input:not([type="checkbox"]):not([type="radio"]),
+.ps-admin-neu textarea,
+.ps-admin-neu select {
+  background-color: #fbfdfc !important;
+  border: 1px solid #b6ccc1 !important;
+  box-shadow: none !important;
+  color: #142d36 !important;
+  transition: border-color 200ms ease, background-color 200ms ease;
+}
+.ps-admin-neu input:not([type="checkbox"]):not([type="radio"]):focus,
+.ps-admin-neu textarea:focus,
+.ps-admin-neu select:focus {
+  background-color: #ffffff !important;
+  border-color: #009973 !important;
+  box-shadow: 0 0 0 2px rgba(0, 153, 115, 0.14) !important;
+  outline: none !important;
+}
+.ps-admin-neu table thead {
+  background-color: #eaf2ee !important;
+}
+.ps-admin-neu table tbody tr {
+  border-bottom: 1px solid #c2d6cc !important;
+  transition: background-color 180ms ease;
+}
+.ps-admin-neu table tbody tr:hover {
+  background-color: #eaf2ee !important;
+}
+
 /* Ticker marquee animation */
 @keyframes ticker {
   0% { transform: translateX(0); }

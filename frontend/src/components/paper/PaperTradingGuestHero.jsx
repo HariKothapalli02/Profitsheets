@@ -59,35 +59,39 @@ const FEATURE_CARDS = [
     title: 'Live Exchange Charts',
     desc: 'Analyze multi-timeframe candlesticks (5M to 3Y) synced with live NSE & BSE prices.',
     badge: 'Real-Time Feed',
-    accent: 'text-[#009973] bg-[#e9f7f2]',
+    metric: '5M – 3Y Candles',
+    accent: 'text-[#008261] bg-[#e4f4ec] border-[#b6ccc1]',
   },
   {
     icon: Zap,
     title: 'Intraday 5x & Delivery',
     desc: 'Switch effortlessly between leveraged MIS 5x intraday trades and CNC delivery positions.',
     badge: 'MIS & CNC',
-    accent: 'text-[#0d8a8a] bg-[#eaf5f6]',
+    metric: 'Up to 5x Margin',
+    accent: 'text-[#0b7a7a] bg-[#e5f3f4] border-[#b6d2d4]',
   },
   {
     icon: Target,
     title: 'Smart Risk & P&L Tracking',
     desc: 'Monitor MTM profit & loss, margin deployed, win rate, and complete trade history.',
     badge: 'Live MTM',
-    accent: 'text-[#1c6ea4] bg-[#ecf4fa]',
+    metric: 'Instant MTM P&L',
+    accent: 'text-[#166294] bg-[#e7f1f8] border-[#b8d0e2]',
   },
   {
     icon: ShieldCheck,
     title: '100% Risk-Free Practice',
     desc: 'Test strategies and build trading discipline with virtual cash—zero real money at stake.',
     badge: 'Educational',
-    accent: 'text-[#009973] bg-[#e9f7f2]',
+    metric: '₹0 Real Exposure',
+    accent: 'text-[#008261] bg-[#e4f4ec] border-[#b6ccc1]',
   },
 ];
 
 const STEPS = [
-  { num: '01', title: 'Create Free Account', desc: 'Instant ₹10,000 virtual capital credited.' },
-  { num: '02', title: 'Pick Any NSE/BSE Stock', desc: 'Open live charts & inspect fundamentals.' },
-  { num: '03', title: 'Execute & Track P&L', desc: 'Place MIS or CNC orders and review analytics.' },
+  { num: '01', tag: '10 sec', title: 'Create Free Account', desc: 'Instant ₹10,000 virtual capital credited to your terminal.' },
+  { num: '02', tag: '10 sec', title: 'Pick Any NSE / BSE Stock', desc: 'Open live candlestick charts & inspect audited fundamentals.' },
+  { num: '03', tag: '10 sec', title: 'Execute & Track Live P&L', desc: 'Place MIS 5x or CNC orders and review portfolio analytics.' },
 ];
 
 // Silky smooth cubic Bezier SVG curve
@@ -170,7 +174,7 @@ export default function PaperTradingGuestHero() {
   const { line, area, last } = buildSmoothSvgPath(animatedPoints);
 
   return (
-    <div className="w-full max-w-[1320px] mx-auto py-6 sm:py-10 space-y-12 sm:space-y-16 font-sans">
+    <div className="w-full py-6 sm:py-10 space-y-12 sm:space-y-16 font-sans">
       {/* Open Hero Section — No Outer Wrapper Box */}
       <motion.section
         initial={{ opacity: 0, y: 14 }}
@@ -482,67 +486,120 @@ export default function PaperTradingGuestHero() {
         </motion.div>
       </motion.section>
 
-      {/* Open Borderless Feature Grid */}
-      <section className="pt-8 border-t border-slate-200/80 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8">
-        {FEATURE_CARDS.map((card, i) => {
-          const Icon = card.icon;
-          return (
-            <motion.div
-              key={card.title}
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.12 + i * 0.06, duration: 0.45, ease: SMOOTH_EASE }}
-              className="group space-y-3"
-            >
-              <div className="flex items-center justify-between">
-                <div
-                  className={`w-10 h-10 rounded-xl flex items-center justify-center transition-transform duration-200 group-hover:scale-105 ${card.accent}`}
-                >
-                  <Icon className="w-5 h-5" />
-                </div>
-                <span className="text-[10px] font-mono font-semibold uppercase tracking-wider text-[#627d87]">
-                  {card.badge}
-                </span>
-              </div>
-              <div className="space-y-1">
-                <h2 className="font-display text-base font-bold text-[#142d36]">{card.title}</h2>
-                <p className="text-xs text-[#57717a] leading-relaxed">{card.desc}</p>
-              </div>
-            </motion.div>
-          );
-        })}
-      </section>
-
-      {/* Open 3-Step Quick Start Strip */}
-      <motion.section
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.32, duration: 0.45, ease: SMOOTH_EASE }}
-        className="pt-8 border-t border-slate-200/80 space-y-5"
-      >
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-[#009973]" />
-            <h3 className="font-display text-sm sm:text-base font-bold text-[#142d36]">
-              Start Practicing in 30 Seconds
-            </h3>
+      {/* Hairline-Divided 4-Column Feature Matrix */}
+      <section className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+          <div>
+            <span className="text-[10px] font-mono font-bold uppercase tracking-[0.14em] text-[#008261] block">
+              Built for Real Practice
+            </span>
+            <h2 className="font-display text-lg sm:text-xl font-bold text-[#142d36] mt-0.5">
+              Everything You Need in a Trading Simulator
+            </h2>
           </div>
-          <span className="text-[11px] text-[#607b85] font-medium">
-            Strictly educational · Simulated virtual cash only
+          <span className="text-xs text-[#567079]">
+            4,000+ NSE &amp; BSE stocks · Real-time market quotes
           </span>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {STEPS.map((step) => (
-            <div key={step.num} className="flex items-start gap-3">
-              <span className="w-8 h-8 rounded-lg bg-[#eaf7f2] text-[#009973] font-mono text-xs font-extrabold flex items-center justify-center shrink-0">
-                {step.num}
-              </span>
-              <div>
-                <p className="text-sm font-bold text-[#142d36]">{step.title}</p>
-                <p className="text-xs text-[#57717a] mt-0.5">{step.desc}</p>
-              </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-t border-[#b6ccc1] divide-y sm:divide-y-0 sm:divide-x divide-[#b6ccc1]">
+          {FEATURE_CARDS.map((card, i) => {
+            const Icon = card.icon;
+            return (
+              <motion.div
+                key={card.title}
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.1 + i * 0.06, duration: 0.45, ease: SMOOTH_EASE }}
+                className="group p-5 sm:p-6 hover:bg-[#eaf2ee]/70 transition-colors flex flex-col justify-between gap-5"
+              >
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <div
+                      className={`w-10 h-10 rounded-xl border flex items-center justify-center transition-transform duration-200 group-hover:-translate-y-0.5 ${card.accent}`}
+                    >
+                      <Icon className="w-5 h-5" />
+                    </div>
+                    <span className="text-[10px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#e8f0ec] text-[#4c6872]">
+                      {card.badge}
+                    </span>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <h3 className="font-display text-base font-bold text-[#142d36] group-hover:text-[#008261] transition-colors">
+                      {card.title}
+                    </h3>
+                    <p className="text-xs text-[#567079] leading-relaxed">{card.desc}</p>
+                  </div>
+                </div>
+
+                <div className="pt-3 border-t border-[#c9dbd2] flex items-center justify-between text-[11px] font-mono">
+                  <span className="font-bold text-[#142d36]">{card.metric}</span>
+                  <span className="text-[#78929b]">0{i + 1}</span>
+                </div>
+              </motion.div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Connected 3-Step Onboarding Timeline */}
+      <motion.section
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.28, duration: 0.45, ease: SMOOTH_EASE }}
+        className="space-y-6"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-0.5">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-[#009973]" />
+              <h3 className="font-display text-lg sm:text-xl font-bold text-[#142d36]">
+                Start Practicing in 30 Seconds
+              </h3>
             </div>
+            <p className="text-xs text-[#567079]">
+              Strictly educational · Simulated virtual cash only, zero financial risk.
+            </p>
+          </div>
+
+          <Link
+            to="/signup?redirect=%2Fpaper-trading"
+            className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-full bg-[#009973] hover:bg-[#008261] text-white text-xs font-bold transition-colors self-start sm:self-auto shrink-0"
+          >
+            <span>Start Free Simulation</span>
+            <ArrowUpRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+
+        <div className="relative grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-0 md:divide-x divide-[#b6ccc1] border-y border-[#b6ccc1]">
+          {STEPS.map((step, idx) => (
+            <motion.div
+              key={step.num}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.34 + idx * 0.08, duration: 0.4, ease: SMOOTH_EASE }}
+              className="group py-5 md:px-6 first:md:pl-0 last:md:pr-0 hover:bg-[#eaf2ee]/50 transition-colors space-y-3"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <span className="w-9 h-9 rounded-full bg-[#e4f4ec] border border-[#009973]/40 text-[#008261] font-mono text-xs font-extrabold flex items-center justify-center shrink-0 group-hover:bg-[#009973] group-hover:text-white transition-colors">
+                    {step.num}
+                  </span>
+                  <span className="text-[10px] font-mono font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#e8f0ec] text-[#567079]">
+                    {step.tag}
+                  </span>
+                </div>
+                {idx < STEPS.length - 1 && (
+                  <span className="hidden md:block flex-1 h-px bg-[#b6ccc1]" aria-hidden="true" />
+                )}
+              </div>
+
+              <div className="space-y-1">
+                <p className="font-display text-base font-bold text-[#142d36]">{step.title}</p>
+                <p className="text-xs text-[#567079] leading-relaxed">{step.desc}</p>
+              </div>
+            </motion.div>
           ))}
         </div>
       </motion.section>

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { DonutChart, AreaTrendChart, RankedBarChart } from '../components/ui/AnalyticsCharts';
 import {
   LayoutDashboard,
@@ -710,103 +710,112 @@ export default function AdminPage() {
 
   if (!user || !isAdmin) {
     return (
-      <div className="min-h-screen bg-[#07131f] flex items-center justify-center p-4 sm:p-6 lg:p-10 relative overflow-hidden font-sans">
-        {/* Subtle architectural grid + ambient emerald glow */}
+      <div className="min-h-screen bg-[#f4f8f6] flex items-center justify-center p-4 sm:p-6 lg:p-10 relative overflow-hidden font-sans text-[#142d36]">
+        {/* Subtle Soft-Mint Architectural Blueprint Grid */}
         <div
-          className="absolute inset-0 opacity-[0.07] pointer-events-none"
+          className="absolute inset-0 opacity-45 pointer-events-none"
           style={{
             backgroundImage:
-              'linear-gradient(to right, #94a3b8 1px, transparent 1px), linear-gradient(to bottom, #94a3b8 1px, transparent 1px)',
-            backgroundSize: '42px 42px',
+              'linear-gradient(to right, #d7e5de 1px, transparent 1px), linear-gradient(to bottom, #d7e5de 1px, transparent 1px)',
+            backgroundSize: '44px 44px',
           }}
         />
-        <div className="absolute -top-40 -left-40 w-[520px] h-[520px] rounded-full bg-emerald-500/15 blur-3xl pointer-events-none" />
-        <div className="absolute -bottom-40 -right-40 w-[520px] h-[520px] rounded-full bg-teal-500/10 blur-3xl pointer-events-none" />
+        <div className="absolute -top-36 -left-36 w-[460px] h-[460px] rounded-full bg-[#009973]/10 blur-3xl pointer-events-none" />
+        <div className="absolute -bottom-36 -right-36 w-[460px] h-[460px] rounded-full bg-[#14b890]/10 blur-3xl pointer-events-none" />
 
         <motion.div
-          initial={{ opacity: 0, y: 18 }}
+          initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-          className="relative z-10 w-full max-w-5xl rounded-[2rem] overflow-hidden border border-white/10 shadow-[0_32px_80px_-20px_rgba(0,0,0,0.75)] grid grid-cols-1 lg:grid-cols-12 bg-[#0b1c2c]/90 backdrop-blur-xl"
+          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+          className="relative z-10 w-full max-w-5xl rounded-3xl overflow-hidden border border-[#b6ccc1] grid grid-cols-1 lg:grid-cols-12 bg-[#f9fcfa]"
         >
-          {/* Left Executive Command Panel */}
-          <div className="lg:col-span-6 p-7 sm:p-10 flex flex-col justify-between bg-gradient-to-br from-[#0b1f30] via-[#081725] to-[#06111c] border-b lg:border-b-0 lg:border-r border-white/10 text-white space-y-8">
+          {/* Left Soft-Mint Executive Command Panel */}
+          <div className="lg:col-span-6 p-7 sm:p-10 flex flex-col justify-between bg-[#edf4f0] border-b lg:border-b-0 lg:border-r border-[#b6ccc1] space-y-8">
             <div className="space-y-6">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-400 flex items-center justify-center">
+                  <div className="w-10 h-10 rounded-xl bg-[#e4f4ec] border border-[#b6ccc1] text-[#008261] flex items-center justify-center">
                     <ShieldCheck className="w-5 h-5" />
                   </div>
                   <div>
-                    <div className="font-display text-lg font-bold tracking-tight text-white leading-none">
-                      Profit<span className="text-[#00d084]">Sheets</span>
+                    <div
+                      className="text-2xl tracking-wide text-[#009973] leading-none"
+                      style={{ fontFamily: "'Pacifico', cursive" }}
+                    >
+                      ProfitSheets
                     </div>
-                    <span className="text-[10px] font-mono uppercase tracking-[0.22em] text-emerald-400/90">
+                    <span className="text-[10px] font-mono uppercase tracking-[0.2em] text-[#008261] font-semibold mt-1 block">
                       Command Console
                     </span>
                   </div>
                 </div>
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-400/25 text-[10px] font-mono font-bold text-emerald-300">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#e4f4ec] border border-[#b6ccc1] text-[10px] font-mono font-bold text-[#008261]">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#009973] animate-pulse" />
                   RESTRICTED
                 </span>
               </div>
 
-              <div className="space-y-2.5 pt-2">
-                <h1 className="font-display text-2xl sm:text-3xl font-bold text-white leading-tight">
+              <div className="space-y-2.5 pt-1">
+                <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#142d36] leading-tight">
                   Institutional Administration &amp; Market Controls
                 </h1>
-                <p className="text-xs sm:text-sm text-slate-300/90 leading-relaxed">
+                <p className="text-xs sm:text-sm text-[#567079] leading-relaxed">
                   Isolated administrator gateway with scoped JWT verification. Manage user wallets, live orders, OTP audit logs, featured news, and paper-trading picks.
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              {/* Clean Hairline-Divided 2x2 Capability Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 border-y border-[#b6ccc1] divide-y sm:divide-y-0 divide-[#b6ccc1]">
                 {[
                   { icon: KeyRound, title: 'OTP & Audit Trail', desc: 'Live 5m OTP monitor & security logs' },
-                  { icon: Newspaper, title: 'News Publisher', desc: 'Pin breaking market briefings' },
+                  { icon: Newspaper, title: 'News Publisher', desc: 'Publish & organize market briefings' },
                   { icon: Sparkles, title: 'Paper Picks & Marquee', desc: 'Curate live ticker & suggestions' },
                   { icon: Activity, title: 'Live Analytics', desc: 'Volume, orders & wallet telemetry' },
-                ].map((feat) => {
+                ].map((feat, idx) => {
                   const Icon = feat.icon;
                   return (
-                    <div
+                    <motion.div
                       key={feat.title}
-                      className="p-3 rounded-2xl bg-white/[0.04] border border-white/[0.08] space-y-1"
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: 0.1 + idx * 0.05, duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                      className={`py-3.5 sm:px-3.5 first:sm:pl-0 ${
+                        idx % 2 === 0 ? 'sm:border-r sm:border-[#b6ccc1] sm:pl-0' : 'sm:pr-0'
+                      } ${idx < 2 ? 'sm:border-b sm:border-[#b6ccc1]' : ''} space-y-1`}
                     >
-                      <div className="flex items-center gap-2 text-emerald-300 text-xs font-bold">
+                      <div className="flex items-center gap-2 text-[#008261] text-xs font-bold">
                         <Icon className="w-3.5 h-3.5 shrink-0" />
                         <span>{feat.title}</span>
                       </div>
-                      <p className="text-[11px] text-slate-400 leading-snug">{feat.desc}</p>
-                    </div>
+                      <p className="text-[11px] text-[#567079] leading-snug">{feat.desc}</p>
+                    </motion.div>
                   );
                 })}
               </div>
             </div>
 
-            <div className="pt-4 border-t border-white/10 flex items-center justify-between text-[11px] font-mono text-slate-400">
+            <div className="pt-4 border-t border-[#c2d6cc] flex items-center justify-between text-[11px] font-mono text-[#567079]">
               <span>Encrypted Admin Route</span>
-              <span className="text-emerald-400">JWT Scope: ADMIN</span>
+              <span className="text-[#008261] font-bold">JWT Scope: ADMIN</span>
             </div>
           </div>
 
-          {/* Right Crisp Authentication Card */}
-          <div className="lg:col-span-6 bg-white p-7 sm:p-10 flex flex-col justify-center space-y-6">
+          {/* Right Clean Authentication Form */}
+          <div className="lg:col-span-6 bg-[#f9fcfa] p-7 sm:p-10 flex flex-col justify-center space-y-6">
             <div className="space-y-1.5">
-              <span className="text-[11px] font-mono font-bold uppercase tracking-[0.18em] text-[#009973]">
+              <span className="text-[11px] font-mono font-bold uppercase tracking-[0.18em] text-[#008261]">
                 Administrator Sign In
               </span>
-              <h2 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+              <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#142d36] tracking-tight">
                 Access Control Portal
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-[#567079]">
                 Standard user accounts and the public login page cannot sign in here.
               </p>
             </div>
 
             {user && !isAdmin && (
-              <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-2.5">
+              <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-2.5">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
                 <div>
                   Signed in as <strong>{user.email}</strong> (standard account). Enter administrator credentials below to switch session.
@@ -815,7 +824,7 @@ export default function AdminPage() {
             )}
 
             {adminLoginError && (
-              <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2.5">
+              <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2.5">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
                 <span className="font-medium">{adminLoginError}</span>
               </div>
@@ -823,11 +832,11 @@ export default function AdminPage() {
 
             <form onSubmit={handleAdminLogin} className="space-y-4">
               <div className="space-y-1.5">
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#4c6872]">
                   Admin Email or Mobile
                 </label>
                 <div className="relative">
-                  <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Mail className="w-4 h-4 text-[#6b858e] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
                     required
@@ -835,17 +844,17 @@ export default function AdminPage() {
                     value={adminIdentifier}
                     onChange={(e) => setAdminIdentifier(e.target.value)}
                     placeholder="admin@profitsheets.com"
-                    className="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 focus:bg-white focus:border-[#009973] focus:ring-4 focus:ring-[#009973]/10 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 outline-none transition-all"
+                    className="w-full pl-10 pr-4 py-3 bg-[#f4f8f6] border border-[#b6ccc1] focus:bg-white focus:border-[#009973] focus:ring-2 focus:ring-[#009973]/15 rounded-xl text-sm text-[#142d36] placeholder:text-[#7c949c] outline-none transition-all"
                   />
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#4c6872]">
                   Administrator Password
                 </label>
                 <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Lock className="w-4 h-4 text-[#6b858e] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type={showAdminPassword ? 'text' : 'password'}
                     required
@@ -853,12 +862,12 @@ export default function AdminPage() {
                     value={adminPassword}
                     onChange={(e) => setAdminPassword(e.target.value)}
                     placeholder="Enter administrator password"
-                    className="w-full pl-10 pr-11 py-3 bg-slate-50 border border-slate-200 focus:bg-white focus:border-[#009973] focus:ring-4 focus:ring-[#009973]/10 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 outline-none transition-all"
+                    className="w-full pl-10 pr-11 py-3 bg-[#f4f8f6] border border-[#b6ccc1] focus:bg-white focus:border-[#009973] focus:ring-2 focus:ring-[#009973]/15 rounded-xl text-sm text-[#142d36] placeholder:text-[#7c949c] outline-none transition-all"
                   />
                   <button
                     type="button"
                     onClick={() => setShowAdminPassword((v) => !v)}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 transition-colors cursor-pointer"
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#6b858e] hover:text-[#142d36] transition-colors cursor-pointer"
                     aria-label={showAdminPassword ? 'Hide password' : 'Show password'}
                   >
                     {showAdminPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -866,11 +875,14 @@ export default function AdminPage() {
                 </div>
               </div>
 
-              <button
+              <motion.button
+                whileHover={{ y: -1 }}
+                whileTap={{ scale: 0.99 }}
                 type="submit"
                 disabled={adminLoginLoading}
-                className="w-full py-3 px-4 bg-[#009973] hover:bg-[#007f5f] disabled:opacity-60 text-white text-sm font-bold rounded-xl transition-all shadow-lg shadow-emerald-900/15 cursor-pointer flex items-center justify-center gap-2"
+                className="group relative overflow-hidden w-full py-3 px-4 bg-[#009973] hover:bg-[#008261] disabled:opacity-60 text-white text-sm font-bold rounded-xl transition-colors cursor-pointer flex items-center justify-center gap-2"
               >
+                <span className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/3 skew-x-[-20deg] bg-gradient-to-r from-transparent via-white/25 to-transparent transition-transform duration-700 group-hover:translate-x-[380%]" />
                 {adminLoginLoading ? (
                   <>
                     <RefreshCw className="w-4 h-4 animate-spin" />
@@ -882,18 +894,18 @@ export default function AdminPage() {
                     <span>Sign In to Admin Console</span>
                   </>
                 )}
-              </button>
+              </motion.button>
             </form>
 
-            <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+            <div className="pt-3 border-t border-[#c2d6cc] flex items-center justify-between text-xs">
               <Link
                 to="/"
-                className="text-slate-500 hover:text-slate-900 font-semibold transition-colors inline-flex items-center gap-1.5"
+                className="text-[#567079] hover:text-[#008261] font-semibold transition-colors inline-flex items-center gap-1.5"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
                 <span>Return to ProfitSheets</span>
               </Link>
-              <span className="text-[11px] font-mono text-slate-400">Protected Session</span>
+              <span className="text-[11px] font-mono text-[#6b858e]">Protected Session</span>
             </div>
           </div>
         </motion.div>
@@ -924,19 +936,22 @@ export default function AdminPage() {
   });
 
   return (
-    <div className="min-h-screen bg-[#f4f6f9] flex flex-col md:flex-row font-sans">
-      {/* Standalone Desktop Sidebar */}
-      <aside className="hidden md:flex md:w-64 lg:w-72 shrink-0 flex-col bg-[#081e30] text-slate-200 border-r border-slate-800 min-h-screen sticky top-0 h-screen">
-        <div className="px-6 py-5 border-b border-white/10 flex items-center justify-between">
+    <div className="ps-admin-neu min-h-screen bg-[#f4f8f6] flex flex-col md:flex-row font-sans text-[#142d36]">
+      {/* Clean Flat Soft-Mint Desktop Sidebar */}
+      <aside className="hidden md:flex md:w-64 lg:w-72 shrink-0 flex-col bg-[#f9fcfa] text-[#142d36] border-r border-[#b6ccc1] min-h-screen sticky top-0 h-screen z-20">
+        <div className="px-6 py-5 border-b border-[#c2d6cc] flex items-center justify-between">
           <div>
-            <div className="font-display text-xl font-bold text-white tracking-tight">
-              Profit<span className="text-[#00d084]">Sheets</span>
+            <div
+              className="text-2xl tracking-wide text-[#009973] leading-none"
+              style={{ fontFamily: "'Pacifico', cursive" }}
+            >
+              ProfitSheets
             </div>
-            <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-emerald-400 font-semibold">
+            <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#008261] font-semibold mt-1.5 block">
               Admin Console
             </span>
           </div>
-          <span className="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/30 text-[10px] font-mono font-bold text-emerald-300">
+          <span className="px-2.5 py-0.5 rounded-full bg-[#e4f4ec] border border-[#b6ccc1] text-[10px] font-mono font-bold text-[#008261]">
             ADMIN
           </span>
         </div>
@@ -953,28 +968,35 @@ export default function AdminPage() {
                   setActiveTab(t.id);
                   setFeedback(null);
                 }}
-                className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
+                className={`relative w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors duration-200 cursor-pointer ${
                   active
-                    ? 'bg-[#009973] text-white shadow-sm'
-                    : 'text-slate-300 hover:bg-white/5 hover:text-white'
+                    ? 'text-white'
+                    : 'text-[#4c6872] hover:text-[#142d36] hover:bg-[#eaf2ee]'
                 }`}
               >
-                <Icon className="w-4 h-4 shrink-0" />
-                <span>{t.label}</span>
+                {active && (
+                  <motion.span
+                    layoutId="adminSidebarActivePill"
+                    transition={{ type: 'spring', stiffness: 320, damping: 30 }}
+                    className="absolute inset-0 rounded-xl bg-[#009973]"
+                  />
+                )}
+                <Icon className="w-4 h-4 shrink-0 relative z-10" />
+                <span className="relative z-10">{t.label}</span>
               </button>
             );
           })}
         </nav>
 
-        <div className="p-4 border-t border-white/10 space-y-2.5">
-          <div className="px-3 py-2 rounded-xl bg-white/5 border border-white/10">
-            <p className="text-xs font-bold text-white truncate">{user.name}</p>
-            <p className="text-[11px] text-slate-400 truncate">{user.email}</p>
+        <div className="p-4 border-t border-[#c2d6cc] space-y-2.5">
+          <div className="px-3.5 py-2.5 rounded-xl bg-[#edf4f0] border border-[#c2d6cc]">
+            <p className="text-xs font-bold text-[#142d36] truncate">{user.name}</p>
+            <p className="text-[11px] text-[#567079] truncate">{user.email}</p>
           </div>
           <div className="grid grid-cols-2 gap-2">
             <Link
               to="/"
-              className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-semibold transition-colors"
+              className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-[#b6ccc1] bg-[#f4f8f6] hover:bg-[#eaf2ee] text-[#142d36] hover:text-[#008261] text-xs font-semibold transition-colors"
             >
               <ExternalLink className="w-3.5 h-3.5" />
               <span>Live Site</span>
@@ -984,7 +1006,7 @@ export default function AdminPage() {
               onClick={() => {
                 logout();
               }}
-              className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 text-xs font-semibold transition-colors cursor-pointer"
+              className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-rose-200 bg-rose-50/70 hover:bg-rose-100/70 text-rose-600 text-xs font-semibold transition-colors cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5" />
               <span>Sign Out</span>
@@ -995,19 +1017,19 @@ export default function AdminPage() {
 
       {/* Main Admin Content Area */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Top Admin Header */}
-        <header className="sticky top-0 z-30 bg-white border-b border-slate-200 px-4 sm:px-8 py-3.5 flex flex-col gap-3">
+        {/* Clean Flat Top Admin Header */}
+        <header className="sticky top-0 z-30 bg-[#f9fcfa]/95 backdrop-blur-md border-b border-[#b6ccc1] px-4 sm:px-8 py-3.5 flex flex-col gap-3">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="md:hidden w-8 h-8 rounded-lg bg-[#081e30] text-emerald-400 flex items-center justify-center shrink-0">
+              <div className="md:hidden w-9 h-9 rounded-xl bg-[#e4f4ec] border border-[#b6ccc1] text-[#009973] flex items-center justify-center shrink-0">
                 <ShieldCheck className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <h1 className="text-lg sm:text-xl font-bold text-slate-900 truncate">
+                <h1 className="text-lg sm:text-xl font-bold text-[#142d36] truncate">
                   {TABS.find((t) => t.id === activeTab)?.label || 'Admin Console'}
                 </h1>
-                <p className="hidden sm:block text-xs text-slate-500">
-                  Separate ProfitSheets administration portal · Live database &amp; platform controls
+                <p className="hidden sm:block text-xs text-[#567079]">
+                  ProfitSheets administration portal · Live database &amp; platform controls
                 </p>
               </div>
             </div>
@@ -1020,14 +1042,14 @@ export default function AdminPage() {
                   loadUsers();
                   loadOrders();
                 }}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#b6ccc1] bg-[#f4f8f6] hover:bg-[#eaf2ee] text-xs font-semibold text-[#142d36] hover:text-[#008261] transition-colors cursor-pointer"
               >
-                <RefreshCw className={`w-3.5 h-3.5 ${loadingOverview ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`w-3.5 h-3.5 text-[#009973] ${loadingOverview ? 'animate-spin' : ''}`} />
                 <span className="hidden sm:inline">Refresh</span>
               </button>
               <Link
                 to="/"
-                className="md:hidden inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold"
+                className="md:hidden inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-[#009973] hover:bg-[#008261] text-white text-xs font-semibold transition-colors"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
                 <span>Site</span>
@@ -1035,8 +1057,8 @@ export default function AdminPage() {
             </div>
           </div>
 
-          {/* Mobile Tab Strip */}
-          <div className="flex md:hidden items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          {/* Mobile Flat Tab Strip */}
+          <div className="flex md:hidden items-center gap-1.5 overflow-x-auto no-scrollbar p-1 rounded-xl bg-[#eaf2ee] border border-[#c2d6cc]">
             {TABS.map((t) => {
               const Icon = t.icon;
               const active = activeTab === t.id;
@@ -1048,12 +1070,19 @@ export default function AdminPage() {
                     setActiveTab(t.id);
                     setFeedback(null);
                   }}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
-                    active ? 'bg-[#081e30] text-white' : 'bg-slate-100 text-slate-700'
+                  className={`relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                    active ? 'text-white' : 'text-[#4c6872]'
                   }`}
                 >
-                  <Icon className="w-3.5 h-3.5" />
-                  <span>{t.label}</span>
+                  {active && (
+                    <motion.span
+                      layoutId="adminMobileActivePill"
+                      transition={{ type: 'spring', stiffness: 320, damping: 30 }}
+                      className="absolute inset-0 rounded-lg bg-[#009973]"
+                    />
+                  )}
+                  <Icon className="w-3.5 h-3.5 relative z-10" />
+                  <span className="relative z-10">{t.label}</span>
                 </button>
               );
             })}
@@ -1061,33 +1090,49 @@ export default function AdminPage() {
         </header>
 
         <div className="flex-1 p-4 sm:p-8 max-w-[1440px] w-full mx-auto space-y-6">
-          {feedback && (
-            <div
-              className={`p-3.5 rounded-xl border text-xs font-semibold flex items-center justify-between gap-2 ${
-                feedback.type === 'success'
-                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                  : feedback.type === 'error'
-                  ? 'bg-rose-50 border-rose-200 text-rose-800'
-                  : 'bg-blue-50 border-blue-200 text-blue-800'
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                {feedback.type === 'success' ? (
-                  <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
-                ) : (
-                  <AlertCircle className="w-4 h-4 shrink-0" />
-                )}
-                <span>{feedback.msg}</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setFeedback(null)}
-                className="text-xs underline cursor-pointer shrink-0"
+          <AnimatePresence>
+            {feedback && (
+              <motion.div
+                initial={{ opacity: 0, y: -8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                className={`p-3.5 rounded-xl border text-xs font-semibold flex items-center justify-between gap-2 ${
+                  feedback.type === 'success'
+                    ? 'bg-[#e3f4ec] border-[#b6d8c8] text-[#0b6e53]'
+                    : feedback.type === 'error'
+                    ? 'bg-rose-50 border-rose-200 text-rose-800'
+                    : 'bg-sky-50 border-sky-200 text-sky-800'
+                }`}
               >
-                Dismiss
-              </button>
-            </div>
-          )}
+                <div className="flex items-center gap-2">
+                  {feedback.type === 'success' ? (
+                    <CheckCircle2 className="w-4 h-4 shrink-0 text-[#009973]" />
+                  ) : (
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                  )}
+                  <span>{feedback.msg}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setFeedback(null)}
+                  className="text-xs underline cursor-pointer shrink-0"
+                >
+                  Dismiss
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={activeTab}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+              className="space-y-6"
+            >
 
           {/* TAB 1: OVERVIEW */}
           {activeTab === 'overview' && (
@@ -2716,6 +2761,8 @@ export default function AdminPage() {
               </div>
             </div>
           )}
+            </motion.div>
+          </AnimatePresence>
         </div>
       </div>
     </div>
