@@ -1788,188 +1788,188 @@ function withUserOrderLock(userId, task) {
 // POST Create new order (Virtual Demo or Zerodha Kite gateway dispatch)
 app.post('/api/user/orders', authenticateToken, async (req, res) => {
   return withUserOrderLock(req.user.id, async () => {
-    const {
-      symbol,
-      action,
-      quantity,
-      price,
-      exchange = 'NSE',
-      orderType = 'MARKET',
-      product = 'CNC',
-      validity = 'DAY',
-      variety = 'REGULAR',
-      broker = 'Zerodha Kite',
-      tag,
-      isDemo = false
-    } = req.body;
+  const {
+    symbol,
+    action,
+    quantity,
+    price,
+    exchange = 'NSE',
+    orderType = 'MARKET',
+    product = 'CNC',
+    validity = 'DAY',
+    variety = 'REGULAR',
+    broker = 'Zerodha Kite',
+    tag,
+    isDemo = false
+  } = req.body;
 
-    if (!symbol || !action || !quantity || !price) {
-      return res.status(400).json({ error: 'Incomplete order specifications' });
-    }
+  if (!symbol || !action || !quantity || !price) {
+    return res.status(400).json({ error: 'Incomplete order specifications' });
+  }
 
-    const actionUpper = String(action).toUpperCase();
-    const orderTypeUpper = String(orderType || 'MARKET').toUpperCase();
-    const productUpper = String(product || 'CNC').toUpperCase();
-    const isMis = productUpper === 'MIS';
-    const qty = Math.floor(Number(quantity));
-    let unitPrice = Number(price);
-    if (!['BUY', 'SELL'].includes(actionUpper) || !Number.isFinite(qty) || qty <= 0 || !Number.isFinite(unitPrice) || unitPrice <= 0) {
-      return res.status(400).json({ error: 'Invalid order action, quantity, or price' });
-    }
-    const isVirtualDemo = isDemo || broker.toLowerCase().includes('demo') || broker.toLowerCase().includes('virtual');
-    const normalizedVariety = String(variety || 'REGULAR').toUpperCase();
+  const actionUpper = String(action).toUpperCase();
+  const orderTypeUpper = String(orderType || 'MARKET').toUpperCase();
+  const productUpper = String(product || 'CNC').toUpperCase();
+  const isMis = productUpper === 'MIS';
+  const qty = Math.floor(Number(quantity));
+  let unitPrice = Number(price);
+  if (!['BUY', 'SELL'].includes(actionUpper) || !Number.isFinite(qty) || qty <= 0 || !Number.isFinite(unitPrice) || unitPrice <= 0) {
+    return res.status(400).json({ error: 'Invalid order action, quantity, or price' });
+  }
+  const isVirtualDemo = isDemo || broker.toLowerCase().includes('demo') || broker.toLowerCase().includes('virtual');
+  const normalizedVariety = String(variety || 'REGULAR').toUpperCase();
 
-    // Enforce server-side live market price for Virtual Demo MARKET orders (prevents client price tampering)
-    if (!isValidSymbolFormat(String(symbol || ''))) {
-      return res.status(400).json({ error: 'Invalid stock symbol format' });
-    }
-    if (isVirtualDemo && orderTypeUpper === 'MARKET') {
-      try {
-        const liveQuote = await fetchLiveQuote(String(symbol).trim().toUpperCase());
-        if (!liveQuote) {
-          return res.status(404).json({ error: 'Stock symbol not found' });
-        }
-        const serverPrice = Number(liveQuote?.currentPrice ?? liveQuote?.price);
-        if (Number.isFinite(serverPrice) && serverPrice > 0) {
-          unitPrice = Number(serverPrice.toFixed(2));
-        }
-      } catch (_) {
-        // Fall back to validated client price only if upstream quote feed is unreachable
+  // Enforce server-side live market price for Virtual Demo MARKET orders (prevents client price tampering)
+  if (!isValidSymbolFormat(String(symbol || ''))) {
+    return res.status(400).json({ error: 'Invalid stock symbol format' });
+  }
+  if (isVirtualDemo && orderTypeUpper === 'MARKET') {
+    try {
+      const liveQuote = await fetchLiveQuote(String(symbol).trim().toUpperCase());
+      if (!liveQuote) {
+        return res.status(404).json({ error: 'Stock symbol not found' });
       }
+      const serverPrice = Number(liveQuote?.currentPrice ?? liveQuote?.price);
+      if (Number.isFinite(serverPrice) && serverPrice > 0) {
+        unitPrice = Number(serverPrice.toFixed(2));
+      }
+    } catch (_) {
+      // Fall back to validated client price only if upstream quote feed is unreachable
     }
-    const totalVal = Number((qty * unitPrice).toFixed(2));
-    const requiredMargin = isMis ? Number((totalVal / 5).toFixed(2)) : totalVal;
+  }
+  const totalVal = Number((qty * unitPrice).toFixed(2));
+  const requiredMargin = isMis ? Number((totalVal / 5).toFixed(2)) : totalVal;
 
-    // Validate virtual demo balance (BUY: 5x margin for MIS, 1x for CNC) and holdings (SELL) before creating order
-    let demoUser = null;
-    let computedNextBalance = null;
-    let sellCreditAmount = 0;
-    if (isVirtualDemo) {
-      demoUser = await mongoDao.findUserById(req.user.id);
-      if (!demoUser) {
-        return res.status(404).json({ error: 'User account not found' });
-      }
-      const currentBalance = Number(demoUser.walletBalance ?? 0);
-      if (actionUpper === 'BUY') {
-        if (requiredMargin > currentBalance) {
-          return res.status(400).json({
-            error: `Insufficient virtual cash balance (₹${currentBalance.toLocaleString('en-IN')}). Required ${isMis ? 'MIS (5x) margin' : 'amount'}: ₹${requiredMargin.toLocaleString('en-IN')}.`
-          });
-        }
-        computedNextBalance = Math.max(0, Number((currentBalance - requiredMargin).toFixed(2)));
-      }
-      if (actionUpper === 'SELL') {
-        const userOrders = await mongoDao.getOrders(req.user.id);
-        const targetSym = symbol.toUpperCase();
-        let ownedShares = 0;
-        let avgBuyPrice = 0;
-        let openProduct = 'CNC';
-
-        userOrders
-          .filter((o) => {
-            const isVirt = Boolean(
-              o.isDemo ||
-              (o.broker && (String(o.broker).toLowerCase().includes('demo') || String(o.broker).toLowerCase().includes('virtual')))
-            );
-            return isVirt && o.symbol?.toUpperCase() === targetSym && (o.status === 'COMPLETE' || o.status === 'EXECUTED');
-          })
-          .sort((a, b) => new Date(a.timestamp || a.createdAt || 0) - new Date(b.timestamp || b.createdAt || 0))
-          .forEach((o) => {
-            const filled = Number(o.filledQuantity || o.quantity || 0);
-            const px = Number(o.executedPrice || o.price || 0);
-            if (filled <= 0) return;
-            if (o.action === 'BUY') {
-              const totalCost = ownedShares * avgBuyPrice + filled * px;
-              ownedShares += filled;
-              avgBuyPrice = ownedShares > 0 ? totalCost / ownedShares : 0;
-              openProduct = String(o.product || 'CNC').toUpperCase();
-            } else if (o.action === 'SELL') {
-              ownedShares = Math.max(0, ownedShares - filled);
-              if (ownedShares === 0) avgBuyPrice = 0;
-            }
-          });
-
-        if (qty > ownedShares) {
-          return res.status(400).json({
-            error: `Insufficient holdings to sell ${qty} shares of ${targetSym}. You currently hold ${ownedShares} shares.`
-          });
-        }
-
-        // Release blocked margin + realized P&L for MIS (5x), or full sale proceeds for CNC (1x)
-        sellCreditAmount = openProduct === 'MIS'
-          ? (avgBuyPrice * qty) / 5 + (unitPrice - avgBuyPrice) * qty
-          : unitPrice * qty;
-        computedNextBalance = Math.max(0, Number((currentBalance + sellCreditAmount).toFixed(2)));
-      }
+  // Validate virtual demo balance (BUY: 5x margin for MIS, 1x for CNC) and holdings (SELL) before creating order
+  let demoUser = null;
+  let computedNextBalance = null;
+  let sellCreditAmount = 0;
+  if (isVirtualDemo) {
+    demoUser = await mongoDao.findUserById(req.user.id);
+    if (!demoUser) {
+      return res.status(404).json({ error: 'User account not found' });
     }
-
-    // Generate unique Kite-compliant reference tag (Zerodha requires max 8 chars)
-    const orderTag = (tag ? String(tag).trim().slice(0, 8) : ('P' + Date.now().toString(36).slice(-4) + Math.random().toString(36).substring(2, 5))).toUpperCase().slice(0, 8);
-
-    // Exact lifecycle tracking:
-    // Virtual Demo orders execute immediately with atomic MongoDB balance update.
-    // Real Zerodha Kite orders start in PENDING status until confirmed complete via signed postback!
-    const status = isVirtualDemo ? 'COMPLETE' : 'PENDING';
-    const balanceApplied = isVirtualDemo;
-    const statusMessage = isVirtualDemo
-      ? 'Executed instantly via Virtual Demo Trading Engine'
-      : (normalizedVariety === 'AMO'
-        ? 'Dispatched to Zerodha Kite as After Market Order (AMO). Awaiting market opening execution.'
-        : 'Dispatched to Zerodha Kite basket. Awaiting execution confirmation.');
-
-    // Atomic balance deduction BEFORE creating BUY order to prevent serverless concurrent double-spend
-    let finalWalletBalance = Number(demoUser?.walletBalance ?? 0);
-    if (balanceApplied && demoUser) {
-      if (actionUpper === 'BUY') {
-        const deductedUser = await mongoDao.atomicDeductUserBalance(req.user.id, requiredMargin);
-        if (!deductedUser) {
-          return res.status(400).json({
-            error: `Insufficient virtual cash balance for concurrent order. Required ${isMis ? 'MIS (5x) margin' : 'amount'}: ₹${requiredMargin.toLocaleString('en-IN')}.`
-          });
-        }
-        finalWalletBalance = Number(deductedUser.walletBalance ?? 0);
-      } else if (actionUpper === 'SELL') {
-        const creditedUser = await mongoDao.atomicCreditUserBalance(req.user.id, sellCreditAmount);
-        finalWalletBalance = creditedUser ? Number(creditedUser.walletBalance ?? 0) : (computedNextBalance ?? finalWalletBalance);
+    const currentBalance = Number(demoUser.walletBalance ?? 0);
+    if (actionUpper === 'BUY') {
+      if (requiredMargin > currentBalance) {
+        return res.status(400).json({
+          error: `Insufficient virtual cash balance (₹${currentBalance.toLocaleString('en-IN')}). Required ${isMis ? 'MIS (5x) margin' : 'amount'}: ₹${requiredMargin.toLocaleString('en-IN')}.`
+        });
       }
+      computedNextBalance = Math.max(0, Number((currentBalance - requiredMargin).toFixed(2)));
     }
+    if (actionUpper === 'SELL') {
+      const userOrders = await mongoDao.getOrders(req.user.id);
+      const targetSym = symbol.toUpperCase();
+      let ownedShares = 0;
+      let avgBuyPrice = 0;
+      let openProduct = 'CNC';
 
-    const orderObj = {
-      id: 'ord_' + Date.now() + Math.random().toString(36).substring(2, 6),
-      userId: req.user.id,
-      symbol: symbol.toUpperCase(),
-      action: actionUpper,
-      quantity: qty,
-      price: unitPrice,
-      total: totalVal,
-      exchange: exchange.toUpperCase(),
-      orderType: orderType.toUpperCase(),
-      product: product.toUpperCase(),
-      validity: validity.toUpperCase(),
-      variety: normalizedVariety,
-      broker: isVirtualDemo ? 'Virtual Demo' : 'Zerodha Kite',
-      status: status,
-      tag: orderTag,
-      kiteOrderId: req.body.kiteOrderId || null,
-      exchangeOrderId: null,
-      statusMessage,
-      executedPrice: isVirtualDemo ? unitPrice : null,
-      filledQuantity: isVirtualDemo ? qty : 0,
-      pendingQuantity: isVirtualDemo ? 0 : qty,
-      balanceApplied: balanceApplied,
-      timestamp: new Date(),
-      updatedAt: new Date()
-    };
+      userOrders
+        .filter((o) => {
+          const isVirt = Boolean(
+            o.isDemo ||
+            (o.broker && (String(o.broker).toLowerCase().includes('demo') || String(o.broker).toLowerCase().includes('virtual')))
+          );
+          return isVirt && o.symbol?.toUpperCase() === targetSym && (o.status === 'COMPLETE' || o.status === 'EXECUTED');
+        })
+        .sort((a, b) => new Date(a.timestamp || a.createdAt || 0) - new Date(b.timestamp || b.createdAt || 0))
+        .forEach((o) => {
+          const filled = Number(o.filledQuantity || o.quantity || 0);
+          const px = Number(o.executedPrice || o.price || 0);
+          if (filled <= 0) return;
+          if (o.action === 'BUY') {
+            const totalCost = ownedShares * avgBuyPrice + filled * px;
+            ownedShares += filled;
+            avgBuyPrice = ownedShares > 0 ? totalCost / ownedShares : 0;
+            openProduct = String(o.product || 'CNC').toUpperCase();
+          } else if (o.action === 'SELL') {
+            ownedShares = Math.max(0, ownedShares - filled);
+            if (ownedShares === 0) avgBuyPrice = 0;
+          }
+        });
 
-    await mongoDao.createOrder(orderObj);
+      if (qty > ownedShares) {
+        return res.status(400).json({
+          error: `Insufficient holdings to sell ${qty} shares of ${targetSym}. You currently hold ${ownedShares} shares.`
+        });
+      }
 
-    res.status(201).json({
-      message: isVirtualDemo
-        ? 'Demo order executed successfully'
-        : 'Kite order recorded as PENDING. Awaiting execution confirmation.',
-      order: orderObj,
-      walletBalance: finalWalletBalance
-    });
+      // Release blocked margin + realized P&L for MIS (5x), or full sale proceeds for CNC (1x)
+      sellCreditAmount = openProduct === 'MIS'
+        ? (avgBuyPrice * qty) / 5 + (unitPrice - avgBuyPrice) * qty
+        : unitPrice * qty;
+      computedNextBalance = Math.max(0, Number((currentBalance + sellCreditAmount).toFixed(2)));
+    }
+  }
+
+  // Generate unique Kite-compliant reference tag (Zerodha requires max 8 chars)
+  const orderTag = (tag ? String(tag).trim().slice(0, 8) : ('P' + Date.now().toString(36).slice(-4) + Math.random().toString(36).substring(2, 5))).toUpperCase().slice(0, 8);
+
+  // Exact lifecycle tracking:
+  // Virtual Demo orders execute immediately with atomic MongoDB balance update.
+  // Real Zerodha Kite orders start in PENDING status until confirmed complete via signed postback!
+  const status = isVirtualDemo ? 'COMPLETE' : 'PENDING';
+  const balanceApplied = isVirtualDemo;
+  const statusMessage = isVirtualDemo
+    ? 'Executed instantly via Virtual Demo Trading Engine'
+    : (normalizedVariety === 'AMO'
+      ? 'Dispatched to Zerodha Kite as After Market Order (AMO). Awaiting market opening execution.'
+      : 'Dispatched to Zerodha Kite basket. Awaiting execution confirmation.');
+
+  // Atomic balance deduction BEFORE creating BUY order to prevent serverless concurrent double-spend
+  let finalWalletBalance = Number(demoUser?.walletBalance ?? 0);
+  if (balanceApplied && demoUser) {
+    if (actionUpper === 'BUY') {
+      const deductedUser = await mongoDao.atomicDeductUserBalance(req.user.id, requiredMargin);
+      if (!deductedUser) {
+        return res.status(400).json({
+          error: `Insufficient virtual cash balance for concurrent order. Required ${isMis ? 'MIS (5x) margin' : 'amount'}: ₹${requiredMargin.toLocaleString('en-IN')}.`
+        });
+      }
+      finalWalletBalance = Number(deductedUser.walletBalance ?? 0);
+    } else if (actionUpper === 'SELL') {
+      const creditedUser = await mongoDao.atomicCreditUserBalance(req.user.id, sellCreditAmount);
+      finalWalletBalance = creditedUser ? Number(creditedUser.walletBalance ?? 0) : (computedNextBalance ?? finalWalletBalance);
+    }
+  }
+
+  const orderObj = {
+    id: 'ord_' + Date.now() + Math.random().toString(36).substring(2, 6),
+    userId: req.user.id,
+    symbol: symbol.toUpperCase(),
+    action: actionUpper,
+    quantity: qty,
+    price: unitPrice,
+    total: totalVal,
+    exchange: exchange.toUpperCase(),
+    orderType: orderType.toUpperCase(),
+    product: product.toUpperCase(),
+    validity: validity.toUpperCase(),
+    variety: normalizedVariety,
+    broker: isVirtualDemo ? 'Virtual Demo' : 'Zerodha Kite',
+    status: status,
+    tag: orderTag,
+    kiteOrderId: req.body.kiteOrderId || null,
+    exchangeOrderId: null,
+    statusMessage,
+    executedPrice: isVirtualDemo ? unitPrice : null,
+    filledQuantity: isVirtualDemo ? qty : 0,
+    pendingQuantity: isVirtualDemo ? 0 : qty,
+    balanceApplied: balanceApplied,
+    timestamp: new Date(),
+    updatedAt: new Date()
+  };
+
+  await mongoDao.createOrder(orderObj);
+
+  res.status(201).json({
+    message: isVirtualDemo
+      ? 'Demo order executed successfully'
+      : 'Kite order recorded as PENDING. Awaiting execution confirmation.',
+    order: orderObj,
+    walletBalance: finalWalletBalance
+  });
   });
 });
 
