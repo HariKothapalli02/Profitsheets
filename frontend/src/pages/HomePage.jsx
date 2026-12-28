@@ -63,7 +63,7 @@ export default function HomePage() {
   const [popularLoading, setPopularLoading] = useState(true);
   const [popularTab, setPopularTab] = useState('ALL'); // 'ALL' | 'GAINERS' | 'LOSERS' | 'VOLUME' | 'BLUECHIPS'
   const [stockViewMode, setStockViewMode] = useState('LIST'); // 'GRID' | 'LIST'
-  const [showAllMoversMobile, setShowAllMoversMobile] = useState(false);
+  const [showAllMoversMobile, setShowAllMoversMobile] = useState(true);
 
   // Admin-controlled homepage Trending chips & Active Market Horizon cards
   const [trendingChips, setTrendingChips] = useState([

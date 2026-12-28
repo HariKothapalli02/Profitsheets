@@ -10,10 +10,12 @@ const CHART = {
   purple: 'var(--chart-5, #c88fcf)'
 };
 const EASE = [0.16, 1, 0.3, 1];
-const HAIRLINE = 'rgba(15, 23, 42, 0.08)';
-const SURFACE = '#ffffff';
-const TEXT = '#0f172a';
-const TEXT_MUTED = '#64748b';
+const HAIRLINE = '#c2d6cc';
+const GRID_LINE = 'rgba(20, 45, 54, 0.09)';
+const SURFACE = 'transparent';
+const CANVAS_BG = '#f4f8f6';
+const TEXT = '#142d36';
+const TEXT_MUTED = '#567079';
 
 const DEFAULT_VALUES = [
   178.52, 176.84, 180.15, 181.42, 179.96, 184.22, 187.61, 190.04, 188.72, 194.85,
@@ -141,11 +143,11 @@ export default function MarketSnapshotCard({
 
   if (status === 'loading' && !hasData) {
     return (
-      <div className={`w-full rounded-xl border border-slate-200/80 bg-white p-4 space-y-3 ${className}`}>
-        <div className="h-36 w-full rounded-lg bg-slate-100 animate-pulse" />
+      <div className={`w-full border-y border-[#c2d6cc] bg-transparent p-4 space-y-3 ${className}`}>
+        <div className="h-36 w-full rounded-lg bg-[#e4eee9] animate-pulse" />
         <div className="flex justify-between gap-2">
           {PERIODS.map((p) => (
-            <div key={p} className="h-6 flex-1 rounded bg-slate-100 animate-pulse" />
+            <div key={p} className="h-6 flex-1 rounded bg-[#e4eee9] animate-pulse" />
           ))}
         </div>
       </div>
@@ -154,13 +156,13 @@ export default function MarketSnapshotCard({
 
   if (status === 'error' && !hasData) {
     return (
-      <div className={`w-full rounded-xl border border-slate-200 bg-slate-50/70 p-6 text-center space-y-2 ${className}`}>
-        <p className="text-xs font-medium text-slate-600">Unable to load chart candles right now.</p>
+      <div className={`w-full border-y border-[#c2d6cc] bg-transparent p-6 text-center space-y-2 ${className}`}>
+        <p className="text-xs font-medium text-[#567079]">Unable to load chart candles right now.</p>
         {onRetry && (
           <button
             type="button"
             onClick={onRetry}
-            className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold cursor-pointer"
+            className="px-3 py-1.5 rounded-lg bg-[#009973] text-white text-xs font-semibold cursor-pointer"
           >
             Retry Chart
           </button>
@@ -171,7 +173,7 @@ export default function MarketSnapshotCard({
 
   return (
     <div
-      className={`w-full overflow-hidden rounded-xl border ${showHeader ? 'max-w-[340px]' : ''} ${className}`}
+      className={`w-full overflow-hidden ${showHeader ? 'max-w-[340px] rounded-xl border' : ''} ${className}`}
       style={{ background: SURFACE, borderColor: HAIRLINE }}
     >
       {showHeader && (
@@ -217,7 +219,8 @@ export default function MarketSnapshotCard({
           >
             <defs>
               <linearGradient id={`msnap-grad-${symbol}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={strokeColor} stopOpacity="0.18" />
+                <stop offset="0%" stopColor={strokeColor} stopOpacity="0.22" />
+                <stop offset="70%" stopColor={strokeColor} stopOpacity="0.05" />
                 <stop offset="100%" stopColor={strokeColor} stopOpacity="0.0" />
               </linearGradient>
             </defs>
@@ -228,7 +231,7 @@ export default function MarketSnapshotCard({
                 x2={W - 8}
                 y1={12 + p * (H - 22)}
                 y2={12 + p * (H - 22)}
-                stroke={HAIRLINE}
+                stroke={GRID_LINE}
                 strokeDasharray="2 5"
               />
             ))}
@@ -259,8 +262,8 @@ export default function MarketSnapshotCard({
                   cy={y(price)}
                   r="3.5"
                   fill={strokeColor}
-                  stroke={SURFACE}
-                  strokeWidth="1.5"
+                  stroke={CANVAS_BG}
+                  strokeWidth="1.75"
                 />
               </>
             )}
@@ -302,10 +305,12 @@ export default function MarketSnapshotCard({
                   onHoverPoint?.(null);
                   onPeriodChange?.(item);
                 }}
-                className="relative rounded-md px-2.5 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer"
+                className="relative rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer"
                 style={{
-                  color: activePeriod ? TEXT : TEXT_MUTED,
-                  background: activePeriod ? 'rgba(15, 23, 42, 0.055)' : 'transparent'
+                  color: activePeriod ? (delta >= 0 ? '#008261' : '#dc2626') : TEXT_MUTED,
+                  background: activePeriod
+                    ? (delta >= 0 ? 'rgba(0, 153, 115, 0.12)' : 'rgba(220, 38, 38, 0.10)')
+                    : 'transparent'
                 }}
               >
                 {item}

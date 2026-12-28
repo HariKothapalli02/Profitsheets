@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Lock, Mail, User, ArrowRight, ShieldCheck, Sparkles, TrendingUp } from 'lucide-react';
+import { X, Lock, Mail, User, ArrowRight } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 export default function AuthModal({ isOpen, onClose }) {
@@ -30,12 +30,6 @@ export default function AuthModal({ isOpen, onClose }) {
     } finally {
       setLoading(false);
     }
-  };
-
-  const fillDemoAccount = () => {
-    setIsRegister(false);
-    setEmail('demo@profitsheets.com');
-    setPassword('demotrader123');
   };
 
   return (
@@ -143,17 +137,7 @@ export default function AuthModal({ isOpen, onClose }) {
             </button>
           </form>
 
-          {/* Quick Demo Login Pill */}
-          <div className="mt-4 pt-4 border-t border-slate-100 flex items-center justify-between">
-            <button
-              type="button"
-              onClick={fillDemoAccount}
-              className="text-[11px] font-bold text-violet-600 hover:text-violet-700 flex items-center gap-1"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Fill 1-Click Demo Account</span>
-            </button>
-
+          <div className="mt-4 pt-4 border-t border-slate-100 flex items-center justify-center">
             <button
               type="button"
               onClick={() => { setIsRegister(!isRegister); setError(''); }}

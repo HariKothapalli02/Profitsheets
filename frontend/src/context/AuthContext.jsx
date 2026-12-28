@@ -49,6 +49,16 @@ function isTokenExpired(token) {
   return Date.now() >= expMs;
 }
 
+function isSameOriginApiUrl(url) {
+  const raw = String(url || '').trim();
+  if (!raw) return false;
+  if (raw.startsWith('/api/') || raw === '/api') return true;
+  if (typeof window !== 'undefined' && window.location?.origin) {
+    return raw.startsWith(`${window.location.origin}/api/`);
+  }
+  return false;
+}
+
 function getValidInitialToken() {
   try {
     const raw = localStorage.getItem('ps_token');
@@ -60,7 +70,6 @@ function getValidInitialToken() {
     }
     const trimmed = raw.trim();
     if (trimmed.split('.').length === 3 && !isTokenExpired(trimmed)) {
-      axios.defaults.headers.common['Authorization'] = `Bearer ${trimmed}`;
       return trimmed;
     }
     localStorage.removeItem('ps_token');
@@ -79,6 +88,7 @@ export function AuthProvider({ children }) {
   const logout = useCallback((expired = false) => {
     localStorage.removeItem('ps_token');
     delete axios.defaults.headers.common['Authorization'];
+    axios.post('/api/auth/logout', {}, { withCredentials: true }).catch(() => {});
     setToken(null);
     setUser(null);
     setSessionExpired(Boolean(expired));
@@ -86,7 +96,7 @@ export function AuthProvider({ children }) {
 
   const fetchCurrentUser = useCallback(async () => {
     try {
-      const res = await axios.get('/api/auth/me');
+      const res = await axios.get('/api/auth/me', { withCredentials: true });
       setUser(res.data.user);
       setSessionExpired(false);
     } catch (err) {
@@ -96,10 +106,10 @@ export function AuthProvider({ children }) {
     }
   }, [logout]);
 
-  // Set default axios header, verify user, and schedule auto-logout on JWT expiry
+  // Verify user and schedule auto-logout on JWT expiry (never leak token via global axios.defaults)
   useEffect(() => {
+    delete axios.defaults.headers.common['Authorization'];
     if (!token) {
-      delete axios.defaults.headers.common['Authorization'];
       setUser(null);
       setLoading(false);
       return;
@@ -111,7 +121,6 @@ export function AuthProvider({ children }) {
       return;
     }
 
-    axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
     fetchCurrentUser();
     fetchWatchlist(token);
 
@@ -124,14 +133,17 @@ export function AuthProvider({ children }) {
     return () => window.clearTimeout(timer);
   }, [token, fetchCurrentUser, logout]);
 
-  // Global axios request & 401 response interceptors + auth_expired event listener
+  // Scoped axios request interceptor (attaches auth ONLY to same-origin /api requests) & 401 listener
   useEffect(() => {
     const reqInterceptorId = axios.interceptors.request.use((config) => {
-      if (!config.headers?.Authorization) {
-        const storedToken = localStorage.getItem('ps_token');
-        if (storedToken && storedToken !== 'undefined' && storedToken !== 'null' && !isTokenExpired(storedToken)) {
-          config.headers = config.headers || {};
-          config.headers.Authorization = `Bearer ${storedToken.trim()}`;
+      if (isSameOriginApiUrl(config.url)) {
+        config.withCredentials = true;
+        if (!config.headers?.Authorization) {
+          const storedToken = localStorage.getItem('ps_token');
+          if (storedToken && storedToken !== 'undefined' && storedToken !== 'null' && !isTokenExpired(storedToken)) {
+            config.headers = config.headers || {};
+            config.headers.Authorization = `Bearer ${storedToken.trim()}`;
+          }
         }
       }
       return config;
@@ -170,7 +182,7 @@ export function AuthProvider({ children }) {
   const applyAuthSession = (data) => {
     const { token: newToken, user: newUser } = data;
     localStorage.setItem('ps_token', newToken);
-    axios.defaults.headers.common['Authorization'] = `Bearer ${newToken}`;
+    delete axios.defaults.headers.common['Authorization'];
     setSessionExpired(false);
     setToken(newToken);
     setUser(newUser);

@@ -78,7 +78,7 @@ app.use((req, res, next) => {
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   res.setHeader(
     'Content-Security-Policy',
-    "default-src 'self'; script-src 'self' 'unsafe-inline' https://kite.zerodha.com https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net https://tpc.googlesyndication.com https://*.adtrafficquality.google; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https:; frame-src 'self' https://googleads.g.doubleclick.net https://tpc.googlesyndication.com https://*.googlesyndication.com https://*.adtrafficquality.google; connect-src 'self' https: wss:; frame-ancestors 'none'; object-src 'none';"
+    "default-src 'self'; script-src 'self' 'unsafe-inline' https://kite.zerodha.com https://kite.trade https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net https://tpc.googlesyndication.com https://*.adtrafficquality.google; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https:; frame-src 'self' https://kite.zerodha.com https://kite.trade https://googleads.g.doubleclick.net https://tpc.googlesyndication.com https://*.googlesyndication.com https://*.adtrafficquality.google; connect-src 'self' https: wss:; frame-ancestors 'none'; object-src 'none';"
   );
   if (req.secure || req.headers['x-forwarded-proto'] === 'https') {
     res.setHeader('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload');
@@ -307,12 +307,79 @@ function issueAuthToken(user, scope = 'user') {
   };
 }
 
-// In-memory sliding window rate limiter for auth endpoints (uses Express trust-proxy req.ip)
+const AUTH_COOKIE_NAME = 'ps_auth';
+
+function getCookieValue(req, name) {
+  const raw = req.headers?.cookie;
+  if (!raw || typeof raw !== 'string') return null;
+  const parts = raw.split(';');
+  for (const part of parts) {
+    const idx = part.indexOf('=');
+    if (idx === -1) continue;
+    const k = part.slice(0, idx).trim();
+    if (k === name) {
+      try {
+        return decodeURIComponent(part.slice(idx + 1).trim());
+      } catch {
+        return part.slice(idx + 1).trim();
+      }
+    }
+  }
+  return null;
+}
+
+function setAuthCookie(req, res, token, maxAgeSeconds = JWT_EXPIRES_SECONDS) {
+  const isSecure = Boolean(
+    req.secure ||
+    req.headers['x-forwarded-proto'] === 'https' ||
+    process.env.NODE_ENV === 'production' ||
+    process.env.VERCEL
+  );
+  const attrs = [
+    `${AUTH_COOKIE_NAME}=${encodeURIComponent(token)}`,
+    'Path=/',
+    'HttpOnly',
+    'SameSite=Lax',
+    `Max-Age=${Math.max(60, Math.floor(Number(maxAgeSeconds) || JWT_EXPIRES_SECONDS))}`
+  ];
+  if (isSecure) attrs.push('Secure');
+  res.setHeader('Set-Cookie', attrs.join('; '));
+}
+
+function clearAuthCookie(req, res) {
+  const isSecure = Boolean(
+    req.secure ||
+    req.headers['x-forwarded-proto'] === 'https' ||
+    process.env.NODE_ENV === 'production' ||
+    process.env.VERCEL
+  );
+  const attrs = [
+    `${AUTH_COOKIE_NAME}=`,
+    'Path=/',
+    'HttpOnly',
+    'SameSite=Lax',
+    'Max-Age=0'
+  ];
+  if (isSecure) attrs.push('Secure');
+  res.setHeader('Set-Cookie', attrs.join('; '));
+}
+
+// Persistent MongoDB TTL rate limiter with bounded in-memory fallback for auth endpoints
 const authRateBuckets = new Map();
+function pruneAuthRateBuckets(now, maxAgeMs = 30 * 60 * 1000) {
+  if (authRateBuckets.size < 250) return;
+  for (const [k, timestamps] of authRateBuckets.entries()) {
+    const fresh = timestamps.filter((ts) => now - ts < maxAgeMs);
+    if (fresh.length === 0) authRateBuckets.delete(k);
+    else authRateBuckets.set(k, fresh);
+  }
+}
+
 function checkAuthRateLimit(req, res, bucket, maxAttempts, windowMs, keyExtra = '') {
   const ip = String(req.ip || req.socket?.remoteAddress || 'unknown').trim();
   const key = `${bucket}:${ip}:${keyExtra}`;
   const now = Date.now();
+  pruneAuthRateBuckets(now, Math.max(windowMs, 15 * 60 * 1000));
   const recent = (authRateBuckets.get(key) || []).filter((ts) => now - ts < windowMs);
   if (recent.length >= maxAttempts) {
     const retryAfterSec = Math.ceil((windowMs - (now - recent[0])) / 1000);
@@ -325,10 +392,29 @@ function checkAuthRateLimit(req, res, bucket, maxAttempts, windowMs, keyExtra = 
   return true;
 }
 
-// Auth Middleware (enforces token expiration, password-reset revocation & fails closed on DB error)
+async function checkAuthRateLimitPersistent(req, res, bucket, maxAttempts, windowMs, keyExtra = '') {
+  const ip = String(req.ip || req.socket?.remoteAddress || 'unknown').trim();
+  const key = `${bucket}:${ip}:${keyExtra}`;
+  const persisted = await mongoDao.consumeRateLimit(key, maxAttempts, windowMs);
+  if (persisted) {
+    if (!persisted.allowed) {
+      res.set('Retry-After', String(persisted.retryAfterSec));
+      res.status(429).json({
+        error: `Too many attempts. Please try again in ${Math.ceil(persisted.retryAfterSec / 60)} minute(s).`
+      });
+      return false;
+    }
+    return true;
+  }
+  return checkAuthRateLimit(req, res, bucket, maxAttempts, windowMs, keyExtra);
+}
+
+// Auth Middleware (supports HttpOnly ps_auth cookie or Authorization Bearer header, enforces revocation & fails closed on DB error)
 async function authenticateToken(req, res, next) {
   const authHeader = req.headers['authorization'];
-  const token = authHeader && authHeader.split(' ')[1];
+  const bearerToken = authHeader && authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : null;
+  const cookieToken = getCookieValue(req, AUTH_COOKIE_NAME);
+  const token = bearerToken || cookieToken;
   if (!token) return res.status(401).json({ error: 'Access token required', code: 'NO_TOKEN' });
 
   jwt.verify(token, JWT_SECRET, async (err, decoded) => {
@@ -564,7 +650,7 @@ app.post('/api/auth/login', async (req, res) => {
     const identifier = String(req.body?.identifier || req.body?.email || '').trim();
     const password = String(req.body?.password || '');
 
-    if (!checkAuthRateLimit(req, res, 'login', 10, 15 * 60 * 1000, identifier.toLowerCase())) return;
+    if (!(await checkAuthRateLimitPersistent(req, res, 'login', 10, 15 * 60 * 1000, identifier.toLowerCase()))) return;
 
     if (!identifier || !password) {
       return res.status(400).json({ error: 'Email or mobile number and password are required' });
@@ -587,6 +673,7 @@ app.post('/api/auth/login', async (req, res) => {
     }
 
     const auth = issueAuthToken(user, 'user');
+    setAuthCookie(req, res, auth.token, auth.expiresInSeconds);
     res.json({
       message: 'Login successful',
       token: auth.token,
@@ -609,7 +696,7 @@ app.post('/api/admin/login', async (req, res) => {
     if (!identifier || !password) {
       return res.status(400).json({ error: 'Admin email or mobile and password are required' });
     }
-    if (!checkAuthRateLimit(req, res, 'admin_login', 5, 15 * 60 * 1000, identifier.toLowerCase())) return;
+    if (!(await checkAuthRateLimitPersistent(req, res, 'admin_login', 5, 15 * 60 * 1000, identifier.toLowerCase()))) return;
 
     const user = await mongoDao.findUserByEmailOrMobile(identifier);
     if (!user) {
@@ -643,10 +730,11 @@ app.post('/api/admin/login', async (req, res) => {
         email: user.email,
         details: 'Non-admin account attempted Admin Portal login'
       });
-      return res.status(403).json({ error: 'Administrator privileges required' });
+      return res.status(401).json({ error: 'Invalid admin credentials' });
     }
 
     const auth = issueAuthToken(user, 'admin');
+    setAuthCookie(req, res, auth.token, auth.expiresInSeconds);
     logAuditEvent(req, {
       category: 'AUTH',
       action: 'ADMIN_LOGIN',
@@ -789,6 +877,11 @@ app.post('/api/auth/forgot-password/reset', async (req, res) => {
     console.error('Password reset error:', err);
     res.status(500).json({ error: 'Failed to reset password' });
   }
+});
+
+app.post('/api/auth/logout', (req, res) => {
+  clearAuthCookie(req, res);
+  res.json({ message: 'Logged out successfully' });
 });
 
 app.get('/api/auth/me', authenticateToken, async (req, res) => {
@@ -1750,6 +1843,7 @@ app.post('/api/user/orders', authenticateToken, async (req, res) => {
   // Validate virtual demo balance (BUY: 5x margin for MIS, 1x for CNC) and holdings (SELL) before creating order
   let demoUser = null;
   let computedNextBalance = null;
+  let sellCreditAmount = 0;
   if (isVirtualDemo) {
     demoUser = await mongoDao.findUserById(req.user.id);
     if (!demoUser) {
@@ -1802,10 +1896,10 @@ app.post('/api/user/orders', authenticateToken, async (req, res) => {
       }
 
       // Release blocked margin + realized P&L for MIS (5x), or full sale proceeds for CNC (1x)
-      const sellCredit = openProduct === 'MIS'
+      sellCreditAmount = openProduct === 'MIS'
         ? (avgBuyPrice * qty) / 5 + (unitPrice - avgBuyPrice) * qty
         : unitPrice * qty;
-      computedNextBalance = Math.max(0, Number((currentBalance + sellCredit).toFixed(2)));
+      computedNextBalance = Math.max(0, Number((currentBalance + sellCreditAmount).toFixed(2)));
     }
   }
 
@@ -1813,8 +1907,8 @@ app.post('/api/user/orders', authenticateToken, async (req, res) => {
   const orderTag = (tag ? String(tag).trim().slice(0, 8) : ('P' + Date.now().toString(36).slice(-4) + Math.random().toString(36).substring(2, 5))).toUpperCase().slice(0, 8);
 
   // Exact lifecycle tracking:
-  // Virtual Demo orders execute immediately.
-  // Real Zerodha Kite orders start in PENDING status until confirmed complete!
+  // Virtual Demo orders execute immediately with atomic MongoDB balance update.
+  // Real Zerodha Kite orders start in PENDING status until confirmed complete via signed postback!
   const status = isVirtualDemo ? 'COMPLETE' : 'PENDING';
   const balanceApplied = isVirtualDemo;
   const statusMessage = isVirtualDemo
@@ -1822,6 +1916,23 @@ app.post('/api/user/orders', authenticateToken, async (req, res) => {
     : (normalizedVariety === 'AMO'
       ? 'Dispatched to Zerodha Kite as After Market Order (AMO). Awaiting market opening execution.'
       : 'Dispatched to Zerodha Kite basket. Awaiting execution confirmation.');
+
+  // Atomic balance deduction BEFORE creating BUY order to prevent serverless concurrent double-spend
+  let finalWalletBalance = Number(demoUser?.walletBalance ?? 0);
+  if (balanceApplied && demoUser) {
+    if (actionUpper === 'BUY') {
+      const deductedUser = await mongoDao.atomicDeductUserBalance(req.user.id, requiredMargin);
+      if (!deductedUser) {
+        return res.status(400).json({
+          error: `Insufficient virtual cash balance for concurrent order. Required ${isMis ? 'MIS (5x) margin' : 'amount'}: ₹${requiredMargin.toLocaleString('en-IN')}.`
+        });
+      }
+      finalWalletBalance = Number(deductedUser.walletBalance ?? 0);
+    } else if (actionUpper === 'SELL') {
+      const creditedUser = await mongoDao.atomicCreditUserBalance(req.user.id, sellCreditAmount);
+      finalWalletBalance = creditedUser ? Number(creditedUser.walletBalance ?? 0) : (computedNextBalance ?? finalWalletBalance);
+    }
+  }
 
   const orderObj = {
     id: 'ord_' + Date.now() + Math.random().toString(36).substring(2, 6),
@@ -1852,24 +1963,19 @@ app.post('/api/user/orders', authenticateToken, async (req, res) => {
 
   await mongoDao.createOrder(orderObj);
 
-  // Update user virtual wallet balance ONLY if order is confirmed/executed (Virtual Demo)
-  if (balanceApplied && demoUser && computedNextBalance !== null) {
-    await mongoDao.updateUserBalance(req.user.id, computedNextBalance);
-  }
-
   res.status(201).json({
     message: isVirtualDemo
       ? 'Demo order executed successfully'
       : 'Kite order recorded as PENDING. Awaiting execution confirmation.',
     order: orderObj,
-    walletBalance: balanceApplied && computedNextBalance !== null ? computedNextBalance : Number(demoUser?.walletBalance ?? 0)
+    walletBalance: finalWalletBalance
   });
   });
 });
 
-// PATCH / PUT update order status upon execution confirmation in Kite
+// PATCH / PUT update order status (strictly restricted: clients cannot finalize execution or mutate virtual walletBalance)
 const handleOrderStatusUpdate = async (req, res) => {
-  const { status, kiteOrderId, executedPrice, filledQuantity, statusMessage } = req.body;
+  const { status, kiteOrderId, statusMessage } = req.body || {};
   const order = await mongoDao.findOrderById(req.params.id);
   if (!order) {
     return res.status(404).json({ error: 'Order not found' });
@@ -1881,75 +1987,40 @@ const handleOrderStatusUpdate = async (req, res) => {
     return res.status(403).json({ error: 'Virtual demo orders cannot be modified after execution' });
   }
 
-  const validStatuses = ['PENDING', 'COMPLETE', 'EXECUTED', 'REJECTED', 'CANCELLED', 'OPEN'];
-  const reqStatus = (status || '').toUpperCase();
-  const normalizedStatus = (reqStatus === 'EXECUTED' || reqStatus === 'COMPLETE') ? 'COMPLETE' : reqStatus;
+  const reqStatus = String(status || '').toUpperCase();
+  if (reqStatus === 'COMPLETE' || reqStatus === 'EXECUTED') {
+    return res.status(403).json({
+      error: 'Order execution cannot be confirmed from the client. Awaiting verified Zerodha Kite postback webhook.'
+    });
+  }
 
-  if (!validStatuses.includes(normalizedStatus)) {
-    return res.status(400).json({ error: `Invalid status. Must be one of: ${validStatuses.join(', ')}` });
+  const clientAllowedStatuses = ['PENDING', 'OPEN', 'CANCELLED', 'REJECTED'];
+  if (!clientAllowedStatuses.includes(reqStatus)) {
+    return res.status(400).json({ error: `Invalid status. Allowed client updates: ${clientAllowedStatuses.join(', ')}` });
+  }
+  if (order.status === 'COMPLETE' || order.status === 'EXECUTED') {
+    return res.status(400).json({ error: 'Completed orders cannot be modified' });
   }
 
   const updates = {
-    status: normalizedStatus,
+    status: reqStatus,
     updatedAt: new Date()
   };
 
-  if (kiteOrderId) updates.kiteOrderId = String(kiteOrderId).trim();
-  if (executedPrice !== undefined && executedPrice !== null && !isNaN(executedPrice)) {
-    updates.executedPrice = Number(executedPrice);
-  }
-  if (filledQuantity !== undefined && filledQuantity !== null && !isNaN(filledQuantity)) {
-    updates.filledQuantity = Number(filledQuantity);
-    updates.pendingQuantity = Math.max(0, order.quantity - Number(filledQuantity));
-  }
-  if (statusMessage) updates.statusMessage = String(statusMessage).trim();
-
-  // Determine final price and total when marked COMPLETE
-  if (normalizedStatus === 'COMPLETE') {
-    const effectivePrice = updates.executedPrice || order.executedPrice || order.price;
-    const effectiveQty = updates.filledQuantity !== undefined ? updates.filledQuantity : (order.filledQuantity || order.quantity);
-    updates.executedPrice = effectivePrice;
-    updates.filledQuantity = effectiveQty;
-    updates.pendingQuantity = 0;
-    updates.total = Number((effectivePrice * effectiveQty).toFixed(2));
-    if (!updates.statusMessage) updates.statusMessage = 'Executed in Kite. Execution confirmed.';
-  } else if (normalizedStatus === 'REJECTED' || normalizedStatus === 'CANCELLED') {
-    if (!updates.statusMessage) updates.statusMessage = `Order ${normalizedStatus.toLowerCase()} on Kite.`;
-  }
-
-  // Exact wallet balance synchronization:
-  const user = await mongoDao.findUserById(req.user.id);
-  let updatedWalletBalance = user?.walletBalance ?? 0;
-
-  if (normalizedStatus === 'COMPLETE' && !order.balanceApplied) {
-    updates.balanceApplied = true;
-    if (user) {
-      if (order.action === 'BUY') {
-        updatedWalletBalance = Math.max(0, updatedWalletBalance - updates.total);
-      } else {
-        updatedWalletBalance = updatedWalletBalance + updates.total;
-      }
-      await mongoDao.updateUserBalance(req.user.id, Number(updatedWalletBalance.toFixed(2)));
-    }
-  } else if ((normalizedStatus === 'CANCELLED' || normalizedStatus === 'REJECTED') && order.balanceApplied) {
-    // If order was previously marked complete and is later cancelled/rejected, reverse deduction
-    updates.balanceApplied = false;
-    if (user) {
-      if (order.action === 'BUY') {
-        updatedWalletBalance = updatedWalletBalance + order.total;
-      } else {
-        updatedWalletBalance = Math.max(0, updatedWalletBalance - order.total);
-      }
-      await mongoDao.updateUserBalance(req.user.id, Number(updatedWalletBalance.toFixed(2)));
-    }
+  if (kiteOrderId) updates.kiteOrderId = String(kiteOrderId).trim().slice(0, 64);
+  if (statusMessage) {
+    updates.statusMessage = String(statusMessage).trim().slice(0, 240);
+  } else if (reqStatus === 'REJECTED' || reqStatus === 'CANCELLED') {
+    updates.statusMessage = `Order ${reqStatus.toLowerCase()} on Kite.`;
   }
 
   const updatedOrder = await mongoDao.updateOrder(order.id, updates);
+  const user = await mongoDao.findUserById(req.user.id);
 
   res.json({
-    message: `Order status updated to ${normalizedStatus}`,
+    message: `Order status updated to ${reqStatus}`,
     order: updatedOrder,
-    walletBalance: Number(updatedWalletBalance.toFixed(2))
+    walletBalance: Number(Number(user?.walletBalance ?? 0).toFixed(2))
   });
 };
 

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { motion } from 'framer-motion';
 
 // Preload the real Star LC-10 dot-matrix printer recording once for zero-latency playback
 let cachedDotMatrixAudio = null;
@@ -161,20 +162,29 @@ function ReceiptBody({
   const [status, setStatus] = useState(initialPaid ? 'paid' : 'idle');
   const [print, setPrint] = useState(0);
   const [instant, setInstant] = useState(false);
+  const [isPrinting, setIsPrinting] = useState(true);
   const busy = useRef(false);
 
-  // Play synchronized 1400ms dot-matrix printer sound on initial receipt print and on every replay
+  // Play synchronized 1450ms dot-matrix printer sound right as the paper begins feeding out
   useEffect(() => {
-    if (instant) return;
-    if (
-      typeof window !== 'undefined' &&
-      window.matchMedia &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    ) {
+    if (instant) {
+      setIsPrinting(false);
       return;
     }
-    const stopSound = playDotMatrixPrinterSound();
+
+    setIsPrinting(true);
+    let stopSound = null;
+    const startDelay = print === 0 ? 220 : 80;
+    const startTimer = setTimeout(() => {
+      stopSound = playDotMatrixPrinterSound(1450);
+    }, startDelay);
+    const doneTimer = setTimeout(() => {
+      setIsPrinting(false);
+    }, startDelay + 1480);
+
     return () => {
+      clearTimeout(startTimer);
+      clearTimeout(doneTimer);
       if (stopSound) stopSound();
     };
   }, [print, instant]);
@@ -206,15 +216,32 @@ function ReceiptBody({
     }
   }
 
+  const feedDelay = print === 0 ? 0.22 : 0.08;
+
   return (
     <section className={`rt-checkout ${className}`} style={style} aria-label={`${storeName} order receipt`}>
       <style>{styles}</style>
-      <div className="rt-printer" aria-hidden="true">
+      <motion.div
+        className="rt-printer"
+        aria-hidden="true"
+        initial={{ opacity: 0, y: -18, scale: 0.96 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+      >
         <div className="rt-slot" />
-        <span className="rt-light" />
-      </div>
+        <span className={`rt-light${isPrinting ? ' rt-light-busy' : ''}`} />
+      </motion.div>
       <div key={print} className="rt-feed">
-        <article className={`rt-paper${instant ? ' rt-instant' : ''}`}>
+        <motion.article
+          className="rt-paper"
+          initial={instant ? { y: '0%' } : { y: '-100%' }}
+          animate={{ y: '0%' }}
+          transition={
+            instant
+              ? { duration: 0 }
+              : { duration: 1.45, delay: feedDelay, ease: [0.22, 1, 0.36, 1] }
+          }
+        >
           <header className="rt-heading">
             <h2>{storeName}</h2>
             <p className="rt-script">order receipt</p>
@@ -279,7 +306,19 @@ function ReceiptBody({
           <div className="rt-status" role="status" aria-atomic="true">
             {status === 'paid' && (
               <>
-                <strong className="rt-stamp">{stampLabel}</strong>
+                <motion.strong
+                  key={`stamp-${print}`}
+                  className="rt-stamp"
+                  initial={instant ? { opacity: 1, scale: 1, rotate: 0 } : { opacity: 0, scale: 1.55, rotate: -6 }}
+                  animate={{ opacity: 1, scale: 1, rotate: 0 }}
+                  transition={
+                    instant
+                      ? { duration: 0 }
+                      : { type: 'spring', stiffness: 420, damping: 22, delay: feedDelay + 1.32 }
+                  }
+                >
+                  {stampLabel}
+                </motion.strong>
                 <span>{successMessage}</span>
               </>
             )}
@@ -291,20 +330,22 @@ function ReceiptBody({
               Done
             </button>
           )}
-        </article>
+        </motion.article>
       </div>
 
-      <button
-        type="button"
-        className="rt-reprint"
-        disabled={status === 'paying'}
-        onClick={(event) => {
-          setInstant(event.detail === 0);
-          setPrint((value) => value + 1);
-        }}
-      >
-        <span aria-hidden="true">↻</span> Replay print
-      </button>
+      <div className="rt-reprint-wrap">
+        <button
+          type="button"
+          className="rt-reprint"
+          disabled={status === 'paying'}
+          onClick={() => {
+            setInstant(false);
+            setPrint((value) => value + 1);
+          }}
+        >
+          <span aria-hidden="true">↻</span> Replay print
+        </button>
+      </div>
     </section>
   );
 }
@@ -314,11 +355,11 @@ const styles = `
 .rt-checkout *{box-sizing:border-box}
 .rt-printer{height:80px;position:relative;z-index:3;border-radius:15px;border:1px solid #c5c3c6;background:linear-gradient(180deg,#efedf0 0%,#a09fa1 5%,#f2f1f1 12%,#c9c8ca 26%,#99999d 56%,#b4b3b6 90%,#8d8b8e 100%);box-shadow:0 3px 3px #0005,0 16px 27px #09020d40,inset 0 0 0 5px #ffffff38,inset 0 1px 2px 2px #fff9}
 .rt-slot{position:absolute;left:8%;right:8%;top:38px;height:7px;border-radius:8px;background:#17151a;box-shadow:0 -2px 2px #0005,0 2px 1px #fff9,inset 0 2px 2px #000}
-.rt-light{position:absolute;width:6px;height:6px;right:5%;top:39px;border-radius:50%;background:#00d084;box-shadow:0 0 6px #00d084}
+.rt-light{position:absolute;width:6px;height:6px;right:5%;top:39px;border-radius:50%;background:#00d084;box-shadow:0 0 6px #00d084;transition:opacity 120ms ease}
+.rt-light-busy{animation:rt-led-blink 180ms steps(2,end) infinite}
 .rt-feed{position:relative;z-index:4;margin:-37px auto 0;width:82%;overflow:hidden;padding-bottom:18px;pointer-events:none;transform:translateZ(0)}
-.rt-paper{pointer-events:auto;background:linear-gradient(180deg,#a8a7a5 0,#e4e3df 9px,#fdfcf8 35px,#faf9f5 70%,#f0efeb 100%);padding:20px 22px 22px;clip-path:polygon(0 0,100% 0,100% calc(100% - 9px),98% 100%,95% calc(100% - 9px),92% 100%,89% calc(100% - 9px),86% 100%,83% calc(100% - 9px),80% 100%,77% calc(100% - 9px),74% 100%,71% calc(100% - 9px),68% 100%,65% calc(100% - 9px),62% 100%,59% calc(100% - 9px),56% 100%,53% calc(100% - 9px),50% 100%,47% calc(100% - 9px),44% 100%,41% calc(100% - 9px),38% 100%,35% calc(100% - 9px),32% 100%,29% calc(100% - 9px),26% 100%,23% calc(100% - 9px),20% 100%,17% calc(100% - 9px),14% 100%,11% calc(100% - 9px),8% 100%,5% calc(100% - 9px),2% 100%,0 calc(100% - 9px));animation:rt-feed 1400ms cubic-bezier(.77,0,.175,1) both}
-.rt-instant{animation:none}
-@keyframes rt-feed{from{transform:translateY(calc(-100% + 15px))}to{transform:translateY(0)}}
+.rt-paper{pointer-events:auto;will-change:transform;background:linear-gradient(180deg,#a8a7a5 0,#e4e3df 9px,#fdfcf8 35px,#faf9f5 70%,#f0efeb 100%);padding:20px 22px 22px;clip-path:polygon(0 0,100% 0,100% calc(100% - 9px),98% 100%,95% calc(100% - 9px),92% 100%,89% calc(100% - 9px),86% 100%,83% calc(100% - 9px),80% 100%,77% calc(100% - 9px),74% 100%,71% calc(100% - 9px),68% 100%,65% calc(100% - 9px),62% 100%,59% calc(100% - 9px),56% 100%,53% calc(100% - 9px),50% 100%,47% calc(100% - 9px),44% 100%,41% calc(100% - 9px),38% 100%,35% calc(100% - 9px),32% 100%,29% calc(100% - 9px),26% 100%,23% calc(100% - 9px),20% 100%,17% calc(100% - 9px),14% 100%,11% calc(100% - 9px),8% 100%,5% calc(100% - 9px),2% 100%,0 calc(100% - 9px))}
+@keyframes rt-led-blink{0%,100%{opacity:1;box-shadow:0 0 8px #00d084}50%{opacity:.25;box-shadow:none}}
 .rt-heading{margin-inline:-3.5%;text-align:center;container-type:inline-size}
 .rt-heading h2{margin:0 0 .08em;font:900 13cqi/.98 "Plus Jakarta Sans","Inter",Arial,sans-serif;letter-spacing:-.04em;color:#0c324e;overflow-wrap:anywhere}
 .rt-script{font:italic 26px/1.2 'Snell Roundhand','Brush Script MT',cursive;margin:0 0 10px;color:#009973}
@@ -343,11 +384,11 @@ const styles = `
 .rt-status:empty{margin:0;min-height:0}
 .rt-stamp{display:table;margin:0 auto 6px;padding:4px 10px 3px 13px;border:2px solid currentColor;border-radius:3px;color:#009973;font:900 24px/1 Arial,sans-serif;letter-spacing:3px}
 .rt-status{font-size:11px;line-height:1.5;text-align:center;min-height:24px;margin:9px 0 12px;letter-spacing:.5px}
-.rt-reprint{display:block;margin:0 auto;border:0;background:transparent;color:#e2e8f0;font:11px 'Courier New',monospace;letter-spacing:1px;cursor:pointer;padding:8px 12px}
-.rt-reprint span{font-size:16px;vertical-align:-1px;margin-right:5px}
+.rt-reprint{display:inline-flex;align-items:center;justify-content:center;gap:6px;margin:4px auto 0;border:1px solid rgba(255,255,255,0.22);border-radius:9999px;background:rgba(255,255,255,0.12);color:#ffffff;font:600 11px 'Courier New',monospace;letter-spacing:1px;cursor:pointer;padding:7px 14px;transition:background 140ms ease,border-color 140ms ease}
+.rt-reprint-wrap{display:flex;justify-content:center}
+.rt-reprint span{font-size:15px;line-height:1}
 .rt-reprint:disabled{opacity:.5;cursor:default}
-@media(hover:hover) and (pointer:fine){.rt-pay:hover:not(:disabled){background:#14466b}.rt-reprint:hover{color:white}}
-@media(prefers-reduced-motion:reduce){.rt-paper{animation:none}.rt-pay{transition:none}.rt-pay:active:not(:disabled){transform:none}}
+@media(hover:hover) and (pointer:fine){.rt-pay:hover:not(:disabled){background:#14466b}.rt-reprint:hover{background:rgba(255,255,255,0.22);border-color:rgba(255,255,255,0.38)}}
 @media(max-width:480px){.rt-checkout{max-width:calc(100vw - 24px)}.rt-printer{height:68px}.rt-slot{top:31px}.rt-light{top:32px}.rt-feed{width:88%;margin-top:-31px}.rt-paper{padding:16px 16px 18px}.rt-script{font-size:22px}.rt-product{font-size:12px}.rt-price{font-size:11px}.rt-summary .rt-total{font-size:18px}}
 `;
 

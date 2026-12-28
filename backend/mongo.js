@@ -102,12 +102,20 @@ const AdminLogSchema = new mongoose.Schema({
 });
 AdminLogSchema.index({ category: 1, timestamp: -1 });
 
+const RateLimitSchema = new mongoose.Schema({
+  key: { type: String, required: true, unique: true, index: true },
+  count: { type: Number, default: 1 },
+  windowStart: { type: Date, default: Date.now },
+  expiresAt: { type: Date, required: true, index: { expires: 0 } }
+});
+
 export const UserModel = mongoose.models.User || mongoose.model('User', UserSchema);
 export const OrderModel = mongoose.models.Order || mongoose.model('Order', OrderSchema);
 export const SettingModel = mongoose.models.Setting || mongoose.model('Setting', SettingSchema);
 export const FinancialCacheModel = mongoose.models.FinancialCache || mongoose.model('FinancialCache', FinancialCacheSchema);
 export const OtpModel = mongoose.models.Otp || mongoose.model('Otp', OtpSchema);
 export const AdminLogModel = mongoose.models.AdminLog || mongoose.model('AdminLog', AdminLogSchema);
+export const RateLimitModel = mongoose.models.RateLimit || mongoose.model('RateLimit', RateLimitSchema);
 
 let isMongoConnected = false;
 let mongoConnectPromise = null;
@@ -429,6 +437,89 @@ export const mongoDao = {
     const u = data.users.find(usr => usr.id === userId);
     if (u) u.walletBalance = newBalance;
     writeLocal(data);
+  },
+
+  atomicDeductUserBalance: async (userId, amount) => {
+    const cleanAmount = Number(Number(amount || 0).toFixed(2));
+    if (!Number.isFinite(cleanAmount) || cleanAmount < 0) return null;
+    userByIdCache.delete(userId);
+    allUsersCache = null;
+    if (!mongoDao.isConnected()) await initMongoDB();
+    if (mongoDao.isConnected()) {
+      const updated = await UserModel.findOneAndUpdate(
+        { id: userId, walletBalance: { $gte: cleanAmount } },
+        { $inc: { walletBalance: -cleanAmount } },
+        { new: true }
+      ).lean();
+      if (!updated) return null;
+      const rounded = Math.max(0, Number(Number(updated.walletBalance || 0).toFixed(2)));
+      if (rounded !== updated.walletBalance) {
+        await UserModel.updateOne({ id: userId }, { $set: { walletBalance: rounded } });
+        updated.walletBalance = rounded;
+      }
+      return updated;
+    }
+    const data = readLocal();
+    const u = data.users.find(usr => usr.id === userId);
+    if (!u || Number(u.walletBalance ?? 0) < cleanAmount) return null;
+    u.walletBalance = Math.max(0, Number((Number(u.walletBalance) - cleanAmount).toFixed(2)));
+    writeLocal(data);
+    return u;
+  },
+
+  atomicCreditUserBalance: async (userId, amount) => {
+    const cleanAmount = Number(Number(amount || 0).toFixed(2));
+    if (!Number.isFinite(cleanAmount)) return null;
+    userByIdCache.delete(userId);
+    allUsersCache = null;
+    if (!mongoDao.isConnected()) await initMongoDB();
+    if (mongoDao.isConnected()) {
+      const updated = await UserModel.findOneAndUpdate(
+        { id: userId },
+        { $inc: { walletBalance: cleanAmount } },
+        { new: true }
+      ).lean();
+      if (!updated) return null;
+      const rounded = Math.max(0, Number(Number(updated.walletBalance || 0).toFixed(2)));
+      if (rounded !== updated.walletBalance) {
+        await UserModel.updateOne({ id: userId }, { $set: { walletBalance: rounded } });
+        updated.walletBalance = rounded;
+      }
+      return updated;
+    }
+    const data = readLocal();
+    const u = data.users.find(usr => usr.id === userId);
+    if (!u) return null;
+    u.walletBalance = Math.max(0, Number((Number(u.walletBalance ?? 0) + cleanAmount).toFixed(2)));
+    writeLocal(data);
+    return u;
+  },
+
+  consumeRateLimit: async (key, maxAttempts, windowMs) => {
+    const now = Date.now();
+    if (!mongoDao.isConnected()) await initMongoDB();
+    if (mongoDao.isConnected()) {
+      try {
+        const existing = await RateLimitModel.findOne({ key }).lean();
+        if (!existing || new Date(existing.expiresAt).getTime() <= now) {
+          await RateLimitModel.findOneAndUpdate(
+            { key },
+            { $set: { count: 1, windowStart: new Date(now), expiresAt: new Date(now + windowMs) } },
+            { upsert: true, new: true }
+          );
+          return { allowed: true, retryAfterSec: 0 };
+        }
+        if (existing.count >= maxAttempts) {
+          const retryAfterSec = Math.max(1, Math.ceil((new Date(existing.expiresAt).getTime() - now) / 1000));
+          return { allowed: false, retryAfterSec };
+        }
+        await RateLimitModel.updateOne({ key }, { $inc: { count: 1 } });
+        return { allowed: true, retryAfterSec: 0 };
+      } catch (_) {
+        return null; // fall back to in-memory limiter if DB hiccups
+      }
+    }
+    return null;
   },
 
   updateUserPaperPlan: async (userId, planName, newBalance) => {

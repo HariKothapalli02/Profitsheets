@@ -1,4 +1,5 @@
 import React, { useEffect, useState, Suspense, lazy } from 'react';
+import { createPortal } from 'react-dom';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
@@ -154,9 +155,10 @@ export default function App() {
           }}
         />
       )}
-      {orderReceipt && (
+      {orderReceipt && typeof document !== 'undefined' && createPortal(
         <div
-          className="fixed inset-0 z-[100] bg-[#081e30]/85 flex items-center justify-center p-4 overflow-y-auto"
+          className="fixed inset-0 z-[10050] backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto no-scrollbar"
+          style={{ backgroundColor: 'rgba(8, 30, 48, 0.84)' }}
           onClick={() => setOrderReceipt(null)}
         >
           <div onClick={(e) => e.stopPropagation()} className="w-full max-w-[460px] flex justify-center">
@@ -172,7 +174,8 @@ export default function App() {
               onClose={() => setOrderReceipt(null)}
             />
           </div>
-        </div>
+        </div>,
+        document.body
       )}
       {/* Global Scroll-to-Top Enforcer on all route changes */}
       <ScrollToTop />

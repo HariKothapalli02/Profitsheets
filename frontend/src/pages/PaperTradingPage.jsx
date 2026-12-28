@@ -26,7 +26,6 @@ import {
   Activity,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import OrderExecutionModal from '../components/OrderExecutionModal';
 import MarketChart from '../components/ui/market-chart';
 import GoogleAdSlot from '../components/GoogleAdSlot';
 import NeoStoxOrderTicket from '../components/paper/NeoStoxOrderTicket';
@@ -107,6 +106,7 @@ export default function PaperTradingPage() {
   const [showOrderPanel, setShowOrderPanel] = useState(true);
   const [orderPopupOpen, setOrderPopupOpen] = useState(false);
   const [orderPopupSide, setOrderPopupSide] = useState('BUY');
+  const [orderPopupStock, setOrderPopupStock] = useState(null);
   const [activeCompanyInfo, setActiveCompanyInfo] = useState(null);
   const [loadingCompanyInfo, setLoadingCompanyInfo] = useState(false);
   const [editingRiskPos, setEditingRiskPos] = useState(null);
@@ -481,18 +481,20 @@ export default function PaperTradingPage() {
 
   const openPaperTrade = async (stockOrSymbol, side = 'BUY') => {
     if (!stockOrSymbol) return;
+    let resolvedStock = null;
     if (typeof stockOrSymbol === 'string') {
       try {
         const res = await axios.get(`/api/stocks/quote?symbol=${encodeURIComponent(stockOrSymbol)}`);
-        setTradeStock(res.data || { symbol: stockOrSymbol, name: stockOrSymbol, currentPrice: 0 });
+        resolvedStock = res.data || { symbol: stockOrSymbol, name: stockOrSymbol, currentPrice: 0 };
       } catch (_) {
-        setTradeStock({ symbol: stockOrSymbol, name: stockOrSymbol, currentPrice: 0 });
+        resolvedStock = { symbol: stockOrSymbol, name: stockOrSymbol, currentPrice: 0 };
       }
     } else {
-      setTradeStock(stockOrSymbol);
+      resolvedStock = stockOrSymbol;
     }
-    setTradeAction(side);
-    setTradeModalOpen(true);
+    setOrderPopupStock(resolvedStock);
+    setOrderPopupSide(side);
+    setOrderPopupOpen(true);
   };
 
   const handleQuickSearchAction = async (symbol, side) => {
@@ -1254,10 +1256,7 @@ export default function PaperTradingPage() {
                       <div className="grid grid-cols-2 gap-2">
                         <button
                           type="button"
-                          onClick={() => {
-                            setOrderPopupSide('BUY');
-                            setOrderPopupOpen(true);
-                          }}
+                          onClick={() => openPaperTrade(activeStock, 'BUY')}
                           className="py-2.5 rounded-xl bg-[#009973] hover:bg-[#008261] text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                         >
                           <TrendingUp className="w-3.5 h-3.5" />
@@ -1265,10 +1264,7 @@ export default function PaperTradingPage() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => {
-                            setOrderPopupSide('SELL');
-                            setOrderPopupOpen(true);
-                          }}
+                          onClick={() => openPaperTrade(activeStock, 'SELL')}
                           className="py-2.5 rounded-xl bg-[#dc2626] hover:bg-[#b91c1c] text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                         >
                           <TrendingDown className="w-3.5 h-3.5" />
@@ -1354,38 +1350,39 @@ export default function PaperTradingPage() {
               </div>
             )}
 
-            {/* POPUP ORDER TICKET MODAL */}
-            {orderPopupOpen && activeStock && typeof document !== 'undefined' && createPortal(
-              <div
-                className="fixed inset-0 z-[9999] flex items-center justify-center bg-[#0d1f26]/55 backdrop-blur-[4px] p-4 overflow-y-auto"
-                onClick={() => setOrderPopupOpen(false)}
-              >
-                <div
-                  className="relative w-full max-w-[420px] my-auto"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <button
-                    type="button"
+            {/* SINGLE UNIFIED POPUP ORDER TICKET MODAL FOR ALL PAPER BUY / SELL ACTIONS */}
+            {orderPopupOpen && (orderPopupStock || activeStock) && typeof document !== 'undefined' && createPortal(
+              (() => {
+                const modalStock = orderPopupStock || activeStock;
+                const modalSym = String(modalStock?.symbol || '').toUpperCase();
+                const modalHeldShares =
+                  enrichedPositions.find((p) => String(p.symbol || '').toUpperCase() === modalSym)?.shares || 0;
+                return (
+                  <div
+                    className="fixed inset-0 z-[9999] bg-[#f4f8f6] sm:bg-[#0d1f26]/55 sm:backdrop-blur-[4px] sm:flex sm:items-center sm:justify-center sm:p-4 overflow-y-auto"
                     onClick={() => setOrderPopupOpen(false)}
-                    aria-label="Close order ticket"
-                    className="absolute -top-3 -right-3 z-20 w-8 h-8 rounded-full bg-[#f4f8f6] border border-[#b6ccc1] text-[#142d36] hover:bg-[#e4f0ea] flex items-center justify-center cursor-pointer"
                   >
-                    <X className="w-4 h-4" />
-                  </button>
-                  <NeoStoxOrderTicket
-                    stock={activeStock}
-                    walletBalance={walletBalance}
-                    availableShares={activeAvailableShares}
-                    initialSide={orderPopupSide}
-                    onSetRiskLevels={handleSaveRiskLevels}
-                    onOrderSuccess={() => {
-                      fetchCurrentUser();
-                      fetchPaperOrders();
-                      setTimeout(() => setOrderPopupOpen(false), 900);
-                    }}
-                  />
-                </div>
-              </div>,
+                    <div
+                      className="relative w-full min-h-[100dvh] sm:min-h-0 sm:max-w-[440px] sm:my-auto animate-in fade-in sm:zoom-in-95 duration-200"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <NeoStoxOrderTicket
+                        stock={modalStock}
+                        walletBalance={walletBalance}
+                        availableShares={modalHeldShares}
+                        initialSide={orderPopupSide}
+                        onClose={() => setOrderPopupOpen(false)}
+                        onSetRiskLevels={handleSaveRiskLevels}
+                        onOrderSuccess={() => {
+                          setOrderPopupOpen(false);
+                          fetchCurrentUser();
+                          fetchPaperOrders();
+                        }}
+                      />
+                    </div>
+                  </div>
+                );
+              })(),
               document.body
             )}
           </div>
@@ -2023,21 +2020,6 @@ export default function PaperTradingPage() {
         )}
 
       <GoogleAdSlot variant="billboard" adSlot="6766553086" slotLabel="Paper Trading Sponsor" className="pt-1" />
-
-      {/* Paper-Trading-Only Order Execution Modal */}
-      {tradeStock && (
-        <OrderExecutionModal
-          isOpen={tradeModalOpen}
-          onClose={() => setTradeModalOpen(false)}
-          stock={tradeStock}
-          initialAction={tradeAction}
-          paperOnly
-          onTradeComplete={() => {
-            fetchCurrentUser();
-            fetchPaperOrders();
-          }}
-        />
-      )}
 
       {/* Important Educational Consent Modal (English, Hindi, Telugu) */}
       {showConsentModal &&

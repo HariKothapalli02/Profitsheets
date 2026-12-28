@@ -1,16 +1,18 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
   AlertCircle,
+  ArrowLeft,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
-  Clock,
   Lock,
   Moon,
   Receipt,
   ShieldCheck,
   Target,
+  X,
   Zap,
 } from 'lucide-react';
 import { getIndianMarketSession } from '../OrderExecutionModal';
@@ -53,6 +55,7 @@ export default function NeoStoxOrderTicket({
   availableShares = 0,
   externalLimitPrice = null,
   initialSide = 'BUY',
+  onClose,
   onOrderSuccess,
   onSetRiskLevels,
 }) {
@@ -73,6 +76,8 @@ export default function NeoStoxOrderTicket({
   const [feedback, setFeedback] = useState(null);
 
   const ltp = Number(stock?.currentPrice || stock?.price || 0);
+  const changePct = Number(stock?.changePercent || 0);
+  const isStockUp = changePct >= 0;
   const curr = stock?.currency === 'USD' ? '$' : '₹';
 
   // Refresh IST market session every 30s and enforce CNC if market closes
@@ -297,45 +302,207 @@ export default function NeoStoxOrderTicket({
   return (
     <form
       onSubmit={handlePrimaryClick}
-      className="rounded-xl border border-[#b6ccc1] bg-[#f4f8f6] overflow-hidden"
+      className="min-h-[100dvh] sm:min-h-0 flex flex-col bg-[#f4f8f6] sm:rounded-2xl sm:border sm:border-[#b6ccc1] overflow-hidden font-sans"
     >
-      {/* Clean BUY / SELL Underline Tabs */}
-      <div className="grid grid-cols-2 border-b border-[#b6ccc1]">
-        <button
-          type="button"
-          onClick={() => {
-            setSide('BUY');
-            setConfirmStep(false);
-            setFeedback(null);
-          }}
-          className={`py-3 text-xs font-bold tracking-wide transition-colors cursor-pointer border-b-2 ${
-            isBuy
-              ? 'border-[#009973] text-[#009973] bg-[#eaf5f0]'
-              : 'border-transparent text-[#567079] hover:text-[#142d36]'
-          }`}
-        >
-          BUY {stock.symbol}
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setSide('SELL');
-            setConfirmStep(false);
-            setFeedback(null);
-          }}
-          className={`py-3 text-xs font-bold tracking-wide transition-colors cursor-pointer border-b-2 ${
-            !isBuy
-              ? 'border-[#dc2626] text-[#dc2626] bg-rose-50/70'
-              : 'border-transparent text-[#567079] hover:text-[#142d36]'
-          }`}
-        >
-          SELL {stock.symbol}
-        </button>
+      {/* Top Accent Bar (Desktop + Mobile) */}
+      <div className={`h-1 w-full shrink-0 transition-colors duration-200 ${isBuy ? 'bg-[#009973]' : 'bg-[#dc2626]'}`} />
+
+      {/* Header: Mobile Dedicated Back Bar + Desktop Modal Header */}
+      <div className="shrink-0 px-4 py-3 sm:py-3.5 bg-[#f9fcfa] border-b border-[#b6ccc1] flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Go back"
+              className="sm:hidden w-9 h-9 -ml-1 rounded-full bg-[#eaf2ee] active:bg-[#dce8e2] border border-[#c2d6cc] text-[#142d36] flex items-center justify-center shrink-0 cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+          )}
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <h3 className="font-mono font-bold text-base text-[#142d36] tracking-tight truncate">
+                {stock.symbol}
+              </h3>
+              <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-[#e6efea] text-[#567079]">
+                {stock.exchange || 'NSE'}
+              </span>
+              <span
+                title={marketSession.isOpen ? 'NSE/BSE Live Market Hours (09:15–15:30 IST)' : 'Market Closed · AMO Mode'}
+                className={`inline-flex items-center gap-1 text-[10px] font-mono font-bold px-2 py-0.5 rounded-full ${
+                  marketSession.isOpen
+                    ? 'bg-[#e4f4ec] text-[#008261]'
+                    : 'bg-amber-100/80 text-amber-800'
+                }`}
+              >
+                {marketSession.isOpen ? (
+                  <>
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#009973] animate-pulse" />
+                    <span>LIVE</span>
+                  </>
+                ) : (
+                  <>
+                    <Moon className="w-2.5 h-2.5" />
+                    <span>AMO</span>
+                  </>
+                )}
+              </span>
+            </div>
+            <div className="flex items-center gap-2 mt-0.5 text-xs font-mono">
+              <span className="font-bold text-[#142d36] tabular-nums">
+                {curr}{ltp.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </span>
+              <span className={`font-semibold tabular-nums ${isStockUp ? 'text-[#008261]' : 'text-rose-600'}`}>
+                {isStockUp ? '+' : ''}{changePct.toFixed(2)}%
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close order ticket"
+            className="hidden sm:flex w-8 h-8 rounded-full bg-[#eaf2ee] hover:bg-[#dce8e2] border border-[#c2d6cc] text-[#567079] hover:text-[#142d36] items-center justify-center transition-colors cursor-pointer shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
       </div>
 
-      <div className="p-3.5 space-y-3.5">
-        {/* Product Type + Single Compact Market Status Pill */}
+      <div className="flex-1 p-4 overflow-y-auto sm:max-h-[78vh] pb-[calc(20px+env(safe-area-inset-bottom))] sm:pb-4 flex flex-col justify-between gap-5">
+        {/* Mobile-Only Bespoke Fintech Illustration Banner (Zero stock clutter, blends on #f4f8f6) */}
+        <div className="sm:hidden flex flex-col items-center text-center pt-1">
+          <div className="relative w-full max-w-[300px] h-[112px] flex items-center justify-center">
+            <svg
+              viewBox="0 0 320 120"
+              className="w-full h-full overflow-visible"
+              fill="none"
+              aria-hidden="true"
+            >
+              <defs>
+                <linearGradient id="psOrderHeroRibbon" x1="0" y1="1" x2="1" y2="0">
+                  <stop offset="0%" stopColor={isBuy ? '#009973' : '#dc2626'} stopOpacity="0.06" />
+                  <stop offset="65%" stopColor={isBuy ? '#009973' : '#dc2626'} stopOpacity="0.24" />
+                  <stop offset="100%" stopColor={isBuy ? '#14b890' : '#ef4444'} stopOpacity="0.45" />
+                </linearGradient>
+                <linearGradient id="psOrderShieldGrad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stopColor={isBuy ? '#e4f4ec' : '#fee2e2'} />
+                  <stop offset="100%" stopColor="#f4f8f6" />
+                </linearGradient>
+              </defs>
+
+              {/* Soft Concentric Ambient Rings */}
+              <circle cx="160" cy="62" r="52" stroke="#c2d6cc" strokeWidth="1" strokeDasharray="3 4" />
+              <circle cx="160" cy="62" r="36" fill={isBuy ? '#e6f5ee' : '#fef2f2'} fillOpacity="0.75" />
+
+              {/* Decorative Floating Geometric Dots */}
+              <circle cx="64" cy="36" r="4" fill="#b6ccc1" />
+              <circle cx="256" cy="34" r="3.5" fill={isBuy ? '#009973' : '#dc2626'} fillOpacity="0.45" />
+              <circle cx="88" cy="92" r="3" fill={isBuy ? '#009973' : '#dc2626'} fillOpacity="0.35" />
+              <circle cx="242" cy="88" r="4.5" fill="#c2d6cc" />
+
+              {/* Smooth Motion Arc Trail */}
+              <motion.path
+                d="M 48 92 C 92 88, 118 68, 152 54 C 186 40, 214 38, 266 26"
+                stroke="url(#psOrderHeroRibbon)"
+                strokeWidth="12"
+                strokeLinecap="round"
+                initial={{ pathLength: 0, opacity: 0.4 }}
+                animate={{ pathLength: 1, opacity: 1 }}
+                transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
+              />
+              <motion.path
+                d="M 48 92 C 92 88, 118 68, 152 54 C 186 40, 214 38, 266 26"
+                stroke={isBuy ? '#009973' : '#dc2626'}
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeDasharray="4 4"
+                initial={{ pathLength: 0 }}
+                animate={{ pathLength: 1 }}
+                transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
+              />
+
+              {/* Central Protected Order Shield */}
+              <motion.g
+                initial={{ scale: 0.92, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+              >
+                <path
+                  d="M160 22 L192 34 V60 C192 80 178 95 160 102 C142 95 128 80 128 60 V34 L160 22 Z"
+                  fill="url(#psOrderShieldGrad)"
+                  stroke={isBuy ? '#009973' : '#dc2626'}
+                  strokeWidth="1.75"
+                />
+                {/* Crisp Stylized Paper Plane Inside Shield */}
+                <path
+                  d="M145 63 L175 49 L167 76 L158 67 L145 63 Z"
+                  fill={isBuy ? '#009973' : '#dc2626'}
+                />
+                <path
+                  d="M158 67 L175 49"
+                  stroke="#f4f8f6"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                />
+              </motion.g>
+
+              {/* Soft Left & Right Floating Mini Badges */}
+              <rect x="34" y="48" width="54" height="24" rx="12" fill="#f9fcfa" stroke="#b6ccc1" strokeWidth="1" />
+              <circle cx="48" cy="60" r="4" fill={isBuy ? '#009973' : '#dc2626'} />
+              <rect x="57" y="57" width="22" height="6" rx="3" fill="#c2d6cc" />
+
+              <rect x="232" y="52" width="54" height="24" rx="12" fill="#f9fcfa" stroke="#b6ccc1" strokeWidth="1" />
+              <circle cx="246" cy="64" r="4" fill="#142d36" fillOpacity="0.65" />
+              <rect x="255" y="61" width="22" height="6" rx="3" fill="#c2d6cc" />
+            </svg>
+          </div>
+          <p className="text-xs font-semibold text-[#142d36] mt-0.5">
+            Simulated Paper Execution
+          </p>
+          <p className="text-[11px] text-[#567079]">
+            Practice {isBuy ? 'buying' : 'selling'} with virtual capital · Zero real money risk
+          </p>
+        </div>
+
+        <div className="w-full space-y-4">
+        {/* Smooth Animated BUY / SELL Segmented Pill */}
+        <div className="grid grid-cols-2 p-1 rounded-xl bg-[#e6efea] border border-[#c2d6cc]">
+          {['BUY', 'SELL'].map((s) => {
+            const active = side === s;
+            const buyTab = s === 'BUY';
+            return (
+              <button
+                key={s}
+                type="button"
+                onClick={() => {
+                  setSide(s);
+                  setConfirmStep(false);
+                  setFeedback(null);
+                }}
+                className={`relative py-2 rounded-lg text-xs font-bold tracking-wide transition-colors cursor-pointer ${
+                  active ? 'text-white' : 'text-[#567079] hover:text-[#142d36]'
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="paperOrderSidePill"
+                    transition={{ type: 'spring', stiffness: 360, damping: 30 }}
+                    className={`absolute inset-0 rounded-lg ${buyTab ? 'bg-[#009973]' : 'bg-[#dc2626]'}`}
+                  />
+                )}
+                <span className="relative z-10">{s} {stock.symbol}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Product Type Toggle (Delivery vs Intraday 5x) */}
         <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-semibold text-[#567079]">Product</span>
           <div className="inline-flex items-center gap-1 p-0.5 rounded-lg bg-[#e7f0ec] border border-[#c2d6cc]">
             <button
               type="button"
@@ -343,7 +510,7 @@ export default function NeoStoxOrderTicket({
                 setProduct('CNC');
                 setConfirmStep(false);
               }}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
+              className={`px-3 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
                 effectiveProduct === 'CNC'
                   ? 'bg-[#f4f8f6] text-[#142d36] border border-[#b6ccc1]'
                   : 'text-[#567079] hover:text-[#142d36]'
@@ -364,7 +531,7 @@ export default function NeoStoxOrderTicket({
                   ? 'Intraday (5x) is available during market hours (09:15–15:30 IST, Mon–Fri)'
                   : 'Intraday Margin (5x leverage)'
               }
-              className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors flex items-center gap-1 ${
+              className={`px-3 py-1 rounded-md text-[11px] font-bold transition-colors flex items-center gap-1 ${
                 isIntradayBlocked
                   ? 'text-[#7c949c] cursor-not-allowed opacity-70'
                   : effectiveProduct === 'MIS'
@@ -376,31 +543,10 @@ export default function NeoStoxOrderTicket({
               <span>Intraday 5x</span>
             </button>
           </div>
-
-          <span
-            title={marketSession.isOpen ? 'NSE/BSE Live Market Hours (09:15–15:30 IST)' : 'Market Closed · After Market Order (AMO) will queue for 09:15 IST'}
-            className={`inline-flex items-center gap-1 text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full border ${
-              marketSession.isOpen
-                ? 'bg-[#e4f4ec] border-[#b6ccc1] text-[#008261]'
-                : 'bg-amber-50/80 border-amber-200/80 text-amber-800'
-            }`}
-          >
-            {marketSession.isOpen ? (
-              <>
-                <span className="w-1.5 h-1.5 rounded-full bg-[#009973] animate-pulse" />
-                <span>LIVE</span>
-              </>
-            ) : (
-              <>
-                <Moon className="w-2.5 h-2.5" />
-                <span>AMO</span>
-              </>
-            )}
-          </span>
         </div>
 
         {/* Quantity Row with Stepper */}
-        <div className="space-y-1.5">
+        <div className="space-y-2">
           <div className="flex items-center justify-between text-xs">
             <label className="font-semibold text-[#142d36]">Quantity</label>
             {!isBuy ? (
@@ -409,19 +555,19 @@ export default function NeoStoxOrderTicket({
               </span>
             ) : (
               <span className="font-mono text-[11px] text-[#567079]">
-                LTP: <strong className="text-[#142d36]">{curr}{ltp.toFixed(2)}</strong>
+                Value: <strong className="text-[#142d36]">{curr}{orderValue.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</strong>
               </span>
             )}
           </div>
 
-          <div className="flex items-center rounded-lg border border-[#b6ccc1] bg-[#f4f8f6] focus-within:border-[#009973] overflow-hidden">
+          <div className="flex items-center rounded-xl border border-[#b6ccc1] bg-[#fbfdfc] focus-within:border-[#009973] overflow-hidden">
             <button
               type="button"
               onClick={() => {
                 setQty((prev) => Math.max(1, (Number(prev) || 1) - 1));
                 setConfirmStep(false);
               }}
-              className="px-3 py-2 text-sm font-bold text-[#567079] hover:text-[#142d36] hover:bg-[#e7f0ec] transition-colors cursor-pointer"
+              className="px-4 py-2.5 text-base font-bold text-[#567079] hover:text-[#142d36] hover:bg-[#eaf2ee] transition-colors cursor-pointer"
               aria-label="Decrease quantity"
             >
               −
@@ -435,7 +581,7 @@ export default function NeoStoxOrderTicket({
                 setQty(Math.max(1, parseInt(e.target.value || '1', 10) || 1));
                 setConfirmStep(false);
               }}
-              className="w-full py-2 text-center bg-transparent focus:outline-none font-mono text-sm font-bold text-[#142d36]"
+              className="w-full py-2.5 text-center bg-transparent focus:outline-none font-mono text-base font-bold text-[#142d36]"
             />
             <button
               type="button"
@@ -443,7 +589,7 @@ export default function NeoStoxOrderTicket({
                 setQty((prev) => Math.max(1, (Number(prev) || 0) + 1));
                 setConfirmStep(false);
               }}
-              className="px-3 py-2 text-sm font-bold text-[#567079] hover:text-[#142d36] hover:bg-[#e7f0ec] transition-colors cursor-pointer"
+              className="px-4 py-2.5 text-base font-bold text-[#567079] hover:text-[#142d36] hover:bg-[#eaf2ee] transition-colors cursor-pointer"
               aria-label="Increase quantity"
             >
               +
@@ -459,7 +605,7 @@ export default function NeoStoxOrderTicket({
                   setQty((prev) => Math.max(1, (Number(prev) || 0) + inc));
                   setConfirmStep(false);
                 }}
-                className="flex-1 py-1 rounded-md border border-[#c2d6cc] bg-[#eaf2ee] hover:bg-[#dfebe5] text-[11px] font-mono font-semibold text-[#142d36] transition-colors cursor-pointer"
+                className="flex-1 py-1.5 rounded-lg border border-[#c2d6cc] bg-[#eaf2ee] hover:bg-[#dfebe5] text-[11px] font-mono font-semibold text-[#142d36] transition-colors cursor-pointer"
               >
                 +{inc}
               </button>
@@ -471,7 +617,7 @@ export default function NeoStoxOrderTicket({
                   setQty(availableShares);
                   setConfirmStep(false);
                 }}
-                className="px-2.5 py-1 rounded-md border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[11px] font-mono font-bold text-rose-700 cursor-pointer"
+                className="px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[11px] font-mono font-bold text-rose-700 cursor-pointer"
               >
                 MAX
               </button>
@@ -487,7 +633,7 @@ export default function NeoStoxOrderTicket({
               {orderType === 'MARKET' ? 'At Market Price' : orderType}
             </span>
           </div>
-          <div className="grid grid-cols-4 gap-1">
+          <div className="grid grid-cols-4 gap-1.5">
             {['MARKET', 'LIMIT', 'SL', 'SL-M'].map((t) => (
               <button
                 key={t}
@@ -496,12 +642,12 @@ export default function NeoStoxOrderTicket({
                   setOrderType(t);
                   setConfirmStep(false);
                 }}
-                className={`py-1.5 rounded-lg border text-[10px] font-bold transition-colors cursor-pointer ${
+                className={`py-1.5 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer ${
                   orderType === t
                     ? isBuy
                       ? 'border-[#009973] bg-[#e4f4ec] text-[#008261]'
                       : 'border-[#dc2626] bg-rose-50 text-rose-700'
-                    : 'border-[#c2d6cc] bg-transparent text-[#567079] hover:text-[#142d36] hover:bg-[#eaf2ee]'
+                    : 'border-[#c2d6cc] bg-[#fbfdfc] text-[#567079] hover:text-[#142d36] hover:bg-[#eaf2ee]'
                 }`}
               >
                 {t}
@@ -781,6 +927,28 @@ export default function NeoStoxOrderTicket({
             </span>
           </button>
         )}
+        </div>
+
+        {/* Mobile-Only Brand Trust Footer (Fills lower viewport cleanly) */}
+        <div className="sm:hidden pt-3 border-t border-[#c2d6cc] space-y-2.5 text-center">
+          <div className="flex items-center justify-center gap-2 flex-wrap text-[10px] font-mono font-semibold text-[#567079]">
+            <span className="px-2.5 py-1 rounded-full bg-[#eaf2ee] border border-[#c2d6cc]">
+              Virtual Cash
+            </span>
+            <span className="px-2.5 py-1 rounded-full bg-[#eaf2ee] border border-[#c2d6cc]">
+              Zero Real Risk
+            </span>
+            <span className="px-2.5 py-1 rounded-full bg-[#eaf2ee] border border-[#c2d6cc]">
+              Instant Paper Fill
+            </span>
+          </div>
+          <div
+            className="text-xl tracking-wide text-[#009973]/40 select-none leading-none"
+            style={{ fontFamily: "'Pacifico', cursive" }}
+          >
+            ProfitSheets
+          </div>
+        </div>
       </div>
     </form>
   );

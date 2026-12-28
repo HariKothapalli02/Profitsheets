@@ -152,20 +152,19 @@
   box-shadow: 2px 0 4px -2px rgba(0, 0, 0, 0.08);
 }
 
-/* Custom Financial UI Scrollbar — Soft Mint Palette */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+/* Hide visible scrollbars globally while preserving smooth native scrolling */
+html,
+body,
+* {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
-::-webkit-scrollbar-track {
-  background: #eaf1ed;
-}
-::-webkit-scrollbar-thumb {
-  background: #bfd3ca;
-  border-radius: 9999px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #009973;
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+*::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 /* Global Soft Flat-Neumorphic Containerless Theme across every page */

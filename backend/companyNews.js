@@ -1,5 +1,29 @@
 import axios from 'axios';
-import * as cheerio from 'cheerio';
+
+function decodeXmlEntities(str) {
+  return String(str || '')
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_, code) => String.fromCharCode(Number(code)))
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+}
+
+function extractXmlTag(block, tagName) {
+  const regex = new RegExp(`<${tagName}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${tagName}>`, 'i');
+  const match = regex.exec(block);
+  return match ? decodeXmlEntities(match[1]).trim() : '';
+}
+
+function stripHtmlTags(html) {
+  return decodeXmlEntities(String(html || ''))
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 import { fetchBseCorporateAnnouncements } from './bseAnnouncements.js';
 
 const newsCache = new Map(); // cacheKey -> { items, ts }
@@ -175,15 +199,16 @@ async function fetchBingNewsRss(query, mkt, sym, isUS) {
       timeout: 5000
     });
 
-    const $ = cheerio.load(res.data, { xmlMode: true });
+    const xml = String(res.data || '');
     const items = [];
+    const itemMatches = xml.match(/<item\b[\s\S]*?<\/item>/gi) || [];
 
-    $('item').slice(0, 18).each((idx, el) => {
-      const title = $(el).find('title').text().trim();
-      const pubDate = $(el).find('pubDate').text().trim();
-      const rawDesc = $(el).find('description').text().trim();
-      const rawLink = $(el).find('link').text().trim();
-      const xmlSource = $(el).find('News\\:Source, source').text().trim();
+    itemMatches.slice(0, 18).forEach((block, idx) => {
+      const title = extractXmlTag(block, 'title');
+      const pubDate = extractXmlTag(block, 'pubDate');
+      const rawDesc = extractXmlTag(block, 'description');
+      const rawLink = extractXmlTag(block, 'link');
+      const xmlSource = extractXmlTag(block, 'News:Source') || extractXmlTag(block, 'source');
 
       if (!title || !rawLink) return;
 
@@ -203,8 +228,7 @@ async function fetchBingNewsRss(query, mkt, sym, isUS) {
         } catch (_) {}
       }
 
-      const $desc = cheerio.load(rawDesc || '');
-      const cleanDesc = $desc.text().trim();
+      const cleanDesc = stripHtmlTags(rawDesc);
 
       items.push({
         id: `news_${sym}_bing_${idx}`,
