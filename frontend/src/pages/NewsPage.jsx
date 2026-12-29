@@ -250,7 +250,7 @@ export default function NewsPage() {
           </article>
         )}
 
-        <GoogleAdSlot variant="billboard" adSlot="2451942518" slotLabel="Article Sponsor" />
+        <GoogleAdSlot key={`article-ad-${id}`} variant="billboard" adSlot="2451942518" slotLabel="Article Sponsor" />
 
         {/* More Stories */}
         {otherNews.length > 0 && (
@@ -544,7 +544,7 @@ export default function NewsPage() {
           )}
 
           {/* Mid-page News Sponsor */}
-          <GoogleAdSlot variant="rectangle" adSlot="6303077718" slotLabel="News Desk Sponsor" />
+          <GoogleAdSlot key={`news-mid-${selectedCategory}`} variant="billboard" adSlot="6303077718" slotLabel="News Desk Sponsor" />
 
           {/* REMAINING BRIEFINGS: HAIRLINE GRID OR COMPACT LIST */}
           {gridArticles.length > 0 && (
@@ -659,7 +659,7 @@ export default function NewsPage() {
         </div>
       )}
 
-      <GoogleAdSlot variant="billboard" adSlot="2451942518" slotLabel="News Feed Sponsor" />
+      <GoogleAdSlot key={`news-bot-${selectedCategory}`} variant="billboard" adSlot="2451942518" slotLabel="News Feed Sponsor" />
     </div>
   );
 }
