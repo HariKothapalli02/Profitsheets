@@ -237,13 +237,38 @@ export function MarketChart({
     [domLo, domHi]
   );
 
+  const spansMultipleDays = React.useMemo(() => {
+    if (view.length < 2) return false;
+    const a = new Date(view[0].t);
+    const b = new Date(view[view.length - 1].t);
+    return (
+      a.getFullYear() !== b.getFullYear() ||
+      a.getMonth() !== b.getMonth() ||
+      a.getDate() !== b.getDate()
+    );
+  }, [view]);
+
+  const formatAxisTime = React.useCallback(
+    (ts, forHover = false) => {
+      if (!isIntraday) return DATE_SHORT.format(ts);
+      if (spansMultipleDays) {
+        return forHover
+          ? `${DATE_SHORT.format(ts)}, ${TIME_SHORT.format(ts)}`
+          : `${DATE_SHORT.format(ts)} ${TIME_SHORT.format(ts)}`;
+      }
+      return TIME_SHORT.format(ts);
+    },
+    [isIntraday, spansMultipleDays]
+  );
+
   const timeTicks = React.useMemo(() => {
     if (!n) return [];
-    const want = Math.max(2, Math.min(6, Math.floor(plotW / 96)));
+    const minSpacing = isIntraday && spansMultipleDays ? 118 : 96;
+    const want = Math.max(2, Math.min(6, Math.floor(plotW / minSpacing)));
     const gap = Math.max(1, Math.floor((n - 1) / (want - 1 || 1)));
     const out = [];
     for (let i = 0; i < n; i += gap) out.push(i);
-    const minGap = 62;
+    const minGap = isIntraday && spansMultipleDays ? 86 : 62;
     const xOf = (i) => plotX0 + (plotW / Math.max(n, 1)) * (i + 0.5);
     if (out[out.length - 1] !== n - 1) {
       while (out.length && xOf(n - 1) - xOf(out[out.length - 1]) < minGap) {
@@ -252,7 +277,7 @@ export function MarketChart({
       out.push(n - 1);
     }
     return out;
-  }, [n, plotW, plotX0]);
+  }, [n, plotW, plotX0, isIntraday, spansMultipleDays]);
 
   const uid = React.useId().replace(/:/g, '');
   const ready = width > 0 && n > 0;
@@ -498,18 +523,19 @@ export function MarketChart({
                 {timeTicks.map((i) => {
                   const candle = view[i];
                   if (!candle) return null;
-                  const x = Math.max(plotX0 + 14, Math.min(plotX1 - 14, cx(i)));
+                  const pad = isIntraday && spansMultipleDays ? 38 : 18;
+                  const x = Math.max(plotX0 + pad, Math.min(plotX1 - pad, cx(i)));
                   return (
                     <text
                       key={i}
                       x={x}
                       y={innerBottom + 14}
                       textAnchor="middle"
-                      fontSize={12}
+                      fontSize={isMobile ? 10 : 11}
                       fill="currentColor"
                       className="tabular-nums"
                     >
-                      {(isIntraday ? TIME_SHORT : DATE_SHORT).format(candle.t)}
+                      {formatAxisTime(candle.t, false)}
                     </text>
                   );
                 })}
@@ -817,32 +843,38 @@ export function MarketChart({
                     </>
                   ) : null}
 
-                  <g
-                    transform={`translate(${Math.max(
-                      plotX0 + 28,
-                      Math.min(plotX1 - 28, cx(hoverIndex))
-                    )}, ${innerBottom + 4})`}
-                  >
-                    <rect
-                      x={-27}
-                      y={0}
-                      width={54}
-                      height={16}
-                      rx={4}
-                      className="fill-neutral-900"
-                    />
-                    <text
-                      x={0}
-                      y={8.5}
-                      textAnchor="middle"
-                      dominantBaseline="middle"
-                      fontSize={10}
-                      fontWeight={600}
-                      className="fill-white font-mono tabular-nums"
-                    >
-                      {(isIntraday ? TIME_SHORT : DATE_SHORT).format(view[hoverIndex].t)}
-                    </text>
-                  </g>
+                  {(() => {
+                    const pillW = isIntraday && spansMultipleDays ? 96 : 56;
+                    const halfPill = pillW / 2;
+                    return (
+                      <g
+                        transform={`translate(${Math.max(
+                          plotX0 + halfPill,
+                          Math.min(plotX1 - halfPill, cx(hoverIndex))
+                        )}, ${innerBottom + 4})`}
+                      >
+                        <rect
+                          x={-halfPill}
+                          y={0}
+                          width={pillW}
+                          height={16}
+                          rx={4}
+                          className="fill-neutral-900"
+                        />
+                        <text
+                          x={0}
+                          y={8.5}
+                          textAnchor="middle"
+                          dominantBaseline="middle"
+                          fontSize={10}
+                          fontWeight={600}
+                          className="fill-white font-mono tabular-nums"
+                        >
+                          {formatAxisTime(view[hoverIndex].t, true)}
+                        </text>
+                      </g>
+                    );
+                  })()}
 
                   <circle
                     cx={cx(hoverIndex)}

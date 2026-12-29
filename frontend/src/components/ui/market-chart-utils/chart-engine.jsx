@@ -11,7 +11,7 @@ export const DAY_MS = 86_400_000;
 export const MORPH_SAMPLES = 96;
 
 export const MARKET_RANGES = [
-  { label: '5M', bars: null, intraday: true },
+  { label: '30M', bars: null, intraday: true },
   { label: '1H', bars: null, intraday: true },
   { label: '1D', bars: null, intraday: true },
   { label: '1M', bars: 22 },

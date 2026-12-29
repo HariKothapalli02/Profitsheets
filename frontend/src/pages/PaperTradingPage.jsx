@@ -95,7 +95,7 @@ export default function PaperTradingPage() {
   const [activeStock, setActiveStock] = useState(null);
   const [chartCandles, setChartCandles] = useState([]);
   const [chartStatus, setChartStatus] = useState('loading');
-  const [activeTf, setActiveTf] = useState('5M');
+  const [activeTf, setActiveTf] = useState('1D');
   const [showGraph, setShowGraph] = useState(true);
   const candleReqIdRef = useRef(0);
   const activeSymbolRef = useRef('');
@@ -230,16 +230,16 @@ export default function PaperTradingPage() {
   }, [paperSearch]);
 
   // Fetch candles for active chart (with stale-response race guard)
-  const fetchActiveCandles = useCallback(async (sym, tf = '5M', options = {}) => {
+  const fetchActiveCandles = useCallback(async (sym, tf = '1D', options = {}) => {
     if (!sym) return;
     const { silent = false } = options || {};
     const targetSym = String(sym).trim().toUpperCase();
-    const cleanTf = String(tf || '5M').toUpperCase();
+    const cleanTf = String(tf || '1D').toUpperCase();
     if (!silent) {
       setActiveTf(cleanTf);
       setChartStatus('loading');
     }
-    const apiTf = ['5M', '1H', '1D'].includes(cleanTf) ? cleanTf : '3Y';
+    const apiTf = ['30M', '5M', '1H', '1D'].includes(cleanTf) ? cleanTf : '3Y';
     const reqId = ++candleReqIdRef.current;
     try {
       const res = await axios.get(
@@ -378,7 +378,7 @@ export default function PaperTradingPage() {
         if (prev) return prev;
         const first = stocks[0];
         if (first) {
-          fetchActiveCandles(first.symbol, '5M');
+          fetchActiveCandles(first.symbol, '1D');
           return first;
         }
         return null;
@@ -1182,7 +1182,7 @@ export default function PaperTradingPage() {
                         symbol={activeStock.symbol}
                         name={activeStock.name}
                         currencySymbol={activeCurrSym}
-                        defaultRange="5M"
+                        defaultRange="1D"
                         onRangeChange={(nextTf) => fetchActiveCandles(activeStock.symbol, nextTf)}
                         live={true}
                         status={chartStatus}

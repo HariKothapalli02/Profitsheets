@@ -31,6 +31,7 @@ import {
   isSymbolInWatchlist
 } from '../utils/watchlist';
 import OrderExecutionModal from '../components/OrderExecutionModal';
+import NeoStoxOrderTicket from '../components/paper/NeoStoxOrderTicket';
 import AuthRequiredModal from '../components/AuthRequiredModal';
 import MarketChart from '../components/ui/market-chart';
 import MarketSnapshotCard from '../components/ui/market-snapshot';
@@ -72,6 +73,41 @@ export default function CompanyPage() {
   // Trade execution modal state
   const [isOrderModalOpen, setIsOrderModalOpen] = useState(false);
   const [orderModalAction, setOrderModalAction] = useState('BUY');
+  const [paperHeldShares, setPaperHeldShares] = useState(0);
+
+  // Sync user's held virtual paper shares for this symbol when opening paper order ticket
+  useEffect(() => {
+    if (!isPaperMode || !isOrderModalOpen || !token) return;
+    let active = true;
+    axios
+      .get('/api/user/orders', { params: { limit: 250 } })
+      .then((res) => {
+        if (!active) return;
+        const orders = Array.isArray(res.data?.orders) ? res.data.orders : [];
+        const targetSym = currentSymbol.toUpperCase();
+        let qty = 0;
+        orders
+          .filter((o) => {
+            const isVirt = Boolean(
+              o.isDemo ||
+              (o.broker && /demo|virtual/i.test(String(o.broker)))
+            );
+            return isVirt && String(o.symbol || '').toUpperCase() === targetSym && (o.status === 'COMPLETE' || o.status === 'EXECUTED');
+          })
+          .sort((a, b) => new Date(a.timestamp || a.createdAt || 0) - new Date(b.timestamp || b.createdAt || 0))
+          .forEach((o) => {
+            const filled = Number(o.filledQuantity || o.quantity || 0);
+            if (filled <= 0) return;
+            if (o.action === 'BUY') qty += filled;
+            else if (o.action === 'SELL') qty = Math.max(0, qty - filled);
+          });
+        setPaperHeldShares(qty);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isPaperMode, isOrderModalOpen, token, currentSymbol]);
 
   // Toast feedback state
   const [toast, setToast] = useState(null);
@@ -120,7 +156,7 @@ export default function CompanyPage() {
     const targetSymbol = currentSymbol;
     const cleanTf = String(tf || activeChartTfRef.current || '3Y').toUpperCase();
     activeChartTfRef.current = cleanTf;
-    const apiTf = ['5M', '1H', '1D'].includes(cleanTf) ? cleanTf : '3Y';
+    const apiTf = ['30M', '5M', '1H', '1D'].includes(cleanTf) ? cleanTf : '3Y';
     const reqId = ++candleReqIdRef.current;
     if (!silent) setChartStatus('loading');
     try {
@@ -1647,18 +1683,45 @@ export default function CompanyPage() {
         action={authAction}
       />
 
-      {/* Order Execution Modal (Paper Trading Only from Paper Trade, otherwise Zerodha Kite Only) */}
-      <OrderExecutionModal
-        isOpen={isOrderModalOpen}
-        onClose={() => setIsOrderModalOpen(false)}
-        stock={data}
-        initialAction={orderModalAction}
-        paperOnly={isPaperMode}
-        kiteOnly={!isPaperMode}
-        onTradeComplete={() => {
-          fetchCurrentUser();
-        }}
-      />
+      {/* Unified Paper Trading Order Ticket (?mode=paper) OR Zerodha Kite Order Execution Modal */}
+      {isPaperMode ? (
+        isOrderModalOpen && typeof document !== 'undefined' && createPortal(
+          <div
+            className="fixed inset-0 z-[9999] bg-[#f4f8f6] sm:bg-[#0d1f26]/55 sm:backdrop-blur-[4px] sm:flex sm:items-center sm:justify-center sm:p-4 overflow-y-auto"
+            onClick={() => setIsOrderModalOpen(false)}
+          >
+            <div
+              className="relative w-full min-h-[100dvh] sm:min-h-0 sm:max-w-[440px] sm:my-auto animate-in fade-in sm:zoom-in-95 duration-200"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <NeoStoxOrderTicket
+                stock={data}
+                walletBalance={Number(user?.walletBalance ?? 0)}
+                availableShares={paperHeldShares}
+                initialSide={orderModalAction}
+                onClose={() => setIsOrderModalOpen(false)}
+                onOrderSuccess={() => {
+                  setIsOrderModalOpen(false);
+                  fetchCurrentUser();
+                }}
+              />
+            </div>
+          </div>,
+          document.body
+        )
+      ) : (
+        <OrderExecutionModal
+          isOpen={isOrderModalOpen}
+          onClose={() => setIsOrderModalOpen(false)}
+          stock={data}
+          initialAction={orderModalAction}
+          paperOnly={false}
+          kiteOnly={true}
+          onTradeComplete={() => {
+            fetchCurrentUser();
+          }}
+        />
+      )}
 
       {/* Floating Origin UI Toast Feedback */}
       {toast && (

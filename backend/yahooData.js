@@ -434,7 +434,7 @@ export async function fetchLiveCandles(symbol, timeframe = '1M', options = {}) {
   const cached = cache.candles.get(cacheKey);
   const effectiveCandleTtl = forceFresh
     ? 8 * 1000
-    : ['5M', '1H', '1D'].includes(String(timeframe || '').toUpperCase())
+    : ['30M', '5M', '1H', '1D'].includes(String(timeframe || '').toUpperCase())
     ? INTRADAY_CANDLE_TTL
     : CANDLE_TTL;
   if (cached) {
@@ -471,15 +471,15 @@ async function _fetchLiveCandlesInternal(symbol, cleanSym, timeframe, cacheKey) 
   let range = '3y';
 
   const tf = (timeframe || '').toUpperCase();
-  if (tf === '5M') {
-    interval = '5m';
+  if (tf === '30M' || tf === '5M') {
+    interval = '1m';
     range = '1d';
   } else if (tf === '1H') {
-    interval = '60m';
-    range = '1mo';
+    interval = '1m';
+    range = '1d';
   } else if (tf === '1D') {
-    interval = '15m';
-    range = '5d';
+    interval = '5m';
+    range = '1d';
   } else if (tf === '1W') {
     interval = '15m';
     range = '5d';
@@ -542,8 +542,18 @@ async function _fetchLiveCandlesInternal(symbol, cleanSym, timeframe, cacheKey) 
         }
         if (candles.length > 0) {
           candles.sort((a, b) => a.time - b.time);
-          cache.candles.set(cacheKey, { data: candles, ts: Date.now(), isSynthetic: false });
-          return candles;
+          let finalCandles = candles;
+          if (tf === '30M' || tf === '5M') {
+            const lastTs = candles[candles.length - 1].time;
+            const sliced = candles.filter((c) => c.time >= lastTs - 30 * 60);
+            finalCandles = sliced.length >= 10 ? sliced : candles.slice(-30);
+          } else if (tf === '1H') {
+            const lastTs = candles[candles.length - 1].time;
+            const sliced = candles.filter((c) => c.time >= lastTs - 60 * 60);
+            finalCandles = sliced.length >= 2 ? sliced : candles.slice(-60);
+          }
+          cache.candles.set(cacheKey, { data: finalCandles, ts: Date.now(), isSynthetic: false });
+          return finalCandles;
         }
       }
     } catch (err) {
