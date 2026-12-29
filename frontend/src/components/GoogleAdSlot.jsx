@@ -110,6 +110,8 @@ export default function GoogleAdSlot({
         setAdStatus('filled');
       } else if (status === 'unfilled') {
         setAdStatus('unfilled');
+      } else if (insEl.querySelector('iframe')) {
+        setAdStatus('filled');
       }
     };
 
@@ -118,7 +120,12 @@ export default function GoogleAdSlot({
         ? new MutationObserver(syncStatus)
         : null;
     if (observer) {
-      observer.observe(insEl, { attributes: true, attributeFilter: ['data-ad-status'] });
+      observer.observe(insEl, {
+        attributes: true,
+        attributeFilter: ['data-ad-status'],
+        childList: true,
+        subtree: true,
+      });
     }
 
     // Wait for layout paint so AdSense always sees full desktop/mobile width (prevents availableWidth=0)
@@ -155,19 +162,13 @@ export default function GoogleAdSlot({
   }, [hasLiveAdSense, resolvedClient, effectiveSlot, variant]);
 
   // 1. Live Google AdSense unit:
-  //    - Visible in normal flow while pending (so Google ActiveView & responsive sizing see full width & fill fast)
-  //    - Collapses cleanly to null if Google returns data-ad-status="unfilled" (zero empty gaps)
+  //    - Always visible in normal flow (never max-h-0 / opacity-0!) so Google ActiveView & responsive sizing fill at maximum rate
+  //    - Collapses cleanly to null if Google explicitly returns data-ad-status="unfilled" (zero empty gaps)
   if (hasLiveAdSense) {
     if (adStatus === 'unfilled') return null;
     const isFilled = adStatus === 'filled';
     return (
-      <div
-        className={
-          isFilled
-            ? `block w-full text-center transition-opacity duration-200 opacity-100 ${className}`
-            : 'block w-full max-h-0 overflow-hidden opacity-0 pointer-events-none m-0 p-0'
-        }
-      >
+      <div className={`block w-full text-center ${isFilled ? className : ''}`}>
         {isFilled && (
           <span className="block text-[10px] font-mono uppercase tracking-widest text-neutral-400 mb-1 select-none">
             Advertisement
