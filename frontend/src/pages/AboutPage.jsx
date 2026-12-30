@@ -44,7 +44,7 @@ export default function AboutPage() {
             <ArrowRight className="w-4 h-4 ml-1.5" />
           </Link>
           <Link
-            to="/orders"
+            to="/paper-trading"
             className="inline-flex items-center px-5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs sm:text-sm font-semibold hover:bg-slate-50 transition-colors shadow-2xs"
           >
             Try Virtual Demo Trading

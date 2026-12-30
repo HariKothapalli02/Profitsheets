@@ -321,7 +321,7 @@ async function _fetchLiveQuoteInternal(symbol, cleanSym) {
 
       if (result && result.meta && (result.meta.regularMarketPrice || result.meta.chartPreviousClose)) {
         const meta = result.meta;
-        const isIndian = cand.endsWith('.NS') || cand.endsWith('.BO') || !['AAPL', 'NVDA', 'MSFT', 'TSLA', 'GOOGL', 'AMZN', 'META'].includes(cleanSym);
+        const isIndian = cand.endsWith('.NS') || cand.endsWith('.BO') || String(meta.currency || '').toUpperCase() === 'INR';
         const price = Number((meta.regularMarketPrice || meta.chartPreviousClose || 0).toFixed(2));
         if (price > 0) {
           const previousClose = Number((meta.chartPreviousClose || meta.previousClose || price).toFixed(2));
@@ -471,14 +471,8 @@ async function _fetchLiveCandlesInternal(symbol, cleanSym, timeframe, cacheKey) 
   let range = '3y';
 
   const tf = (timeframe || '').toUpperCase();
-  if (tf === '30M' || tf === '5M') {
+  if (tf === '30M' || tf === '5M' || tf === '1H' || tf === '1D') {
     interval = '1m';
-    range = '1d';
-  } else if (tf === '1H') {
-    interval = '1m';
-    range = '1d';
-  } else if (tf === '1D') {
-    interval = '5m';
     range = '1d';
   } else if (tf === '1W') {
     interval = '15m';
@@ -542,16 +536,8 @@ async function _fetchLiveCandlesInternal(symbol, cleanSym, timeframe, cacheKey) 
         }
         if (candles.length > 0) {
           candles.sort((a, b) => a.time - b.time);
-          let finalCandles = candles;
-          if (tf === '30M' || tf === '5M') {
-            const lastTs = candles[candles.length - 1].time;
-            const sliced = candles.filter((c) => c.time >= lastTs - 30 * 60);
-            finalCandles = sliced.length >= 10 ? sliced : candles.slice(-30);
-          } else if (tf === '1H') {
-            const lastTs = candles[candles.length - 1].time;
-            const sliced = candles.filter((c) => c.time >= lastTs - 60 * 60);
-            finalCandles = sliced.length >= 2 ? sliced : candles.slice(-60);
-          }
+          // For 1D/1H/30M intraday, return the full day's continuous 1-minute candles so client zoom is 100% seamless
+          const finalCandles = candles;
           cache.candles.set(cacheKey, { data: finalCandles, ts: Date.now(), isSynthetic: false });
           return finalCandles;
         }

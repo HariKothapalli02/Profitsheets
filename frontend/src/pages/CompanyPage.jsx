@@ -253,6 +253,7 @@ export default function CompanyPage() {
     setShowQuickTrade(true);
     setMobileHoverPoint(null);
     setMobilePeriod('3M');
+    activeChartTfRef.current = '3M';
     if (!isValidClientSymbol(currentSymbol)) {
       setNotFound(true);
       setLoading(false);
@@ -716,7 +717,10 @@ export default function CompanyPage() {
                     status={chartStatus}
                     onRetry={fetchCompanyCandles}
                     onHoverPoint={setMobileHoverPoint}
-                    onPeriodChange={setMobilePeriod}
+                    onPeriodChange={(nextTf) => {
+                      setMobilePeriod(nextTf);
+                      fetchCompanyCandles(nextTf === 'All' ? 'ALL' : nextTf);
+                    }}
                   />
                 </div>
 
@@ -729,6 +733,8 @@ export default function CompanyPage() {
                     currencySymbol={currencySymbol}
                     defaultRange="3M"
                     onRangeChange={(nextTf) => fetchCompanyCandles(nextTf)}
+                    fallbackPrice={data.currentPrice}
+                    fallbackChangePct={data.changePercent}
                     live={true}
                     status={chartStatus}
                     onRetry={() => fetchCompanyCandles()}

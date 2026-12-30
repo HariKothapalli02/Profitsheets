@@ -82,7 +82,7 @@ const STOP_WORDS = new Set([
 function cleanCompanyName(rawName) {
   if (!rawName) return '';
   return rawName
-    .replace(/\b(Limited|Ltd\.?|Inc\.?|Corp\.?|Corporation|PLC|LLC|Pvt\.?|Private)\b/gi, '')
+    .replace(/\b(Limited|Ltd\.?|Lt\.?|Inc\.?|Corp\.?|Corporation|PLC|LLC|Pvt\.?|Private|Serv\.?|Ind\.?)\b/gi, '')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -92,12 +92,7 @@ function escapeRegex(str) {
 }
 
 async function resolveCompanyInfo(sym, providedName = '') {
-  const cleanedProvided = cleanCompanyName(providedName);
-  if (cleanedProvided && cleanedProvided.toUpperCase() !== sym) {
-    nameCache.set(sym, { name: cleanedProvided, isUS: US_STOCKS.has(sym) });
-    return nameCache.get(sym);
-  }
-
+  // 1. Prefer curated canonical company names first (avoids truncated NSE labels like "TATA CONSULTANCY SERV LT")
   if (COMPANY_NAMES[sym]) {
     const info = { name: cleanCompanyName(COMPANY_NAMES[sym]) || COMPANY_NAMES[sym], isUS: US_STOCKS.has(sym) };
     nameCache.set(sym, info);
@@ -106,6 +101,16 @@ async function resolveCompanyInfo(sym, providedName = '') {
 
   const cached = nameCache.get(sym);
   if (cached) return cached;
+
+  const cleanedProvided = cleanCompanyName(providedName);
+  // Skip truncated all-caps NSE shortnames if they look abbreviated (e.g. ending in truncated word) and try Yahoo first
+  const looksTruncatedNse = providedName && providedName === providedName.toUpperCase() && /\b(LT|SERV|IND|FIN|ENT|TECH|PHAR|MTRS|BK|HSG)\b/.test(providedName);
+
+  if (cleanedProvided && cleanedProvided.toUpperCase() !== sym && !looksTruncatedNse) {
+    const info = { name: cleanedProvided, isUS: US_STOCKS.has(sym) };
+    nameCache.set(sym, info);
+    return info;
+  }
 
   const queries = US_STOCKS.has(sym) ? [sym] : [`${sym}.NS`, `${sym}.BO`, sym];
   for (const q of queries) {
@@ -130,7 +135,7 @@ async function resolveCompanyInfo(sym, providedName = '') {
     } catch (_) {}
   }
 
-  const fallback = { name: sym, isUS: US_STOCKS.has(sym) };
+  const fallback = { name: cleanedProvided || sym, isUS: US_STOCKS.has(sym) };
   return fallback;
 }
 
@@ -253,13 +258,108 @@ async function fetchBingNewsRss(query, mkt, sym, isUS) {
   }
 }
 
+async function fetchGoogleNewsRss(query, sym, isUS) {
+  const hl = isUS ? 'en-US' : 'en-IN';
+  const gl = isUS ? 'US' : 'IN';
+  const ceid = isUS ? 'US:en' : 'IN:en';
+  const url = `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=${hl}&gl=${gl}&ceid=${ceid}`;
+  try {
+    const res = await axios.get(url, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+        'Accept': 'application/rss+xml, application/xml, text/xml, */*'
+      },
+      timeout: 5500
+    });
+
+    const xml = String(res.data || '');
+    const items = [];
+    const itemMatches = xml.match(/<item\b[\s\S]*?<\/item>/gi) || [];
+
+    itemMatches.slice(0, 18).forEach((block, idx) => {
+      const rawTitle = extractXmlTag(block, 'title');
+      const pubDate = extractXmlTag(block, 'pubDate');
+      const rawDesc = extractXmlTag(block, 'description');
+      const rawLink = extractXmlTag(block, 'link');
+      const xmlSource = extractXmlTag(block, 'source');
+
+      if (!rawTitle || !rawLink) return;
+
+      // Google News titles often end with " - Source Name"
+      let title = rawTitle;
+      let source = xmlSource || 'Financial Press';
+      const dashIdx = rawTitle.lastIndexOf(' - ');
+      if (dashIdx > 18) {
+        const maybeSource = rawTitle.slice(dashIdx + 3).trim();
+        if (maybeSource.length > 1 && maybeSource.length <= 45) {
+          title = rawTitle.slice(0, dashIdx).trim();
+          if (!xmlSource) source = maybeSource;
+        }
+      }
+
+      const cleanDesc = stripHtmlTags(rawDesc);
+
+      items.push({
+        id: `news_${sym}_gn_${idx}`,
+        title,
+        headline: title,
+        source,
+        url: rawLink,
+        datetime: pubDate ? new Date(pubDate).getTime() : Date.now(),
+        dateStr: pubDate
+          ? new Date(pubDate).toLocaleDateString(isUS ? 'en-US' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+          : 'Recent',
+        summary: cleanDesc.length > 25 && cleanDesc.toLowerCase() !== title.toLowerCase()
+          ? cleanDesc
+          : `${title}. Corporate market coverage from ${source}.`,
+        image: 'https://images.unsplash.com/photo-1590283603385-17ffb3a7f29f?auto=format&fit=crop&w=600&q=80',
+        category: 'Corporate Update'
+      });
+    });
+
+    return items;
+  } catch (err) {
+    console.warn(`[CompanyNews] Google News RSS failed for "${query}":`, err.message);
+    return [];
+  }
+}
+
+async function fetchYahooFinanceNews(query, sym, isUS) {
+  try {
+    const yRes = await axios.get(`https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(query)}&newsCount=15`, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+      },
+      timeout: 4500
+    });
+    const yArticles = yRes.data?.news || [];
+    return yArticles.map((a, idx) => ({
+      id: `news_${sym}_yf_${idx}`,
+      title: a.title,
+      headline: a.title,
+      source: a.publisher || 'Financial Press',
+      url: a.link,
+      datetime: (a.providerPublishTime || 0) * 1000 || Date.now(),
+      dateStr: a.providerPublishTime
+        ? new Date(a.providerPublishTime * 1000).toLocaleDateString(isUS ? 'en-US' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+        : 'Recent',
+      summary: `${a.title}. Verified corporate financial reporting via ${a.publisher || 'Financial Press'}.`,
+      image: a.thumbnail?.resolutions?.[0]?.url || 'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=600&q=80',
+      category: 'Corporate Update'
+    }));
+  } catch (err) {
+    console.warn(`[CompanyNews] Yahoo news failed for ${query}:`, err.message);
+    return [];
+  }
+}
+
 export async function fetchCompanySpecificNews(symbol, providedName = '') {
   const sym = (symbol || '').trim().toUpperCase().replace('.NS', '').replace('.BO', '');
   if (!sym) return [];
 
   const cacheKey = `${sym}::${cleanCompanyName(providedName).toUpperCase()}`;
   const cached = newsCache.get(cacheKey);
-  if (cached && (Date.now() - cached.ts < CACHE_TTL)) {
+  if (cached && Array.isArray(cached.items) && cached.items.length > 0 && (Date.now() - cached.ts < CACHE_TTL)) {
     return cached.items;
   }
 
@@ -267,48 +367,43 @@ export async function fetchCompanySpecificNews(symbol, providedName = '') {
   const isRelevant = buildRelevanceMatcher(sym, companyName);
   let collected = [];
 
-  // 1. For US stocks, fetch from Yahoo Finance news search first and filter strictly
   if (isUS) {
-    try {
-      const yRes = await axios.get(`https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(sym)}&newsCount=15`, {
-        headers: {
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
-        },
-        timeout: 4500
-      });
-      const yArticles = yRes.data?.news || [];
-      const yahooItems = yArticles.map((a, idx) => ({
-        id: `news_${sym}_yf_${idx}`,
-        title: a.title,
-        headline: a.title,
-        source: a.publisher || 'Financial Press',
-        url: a.link,
-        datetime: (a.providerPublishTime || 0) * 1000 || Date.now(),
-        dateStr: a.providerPublishTime
-          ? new Date(a.providerPublishTime * 1000).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })
-          : 'Recent',
-        summary: `${a.title}. Verified corporate financial reporting via ${a.publisher || 'Financial Press'}.`,
-        image: 'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=600&q=80',
-        category: 'Corporate Update'
-      }));
-      collected.push(...yahooItems.filter(isRelevant));
-    } catch (err) {
-      console.warn(`[CompanyNews] Yahoo news failed for ${sym}:`, err.message);
-    }
+    // 1. For US stocks, query Yahoo Finance + Google News RSS in parallel
+    const [yahooItems, googleItems] = await Promise.all([
+      fetchYahooFinanceNews(sym, sym, true),
+      fetchGoogleNewsRss(`${companyName} ${sym} stock`, sym, true)
+    ]);
+    collected.push(...yahooItems.filter(isRelevant), ...googleItems.filter(isRelevant));
 
     if (collected.length < 6) {
       const bingItems = await fetchBingNewsRss(`"${companyName}" stock news`, 'en-US', sym, true);
       collected.push(...bingItems.filter(isRelevant));
     }
   } else {
-    // 2. For Indian stocks, query Bing News RSS using resolved company name + relevance filter
-    const primaryQuery = companyName !== sym ? `"${companyName}" share OR stock news` : `${sym} NSE share news`;
-    const primaryItems = await fetchBingNewsRss(primaryQuery, 'en-IN', sym, false);
-    collected.push(...primaryItems.filter(isRelevant));
+    // 2. For Indian stocks, query Google News RSS + Yahoo Finance (.NS) + Bing News RSS in parallel
+    const googleQuery = companyName !== sym
+      ? `"${companyName}" OR ${sym} stock OR share`
+      : `${sym} NSE stock news`;
+    const bingQuery = companyName !== sym
+      ? `${companyName} share news`
+      : `${sym} NSE share news`;
 
-    if (collected.length < 4 && companyName !== sym) {
-      const secondaryItems = await fetchBingNewsRss(`"${companyName}" news`, 'en-IN', sym, false);
-      collected.push(...secondaryItems.filter(isRelevant));
+    const [googleItems, yahooItems, bingItems] = await Promise.all([
+      fetchGoogleNewsRss(googleQuery, sym, false),
+      fetchYahooFinanceNews(`${sym}.NS`, sym, false),
+      fetchBingNewsRss(bingQuery, 'en-IN', sym, false)
+    ]);
+
+    collected.push(
+      ...googleItems.filter(isRelevant),
+      ...yahooItems.filter(isRelevant),
+      ...bingItems.filter(isRelevant)
+    );
+
+    // Broad fallback query on Google News if strict relevance filtered too many
+    if (collected.length < 4) {
+      const broadItems = await fetchGoogleNewsRss(`${companyName} India`, sym, false);
+      collected.push(...broadItems.filter(isRelevant));
     }
   }
 

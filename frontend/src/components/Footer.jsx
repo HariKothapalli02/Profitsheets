@@ -7,7 +7,7 @@ export default function Footer() {
   const currentYear = new Date().getFullYear();
 
   return (
-    <footer className="shrink-0 w-full bg-[#f9fcfa] border-t border-[#b6ccc1] mt-auto font-sans text-[#142d36] pb-[64px] md:pb-0">
+    <footer className="shrink-0 w-full bg-[#f9fcfa] border-t border-[#b6ccc1] mt-auto font-sans text-[#142d36] pb-[calc(64px+env(safe-area-inset-bottom))] md:pb-0">
       {/* Subtle Script Brand Signature Watermark */}
       <div className="w-full max-w-[1800px] mx-auto px-[clamp(12px,4.5vw,96px)] pt-5 pb-2 flex items-center justify-center md:justify-between gap-4">
         <Link

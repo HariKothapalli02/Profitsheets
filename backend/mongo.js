@@ -19,9 +19,9 @@ const MONGODB_URI = (process.env.MONGODB_URI || '').trim();
 // MONGOOSE SCHEMAS & MODELS
 // -------------------------------------------------------------
 const UserSchema = new mongoose.Schema({
-  id: { type: String, unique: true, index: true },
+  id: { type: String, unique: true },
   name: { type: String, required: true },
-  email: { type: String, required: true, unique: true, lowercase: true, index: true },
+  email: { type: String, required: true, unique: true, lowercase: true },
   mobile: { type: String, sparse: true, index: true },
   password: { type: String, required: true },
   passwordChangedAt: { type: Date },
@@ -29,11 +29,11 @@ const UserSchema = new mongoose.Schema({
   walletBalance: { type: Number, default: 0 },
   paperPlan: { type: String, default: null },
   watchlist: [{ type: String }],
-  createdAt: { type: Date, default: Date.now }
+  createdAt: { type: Date, default: Date.now, index: true }
 });
 
 const OrderSchema = new mongoose.Schema({
-  id: { type: String, unique: true, index: true },
+  id: { type: String, unique: true },
   userId: { type: String, required: true, index: true },
   symbol: { type: String, required: true, uppercase: true },
   action: { type: String, enum: ['BUY', 'SELL'], required: true },
@@ -46,6 +46,7 @@ const OrderSchema = new mongoose.Schema({
   validity: { type: String, default: 'DAY' },
   variety: { type: String, default: 'REGULAR' },
   broker: { type: String, default: 'Zerodha Kite' },
+  isDemo: { type: Boolean, default: false, index: true },
   status: { 
     type: String, 
     enum: ['PENDING', 'COMPLETE', 'EXECUTED', 'REJECTED', 'CANCELLED', 'OPEN'], 
@@ -60,11 +61,12 @@ const OrderSchema = new mongoose.Schema({
   filledQuantity: { type: Number, default: 0 },
   pendingQuantity: { type: Number, default: 0 },
   balanceApplied: { type: Boolean, default: false },
-  timestamp: { type: Date, default: Date.now },
+  timestamp: { type: Date, default: Date.now, index: true },
   updatedAt: { type: Date, default: Date.now }
 });
 OrderSchema.index({ userId: 1, timestamp: -1 });
 OrderSchema.index({ userId: 1, status: 1, timestamp: -1 });
+OrderSchema.index({ userId: 1, symbol: 1, status: 1 });
 
 const SettingSchema = new mongoose.Schema({
   key: { type: String, required: true, unique: true },
@@ -119,6 +121,10 @@ export const RateLimitModel = mongoose.models.RateLimit || mongoose.model('RateL
 
 let isMongoConnected = false;
 let mongoConnectPromise = null;
+function handleMongoDisconnect() {
+  isMongoConnected = false;
+  mongoConnectPromise = null;
+}
 
 // Connect to MongoDB with connection reuse and promise pooling for serverless cold starts
 export async function initMongoDB() {
@@ -130,13 +136,19 @@ export async function initMongoDB() {
     return await mongoConnectPromise;
   }
 
+  if (!MONGODB_URI) {
+    isMongoConnected = false;
+    return false;
+  }
   mongoConnectPromise = (async () => {
     try {
       mongoose.set('strictQuery', false);
+      mongoose.connection.off('disconnected', handleMongoDisconnect);
+      mongoose.connection.on('disconnected', handleMongoDisconnect);
       await mongoose.connect(MONGODB_URI, {
         serverSelectionTimeoutMS: 5000,
-        maxPoolSize: 10,
-        minPoolSize: 2
+        maxPoolSize: process.env.VERCEL ? 5 : 10,
+        minPoolSize: 0
       });
       isMongoConnected = true;
       console.log('[MongoDB] Connected successfully to MongoDB Atlas');
@@ -363,6 +375,7 @@ export const mongoDao = {
 
   createUser: async (userObj) => {
     if (userObj?.id) userByIdCache.set(userObj.id, { data: userObj, ts: Date.now() });
+    allUsersCache = null;
     if (!mongoDao.isConnected()) await initMongoDB();
     if (mongoDao.isConnected()) {
       const u = new UserModel(userObj);
@@ -385,7 +398,9 @@ export const mongoDao = {
       list = await UserModel.find({}, { password: 0 }).sort({ createdAt: -1 }).lean();
     } else {
       const data = readLocal();
-      list = [...(data.users || [])].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+      list = [...(data.users || [])]
+        .map(({ password, ...rest }) => rest)
+        .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
     }
     allUsersCache = { data: list, ts: Date.now() };
     return list;
@@ -448,16 +463,10 @@ export const mongoDao = {
     if (mongoDao.isConnected()) {
       const updated = await UserModel.findOneAndUpdate(
         { id: userId, walletBalance: { $gte: cleanAmount } },
-        { $inc: { walletBalance: -cleanAmount } },
-        { new: true }
+        [{ $set: { walletBalance: { $max: [0, { $round: [{ $subtract: ['$walletBalance', cleanAmount] }, 2] }] } } }],
+        { returnDocument: 'after', updatePipeline: true }
       ).lean();
-      if (!updated) return null;
-      const rounded = Math.max(0, Number(Number(updated.walletBalance || 0).toFixed(2)));
-      if (rounded !== updated.walletBalance) {
-        await UserModel.updateOne({ id: userId }, { $set: { walletBalance: rounded } });
-        updated.walletBalance = rounded;
-      }
-      return updated;
+      return updated || null;
     }
     const data = readLocal();
     const u = data.users.find(usr => usr.id === userId);
@@ -476,16 +485,10 @@ export const mongoDao = {
     if (mongoDao.isConnected()) {
       const updated = await UserModel.findOneAndUpdate(
         { id: userId },
-        { $inc: { walletBalance: cleanAmount } },
-        { new: true }
+        [{ $set: { walletBalance: { $max: [0, { $round: [{ $add: [{ $ifNull: ['$walletBalance', 0] }, cleanAmount] }, 2] }] } } }],
+        { returnDocument: 'after', updatePipeline: true }
       ).lean();
-      if (!updated) return null;
-      const rounded = Math.max(0, Number(Number(updated.walletBalance || 0).toFixed(2)));
-      if (rounded !== updated.walletBalance) {
-        await UserModel.updateOne({ id: userId }, { $set: { walletBalance: rounded } });
-        updated.walletBalance = rounded;
-      }
-      return updated;
+      return updated || null;
     }
     const data = readLocal();
     const u = data.users.find(usr => usr.id === userId);
@@ -500,20 +503,23 @@ export const mongoDao = {
     if (!mongoDao.isConnected()) await initMongoDB();
     if (mongoDao.isConnected()) {
       try {
-        const existing = await RateLimitModel.findOne({ key }).lean();
-        if (!existing || new Date(existing.expiresAt).getTime() <= now) {
-          await RateLimitModel.findOneAndUpdate(
-            { key },
-            { $set: { count: 1, windowStart: new Date(now), expiresAt: new Date(now + windowMs) } },
-            { upsert: true, new: true }
-          );
+        const doc = await RateLimitModel.findOneAndUpdate(
+          { key, expiresAt: { $gt: new Date(now) } },
+          { $inc: { count: 1 } },
+          { new: true }
+        ).lean();
+        if (doc) {
+          if (doc.count > maxAttempts) {
+            const retryAfterSec = Math.max(1, Math.ceil((new Date(doc.expiresAt).getTime() - now) / 1000));
+            return { allowed: false, retryAfterSec };
+          }
           return { allowed: true, retryAfterSec: 0 };
         }
-        if (existing.count >= maxAttempts) {
-          const retryAfterSec = Math.max(1, Math.ceil((new Date(existing.expiresAt).getTime() - now) / 1000));
-          return { allowed: false, retryAfterSec };
-        }
-        await RateLimitModel.updateOne({ key }, { $inc: { count: 1 } });
+        await RateLimitModel.findOneAndUpdate(
+          { key },
+          { $set: { count: 1, windowStart: new Date(now), expiresAt: new Date(now + windowMs) } },
+          { upsert: true, new: true }
+        );
         return { allowed: true, retryAfterSec: 0 };
       } catch (_) {
         return null; // fall back to in-memory limiter if DB hiccups
@@ -622,15 +628,24 @@ export const mongoDao = {
     return list;
   },
 
-  clearOrders: async (userId) => {
+  clearOrders: async (userId, { paperOnly = true } = {}) => {
     ordersCache.delete(userId);
+    allOrdersCache.clear();
     if (!mongoDao.isConnected()) await initMongoDB();
     if (mongoDao.isConnected()) {
-      await OrderModel.deleteMany({ userId });
+      const filter = paperOnly
+        ? { userId, $or: [{ isDemo: true }, { broker: { $regex: /demo|virtual/i } }] }
+        : { userId };
+      await OrderModel.deleteMany(filter);
       return true;
     }
     const data = readLocal();
-    data.trades = (data.trades || []).filter(t => t.userId !== userId);
+    data.trades = (data.trades || []).filter((t) => {
+      if (t.userId !== userId) return true;
+      if (!paperOnly) return false;
+      const isVirt = Boolean(t.isDemo || (t.broker && /demo|virtual/i.test(String(t.broker))));
+      return !isVirt;
+    });
     writeLocal(data);
     return true;
   },
@@ -770,7 +785,8 @@ export const mongoDao = {
       };
     }
 
-    if (isMongoConnected) {
+    if (!mongoDao.isConnected()) await initMongoDB();
+    if (mongoDao.isConnected()) {
       try {
         const cached = await FinancialCacheModel.findOne({ symbol: cleanSym }).lean();
         if (cached && cached.updatedAt && (Date.now() - new Date(cached.updatedAt).getTime() < maxAgeMs)) {
@@ -812,15 +828,17 @@ export const mongoDao = {
       ts: Date.now()
     });
 
-    if (isMongoConnected) {
-      // Persist to MongoDB Atlas in background so API response returns immediately
-      FinancialCacheModel.findOneAndUpdate(
-        { symbol: cleanSym },
-        { data: financialsData, updatedAt: new Date() },
-        { upsert: true, new: true }
-      )
-        .then(() => console.log(`[MongoDB] Cached financials for ${cleanSym} to MongoDB Atlas (TTL: 24h)`))
-        .catch((err) => console.warn(`[MongoDB] Error saving financials cache for ${cleanSym}:`, err.message));
+    if (!mongoDao.isConnected()) await initMongoDB();
+    if (mongoDao.isConnected()) {
+      try {
+        await FinancialCacheModel.findOneAndUpdate(
+          { symbol: cleanSym },
+          { data: financialsData, updatedAt: new Date() },
+          { upsert: true, new: true }
+        );
+      } catch (err) {
+        console.warn(`[MongoDB] Error saving financials cache for ${cleanSym}:`, err.message);
+      }
       return;
     }
 

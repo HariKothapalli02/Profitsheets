@@ -194,35 +194,7 @@ export default function OrdersPage({ onGoToMarkets, modeLock = null }) {
     }
   };
 
-  if (!user) {
-    return (
-      <div className="px-4 sm:px-0 py-8">
-        <div className="bg-white rounded-2xl border border-slate-100 p-8 sm:p-12 text-center max-w-lg mx-auto shadow-sm space-y-4">
-        <div className="w-16 h-16 rounded-3xl bg-violet-50 text-violet-600 flex items-center justify-center mx-auto border border-violet-100">
-          <Layers className="w-8 h-8" />
-        </div>
-        <h3 className="text-xl font-black text-slate-900">Sign In to View Trade Journal</h3>
-        <p className="text-xs text-slate-500 leading-relaxed">
-          Track all your Zerodha Kite executions, buy/sell orders, and portfolio performance in real time with MongoDB persistence.
-        </p>
-        <div className="flex items-center justify-center gap-3 pt-2">
-          <Link
-            to="/login"
-            className="px-6 py-2.5 bg-[#0c324e] hover:bg-[#14466b] text-white text-xs font-bold rounded-xl shadow-md transition-all"
-          >
-            Sign In
-          </Link>
-            <Link
-              to="/signup"
-              className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-md transition-all"
-            >
-              Create Free Account
-            </Link>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  const [orderChartTab, setOrderChartTab] = useState('side'); // 'side' | 'status'
 
   const isOrderVirtual = (o) => Boolean(
     o.isDemo || 
@@ -235,15 +207,28 @@ export default function OrdersPage({ onGoToMarkets, modeLock = null }) {
   const virtualOrdersCount = orders.filter(isOrderVirtual).length;
 
   // Filter orders by mode (Real vs Virtual) first
-  const ordersInSelectedMode = orders.filter(order => {
-    if (modeFilter === 'REAL') return isOrderReal(order);
-    if (modeFilter === 'VIRTUAL') return isOrderVirtual(order);
-    return true;
-  });
+  const ordersInSelectedMode = useMemo(
+    () =>
+      orders.filter((order) => {
+        if (modeFilter === 'REAL') return isOrderReal(order);
+        if (modeFilter === 'VIRTUAL') return isOrderVirtual(order);
+        return true;
+      }),
+    [orders, modeFilter]
+  );
 
-  const completedOrders = ordersInSelectedMode.filter(o => o.status === 'COMPLETE' || o.status === 'EXECUTED');
-  const pendingOrders = ordersInSelectedMode.filter(o => o.status === 'PENDING' || o.status === 'OPEN');
-  const cancelledOrders = ordersInSelectedMode.filter(o => o.status === 'CANCELLED' || o.status === 'REJECTED');
+  const completedOrders = useMemo(
+    () => ordersInSelectedMode.filter((o) => o.status === 'COMPLETE' || o.status === 'EXECUTED'),
+    [ordersInSelectedMode]
+  );
+  const pendingOrders = useMemo(
+    () => ordersInSelectedMode.filter((o) => o.status === 'PENDING' || o.status === 'OPEN'),
+    [ordersInSelectedMode]
+  );
+  const cancelledOrders = useMemo(
+    () => ordersInSelectedMode.filter((o) => o.status === 'CANCELLED' || o.status === 'REJECTED'),
+    [ordersInSelectedMode]
+  );
 
   const filteredOrders = ordersInSelectedMode.filter(order => {
     if (filterTab === 'COMPLETE') return order.status === 'COMPLETE' || order.status === 'EXECUTED';
@@ -259,8 +244,6 @@ export default function OrdersPage({ onGoToMarkets, modeLock = null }) {
   const totalSellVolume = completedOrders
     .filter(o => o.action === 'SELL')
     .reduce((acc, curr) => acc + (curr.total || 0), 0);
-
-  const [orderChartTab, setOrderChartTab] = useState('side'); // 'side' | 'status'
 
   const orderDailyTrend = useMemo(() => {
     const byDay = new Map();
@@ -295,6 +278,36 @@ export default function OrdersPage({ onGoToMarkets, modeLock = null }) {
     ],
     [completedOrders.length, pendingOrders.length, cancelledOrders.length]
   );
+
+  if (!user) {
+    return (
+      <div className="px-4 sm:px-0 py-8">
+        <div className="bg-white rounded-2xl border border-slate-100 p-8 sm:p-12 text-center max-w-lg mx-auto shadow-sm space-y-4">
+        <div className="w-16 h-16 rounded-3xl bg-violet-50 text-violet-600 flex items-center justify-center mx-auto border border-violet-100">
+          <Layers className="w-8 h-8" />
+        </div>
+        <h3 className="text-xl font-black text-slate-900">Sign In to View Trade Journal</h3>
+        <p className="text-xs text-slate-500 leading-relaxed">
+          Track all your Zerodha Kite executions, buy/sell orders, and portfolio performance in real time with MongoDB persistence.
+        </p>
+        <div className="flex items-center justify-center gap-3 pt-2">
+          <Link
+            to="/login"
+            className="px-6 py-2.5 bg-[#0c324e] hover:bg-[#14466b] text-white text-xs font-bold rounded-xl shadow-md transition-all"
+          >
+            Sign In
+          </Link>
+            <Link
+              to="/signup"
+              className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-md transition-all"
+            >
+              Create Free Account
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-3 px-4 sm:px-0 pb-4">

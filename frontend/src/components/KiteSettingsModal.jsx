@@ -12,17 +12,24 @@ export default function KiteSettingsModal() {
 
   useEffect(() => {
     if (isModalOpen) {
+      setInputKey(kiteApiKey || '');
+      setStatusMsg(null);
       document.body.style.overflow = 'hidden';
       document.documentElement.style.overflow = 'hidden';
+      const onKey = (e) => {
+        if (e.key === 'Escape') setIsModalOpen(false);
+      };
+      window.addEventListener('keydown', onKey);
+      return () => {
+        window.removeEventListener('keydown', onKey);
+        document.body.style.overflow = '';
+        document.documentElement.style.overflow = '';
+      };
     } else {
       document.body.style.overflow = '';
       document.documentElement.style.overflow = '';
     }
-    return () => {
-      document.body.style.overflow = '';
-      document.documentElement.style.overflow = '';
-    };
-  }, [isModalOpen]);
+  }, [isModalOpen, kiteApiKey, setIsModalOpen]);
 
   if (!isModalOpen) return null;
 

@@ -452,6 +452,17 @@ export default function OrderExecutionModal({
     }
 
     // 2. Zerodha Kite Demat Broker Flow with Exact Lifecycle Tracking (tag must be max 8 chars for Zerodha)
+    // Validate Kite config & Indian instrument BEFORE creating a DB order (prevents orphaned PENDING orders & frozen UI)
+    const precheckInst = resolveKiteInstrument(stock, exchange);
+    if (!kiteApiKey) {
+      setFeedback({ type: 'error', msg: 'Kite Publisher API Key is not configured.' });
+      return;
+    }
+    if (!precheckInst?.isIndian) {
+      setFeedback({ type: 'error', msg: 'Zerodha Kite only supports Indian NSE/BSE equities.' });
+      return;
+    }
+
     setSubmitting(true);
     const orderTag = ('P' + Date.now().toString(36).slice(-4) + Math.random().toString(36).substring(2, 5)).toUpperCase().slice(0, 8);
 
@@ -479,7 +490,10 @@ export default function OrderExecutionModal({
       if (onTradeComplete) onTradeComplete();
 
       // Step B: Submit order form in the same tab so Kite redirects back cleanly to /orders
-      dispatchKiteBasket(orderTag, '_self');
+      const dispatched = dispatchKiteBasket(orderTag, '_self');
+      if (dispatched === false) {
+        setSubmitting(false);
+      }
     } catch (err) {
       console.error('Kite order save error:', err);
       setFeedback({
@@ -910,7 +924,7 @@ export default function OrderExecutionModal({
                       <button
                         key={amt}
                         type="button"
-                        onClick={() => setQuantity(amt)}
+                        onClick={() => setQuantity((prev) => Math.max(1, (Number(prev) || 0) + amt))}
                         className="px-1.5 py-0.5 rounded text-[10px] font-bold font-mono bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors"
                       >
                         +{amt}
@@ -925,6 +939,7 @@ export default function OrderExecutionModal({
                   </label>
                   <input
                     type="number"
+                    min="0.05"
                     step="0.05"
                     disabled={orderType === 'MARKET'}
                     value={orderType === 'MARKET' ? currentPrice : customPrice}

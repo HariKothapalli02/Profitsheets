@@ -430,7 +430,7 @@ export default function MeniscusTabBar({
   return (
     <div
       ref={dockRef}
-      className={`mn-dock relative w-full max-w-[460px] select-none ${className}`}
+      className={`mn-dock relative w-full max-w-[460px] mx-auto select-none ${className}`}
       style={{
         height,
         touchAction: 'pan-y',

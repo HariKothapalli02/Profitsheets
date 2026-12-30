@@ -17,11 +17,10 @@ import { RoutePageSkeleton } from './components/LoadingAnimations';
 import { prefetchCommonEndpoints } from './utils/apiCache';
 
 import HomePage from './pages/HomePage';
-import OrdersPage from './pages/OrdersPage';
-import AuthPage from './pages/AuthPage';
-import ProfilePage from './pages/ProfilePage';
-import DashboardPage from './pages/DashboardPage';
-import PaperTradingPage from './pages/PaperTradingPage';
+const AuthPage = lazy(() => import('./pages/AuthPage'));
+const ProfilePage = lazy(() => import('./pages/ProfilePage'));
+const DashboardPage = lazy(() => import('./pages/DashboardPage'));
+const PaperTradingPage = lazy(() => import('./pages/PaperTradingPage'));
 const CompanyPage = lazy(() => import('./pages/CompanyPage'));
 const NewsPage = lazy(() => import('./pages/NewsPage'));
 const AboutPage = lazy(() => import('./pages/AboutPage'));
@@ -66,10 +65,10 @@ export default function App() {
   useEffect(() => {
     const warm = () => {
       prefetchCommonEndpoints();
+      if (typeof navigator !== 'undefined' && navigator.connection?.saveData) return;
       import('./pages/CompanyPage').catch(() => {});
+      import('./pages/PaperTradingPage').catch(() => {});
       import('./pages/NewsPage').catch(() => {});
-      import('./pages/AboutPage').catch(() => {});
-      import('./pages/SupportPage').catch(() => {});
     };
     if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
       const id = window.requestIdleCallback(warm, { timeout: 1200 });
@@ -156,25 +155,27 @@ export default function App() {
         />
       )}
       {orderReceipt && typeof document !== 'undefined' && createPortal(
-        <div
-          className="fixed inset-0 z-[10050] backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto no-scrollbar"
-          style={{ backgroundColor: 'rgba(8, 30, 48, 0.84)' }}
-          onClick={() => setOrderReceipt(null)}
-        >
-          <div onClick={(e) => e.stopPropagation()} className="w-full max-w-[460px] flex justify-center">
-            <ReceiptCheckout
-              items={orderReceipt.items}
-              storeName="PROFITSHEETS"
-              orderNumber={orderReceipt.orderNumber}
-              currency={orderReceipt.currency}
-              locale={orderReceipt.locale}
-              stampLabel={orderReceipt.stampLabel}
-              successMessage={orderReceipt.successMessage}
-              initialPaid={true}
-              onClose={() => setOrderReceipt(null)}
-            />
+        <ErrorBoundary resetKey={orderReceipt?.orderNumber || 'receipt'}>
+          <div
+            className="fixed inset-0 z-[10050] backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto no-scrollbar"
+            style={{ backgroundColor: 'rgba(8, 30, 48, 0.84)' }}
+            onClick={() => setOrderReceipt(null)}
+          >
+            <div onClick={(e) => e.stopPropagation()} className="w-full max-w-[460px] flex justify-center">
+              <ReceiptCheckout
+                items={orderReceipt.items}
+                storeName="PROFITSHEETS"
+                orderNumber={orderReceipt.orderNumber}
+                currency={orderReceipt.currency}
+                locale={orderReceipt.locale}
+                stampLabel={orderReceipt.stampLabel}
+                successMessage={orderReceipt.successMessage}
+                initialPaid={true}
+                onClose={() => setOrderReceipt(null)}
+              />
+            </div>
           </div>
-        </div>,
+        </ErrorBoundary>,
         document.body
       )}
       {/* Global Scroll-to-Top Enforcer on all route changes */}
@@ -204,9 +205,9 @@ export default function App() {
             className="py-1 sm:pb-2"
           />
         )}
-        <ErrorBoundary>
+        <ErrorBoundary resetKey={location.pathname}>
           <Suspense fallback={<RoutePageSkeleton />}>
-            <div key={isStandaloneRoute ? 'standalone' : location.pathname} className={isStandaloneRoute ? '' : 'ps-route-transition'}>
+            <div className={isStandaloneRoute ? '' : 'ps-route-transition'}>
             <Routes>
           {/* 1. Root Homepage */}
           <Route path="/" element={<HomePage />} />

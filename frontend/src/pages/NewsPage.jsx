@@ -206,7 +206,18 @@ export default function NewsPage() {
             </Link>
           </div>
         ) : (
-          <article className="max-w-4xl mx-auto space-y-6">
+          <div className="grid grid-cols-1 xl:grid-cols-[200px_minmax(0,1fr)_200px] 2xl:grid-cols-[240px_minmax(0,1fr)_240px] gap-6 items-start">
+            {/* PC Left Sticky Vertical Ad Rail */}
+            <aside className="hidden xl:block sticky top-20">
+              <GoogleAdSlot
+                key={`article-left-${id}`}
+                variant="skyscraper"
+                adSlot="6303077718"
+                slotLabel="Article Left Sponsor"
+              />
+            </aside>
+
+            <article className="max-w-4xl mx-auto w-full space-y-6">
             {/* Editorial Meta & Headline */}
             <div className="space-y-4">
               <div className="flex flex-wrap items-center gap-2.5 text-xs">
@@ -247,7 +258,18 @@ export default function NewsPage() {
             <div className="pt-2 border-t border-[#c2d6cc] text-sm sm:text-base lg:text-[17px] text-[#223d46] leading-[1.85] whitespace-pre-line">
               {article.summary || article.headline}
             </div>
-          </article>
+            </article>
+
+            {/* PC Right Sticky Vertical Ad Rail */}
+            <aside className="hidden xl:block sticky top-20">
+              <GoogleAdSlot
+                key={`article-right-${id}`}
+                variant="skyscraper"
+                adSlot="7506474019"
+                slotLabel="Article Right Sponsor"
+              />
+            </aside>
+          </div>
         )}
 
         <GoogleAdSlot key={`article-ad-${id}`} variant="billboard" adSlot="2451942518" slotLabel="Article Sponsor" />

@@ -28,7 +28,7 @@ export const ANGEL_TOKENS = {
   'SBCL': { token: '513097', exchange: 'BSE', name: 'Shivalik Bimetal Controls Ltd' }
 };
 
-export const ANGEL_API_KEY = process.env.ANGEL_API_KEY || 'o8RqGmQN';
+export const ANGEL_API_KEY = (process.env.ANGEL_API_KEY || '').trim();
 
 // Store daily JWT access token when authenticated
 let angelSession = {
@@ -48,8 +48,10 @@ export function getAngelSession() {
 
 // Fetch live quote using Angel One SmartAPI Market Data endpoint
 export async function fetchAngelMarketQuote(symbol) {
+  if (!ANGEL_API_KEY || !angelSession.jwtToken) return null;
   const sym = (symbol || '').trim().toUpperCase().replace('.NS', '').replace('.BO', '');
-  const info = ANGEL_TOKENS[sym] || { token: '2885', exchange: 'NSE', name: `${sym} Ltd` };
+  const info = ANGEL_TOKENS[sym];
+  if (!info) return null;
 
   // Headers required by Angel One SmartAPI
   const headers = {
@@ -109,8 +111,10 @@ export async function fetchAngelMarketQuote(symbol) {
 
 // Fetch historical candles via Angel One SmartAPI
 export async function fetchAngelCandles(symbol, interval = 'ONE_DAY', fromDate, toDate) {
+  if (!ANGEL_API_KEY || !angelSession.jwtToken) return [];
   const sym = (symbol || '').trim().toUpperCase().replace('.NS', '').replace('.BO', '');
-  const info = ANGEL_TOKENS[sym] || { token: '2885', exchange: 'NSE' };
+  const info = ANGEL_TOKENS[sym];
+  if (!info) return [];
 
   const headers = {
     'Content-Type': 'application/json',
@@ -135,7 +139,7 @@ export async function fetchAngelCandles(symbol, interval = 'ONE_DAY', fromDate, 
         symboltoken: info.token,
         interval: interval, // 'ONE_MINUTE', 'FIFTEEN_MINUTE', 'ONE_DAY'
         fromdate: fromDate || '2025-01-01 09:15',
-        todate: toDate || '2026-11-13 15:30'
+        todate: toDate || `${new Date().toISOString().slice(0, 10)} 15:30`
       },
       { headers, timeout: 5000 }
     );

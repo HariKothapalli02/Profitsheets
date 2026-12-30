@@ -30,7 +30,7 @@ function getUserIdFromToken(token) {
 
 function getScopedStorageKey(userIdOrToken) {
   const uid =
-    userIdOrToken && !String(userIdOrToken).includes('.')
+    userIdOrToken && !isValidAuthToken(userIdOrToken)
       ? userIdOrToken
       : getUserIdFromToken(userIdOrToken);
   return uid ? `${STORAGE_KEY}_${String(uid).trim()}` : `${STORAGE_KEY}_guest`;

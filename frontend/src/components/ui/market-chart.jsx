@@ -25,7 +25,7 @@ import {
   useTweenNumber
 } from './market-chart-utils/chart-engine';
 
-const PAD = { top: 12, right: 64, bottom: 24, left: 12 };
+const PAD = { top: 10, right: 56, bottom: 24, left: 8 };
 const VOLUME_SHARE = 0.2;
 const VOLUME_GAP = 12;
 
@@ -48,6 +48,8 @@ export function MarketChart({
   externalHoverPoint = null,
   externalRangeLabel = null,
   onRangeChange,
+  fallbackPrice = null,
+  fallbackChangePct = null,
   status = 'ready',
   onRetry
 }) {
@@ -62,7 +64,12 @@ export function MarketChart({
   const [hoverIndex, setHoverIndex] = React.useState(null);
   const [hoverY, setHoverY] = React.useState(null);
   const [flash, setFlash] = React.useState(null);
+  const [zoomWindow, setZoomWindow] = React.useState(null); // { start, end } indices into baseView
+  const [isDragging, setIsDragging] = React.useState(false);
   const prevPriceRef = React.useRef(null);
+  const dragStateRef = React.useRef(null);
+  const wheelStepCooldownRef = React.useRef(0);
+  const chartBoxRef = React.useRef(null);
 
   const series = data && data.length > 0 ? data : [];
   const latestClose = series.length ? series[series.length - 1].close : 0;
@@ -86,21 +93,44 @@ export function MarketChart({
     ranges.find((r) => r.label === activeRangeLabel) ??
     (activeRangeLabel === '1W' ? { label: '1W', bars: 7 } : ranges[ranges.length - 1]);
   const isIntraday = Boolean(range?.intraday);
-  const handleSelectRange = (next) => {
-    setRangeLabel(next);
+  const handleSelectRange = React.useCallback(
+    (next) => {
+      setRangeLabel(next);
+      setHoverIndex(null);
+      setZoomWindow(null);
+      onRangeChange?.(next);
+    },
+    [onRangeChange]
+  );
+
+  // Reset zoom only when switching to a different stock symbol (NOT when stepping timeframes smoothly)
+  React.useEffect(() => {
+    setZoomWindow(null);
     setHoverIndex(null);
-    onRangeChange?.(next);
-  };
-  const view = React.useMemo(() => {
+  }, [symbol]);
+
+  const baseView = React.useMemo(() => {
     const bars = range.bars;
     if (bars == null || bars >= series.length) return series;
     return series.slice(series.length - bars);
   }, [series, range.bars]);
 
+  // Continuous zoom window operates directly over `series` so scrolling between 30M ↔ 1H ↔ 1D (or 1M ↔ ALL) is 100% seamless
+  const view = React.useMemo(() => {
+    if (!zoomWindow || series.length <= 4) return baseView;
+    const maxIdx = series.length - 1;
+    const start = Math.max(0, Math.min(maxIdx - 1, zoomWindow.start));
+    const end = Math.max(start + 2, Math.min(series.length, zoomWindow.end));
+    if (start === 0 && end >= series.length) return series;
+    return series.slice(start, end);
+  }, [series, baseView, zoomWindow]);
+
+  const isZoomed = zoomWindow != null && view.length < series.length;
+
   const n = view.length;
   const isMobile = width > 0 && width < 640;
-  const padLeft = isMobile ? 14 : PAD.left;
-  const padRight = isMobile ? 52 : PAD.right;
+  const padLeft = isMobile ? 8 : PAD.left;
+  const padRight = isMobile ? 48 : PAD.right;
   const w = Math.max(width, 280);
   const h = isMobile ? Math.min(height, 260) : height;
   const plotX0 = padLeft;
@@ -117,11 +147,21 @@ export function MarketChart({
   const volY1 = innerBottom;
   const priceH = Math.max(1, priceY1 - priceY0);
 
-  const step = plotW / Math.max(n, 1);
-  const bodyW = Math.max(1.5, Math.min(step * 0.68, 16));
+  // Pack candles neatly from the left with a professional max pitch (leaving open future-price grid space on the right like TradingView)
+  const usablePlotW = Math.max(40, plotW - (isMobile ? 18 : 42));
+  const maxBarStep = isMobile ? 14 : 18;
+  const step = Math.min(usablePlotW / Math.max(n, 1), maxBarStep);
+  const contentW = Math.min(usablePlotW, step * Math.max(n, 1));
+  const bodyW = Math.max(1.5, Math.min(step * 0.66, 12));
   const cx = React.useCallback(
-    (i) => plotX0 + step * (i + 0.5),
-    [plotX0, step]
+    (i) => {
+      if (variant === 'area') {
+        if (n <= 1) return plotX0 + step * 0.5;
+        return plotX0 + (i / (n - 1)) * Math.max(step, contentW - step * 0.5);
+      }
+      return plotX0 + step * (i + 0.5);
+    },
+    [variant, n, plotX0, step, contentW]
   );
 
   const rawDomain = React.useMemo(() => {
@@ -138,10 +178,8 @@ export function MarketChart({
     return [lo - pad, hi + pad];
   }, [view, n, variant]);
 
-  const [domLo, domHi] = useTween(rawDomain, {
-    duration: 500,
-    enabled: !reduce
-  });
+  // Always auto-fit Y-axis directly to the visible candles so bars never drift off-screen during rapid zoom/pan
+  const [domLo, domHi] = rawDomain;
 
   const priceY = React.useCallback(
     (v) => {
@@ -161,19 +199,16 @@ export function MarketChart({
     [view]
   );
 
-  const closes = React.useMemo(() => view.map((c) => c.close), [view]);
-  const morphed = useTween(
-    React.useMemo(() => resample(closes), [closes]),
-    { duration: 500, enabled: !reduce && variant === 'area' }
-  );
-
   const first = view[0];
   const last = view[n - 1];
   const active = externalHoverPoint ?? (hoverIndex != null ? view[hoverIndex] : null);
   const shown = active ?? last;
+  const effectiveShownClose = shown?.close ?? (Number(fallbackPrice) > 0 ? Number(fallbackPrice) : 0);
   const baseline = first?.close ?? 0;
   const delta = baseline
-    ? (((shown?.close ?? 0) - baseline) / baseline) * 100
+    ? ((effectiveShownClose - baseline) / baseline) * 100
+    : Number.isFinite(Number(fallbackChangePct))
+    ? Number(fallbackChangePct)
     : 0;
   const up = delta >= 0;
   const dirColor = up
@@ -185,7 +220,7 @@ export function MarketChart({
     ? 'var(--spectrum-chart-up)'
     : 'var(--spectrum-chart-down)';
 
-  const displayPrice = useTweenNumber(shown?.close ?? 0, {
+  const displayPrice = useTweenNumber(effectiveShownClose, {
     duration: 280,
     enabled: !reduce && hoverIndex == null
   });
@@ -197,18 +232,162 @@ export function MarketChart({
       const svg = svgRef.current;
       if (!svg) return;
       const box = svg.getBoundingClientRect();
+      if (!(box.width > 0) || !(box.height > 0)) return;
       const x = ((clientX - box.left) / box.width) * w;
       const y = ((clientY - box.top) / box.height) * h;
-      const i = Math.floor((x - plotX0) / step);
+      const i =
+        variant === 'area' && n > 1
+          ? Math.round(((x - plotX0) / Math.max(step, contentW - step * 0.5)) * (n - 1))
+          : Math.floor((x - plotX0) / Math.max(1, step));
       setHoverIndex(Math.max(0, Math.min(n - 1, i)));
       setHoverY(Math.max(priceY0, Math.min(priceY1, y)));
     },
-    [w, h, plotX0, step, n, priceY0, priceY1]
+    [w, h, plotX0, contentW, step, n, variant, priceY0, priceY1]
   );
 
   const clearHover = React.useCallback(() => {
     setHoverIndex(null);
     setHoverY(null);
+    dragStateRef.current = null;
+    setIsDragging(false);
+  }, []);
+
+  // TradingView-style Continuous Mouse Wheel Zoom IN (1-min close-up) & Zoom OUT (ALL)
+  React.useEffect(() => {
+    const el = chartBoxRef.current;
+    if (!el) return;
+
+    const onWheel = (event) => {
+      if (Math.abs(event.deltaY) < 1) return;
+      event.preventDefault();
+      event.stopPropagation();
+
+      const total = series.length;
+      if (total < 2) return;
+
+      const zoomIn = event.deltaY < 0;
+      const minBars = Math.min(total, isIntraday ? 8 : 10);
+
+      // Compute current visible slice inside `series`
+      const defaultStart = range.bars != null && range.bars < total ? total - range.bars : 0;
+      const curStart = zoomWindow ? Math.max(0, Math.min(total - 2, zoomWindow.start)) : defaultStart;
+      const curEnd = zoomWindow ? Math.max(curStart + 2, Math.min(total, zoomWindow.end)) : total;
+      const curLen = Math.max(2, curEnd - curStart);
+
+      const now = Date.now();
+      const box = el.getBoundingClientRect();
+      const relX =
+        box.width > 0
+          ? Math.max(0, Math.min(1, (event.clientX - box.left - plotX0) / Math.max(1, plotW)))
+          : 0.7;
+
+      const intradayIdx = ranges.findIndex((r) => r.label === '1D');
+      const firstDailyIdx = ranges.findIndex((r) => !r.intraday);
+
+      if (zoomIn) {
+        // Crossing from Daily (1M..ALL) into Intraday (1D -> 1m candles) when zoomed all the way into daily bars
+        if (!isIntraday && curLen <= minBars) {
+          if (intradayIdx >= 0 && now - wheelStepCooldownRef.current > 320) {
+            wheelStepCooldownRef.current = now;
+            handleSelectRange(ranges[intradayIdx].label);
+          }
+          return;
+        }
+        if (curLen <= minBars) return;
+
+        const nextLen = Math.max(minBars, Math.floor(curLen * 0.84));
+        const anchorIdx = curStart + relX * curLen;
+        let nextStart = Math.round(anchorIdx - relX * nextLen);
+        let nextEnd = nextStart + nextLen;
+        if (nextStart < 0) {
+          nextStart = 0;
+          nextEnd = nextLen;
+        }
+        if (nextEnd > total) {
+          nextEnd = total;
+          nextStart = Math.max(0, total - nextLen);
+        }
+        setZoomWindow({ start: nextStart, end: nextEnd });
+      } else {
+        // Zoom OUT: expand smoothly across the entire continuous series first
+        if (curLen >= total) {
+          // Crossing from full 1D intraday out into Daily (1M -> 3M -> 6M -> 1Y -> ALL)
+          if (isIntraday && firstDailyIdx >= 0 && now - wheelStepCooldownRef.current > 320) {
+            wheelStepCooldownRef.current = now;
+            handleSelectRange(ranges[firstDailyIdx].label);
+          }
+          return;
+        }
+
+        const nextLen = Math.min(total, Math.ceil(curLen * 1.2));
+        if (nextLen >= total) {
+          setZoomWindow({ start: 0, end: total });
+          return;
+        }
+        const anchorIdx = curStart + relX * curLen;
+        let nextStart = Math.round(anchorIdx - relX * nextLen);
+        let nextEnd = nextStart + nextLen;
+        if (nextStart < 0) {
+          nextStart = 0;
+          nextEnd = nextLen;
+        }
+        if (nextEnd > total) {
+          nextEnd = total;
+          nextStart = Math.max(0, total - nextLen);
+        }
+        setZoomWindow({ start: nextStart, end: nextEnd });
+      }
+    };
+
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [series.length, range.bars, zoomWindow, isIntraday, ranges, plotX0, plotW, handleSelectRange]);
+
+  const handlePointerDown = React.useCallback(
+    (e) => {
+      pointerToIndex(e.clientX, e.clientY);
+      if (isZoomed && zoomWindow) {
+        dragStateRef.current = {
+          startX: e.clientX,
+          origStart: zoomWindow.start,
+          origEnd: zoomWindow.end
+        };
+        setIsDragging(true);
+      }
+    },
+    [pointerToIndex, isZoomed, zoomWindow]
+  );
+
+  const handlePointerMove = React.useCallback(
+    (e) => {
+      if (dragStateRef.current && isZoomed) {
+        const { startX, origStart, origEnd } = dragStateRef.current;
+        const winLen = origEnd - origStart;
+        const deltaPx = e.clientX - startX;
+        const barsPerPx = winLen / Math.max(1, plotW);
+        const shift = Math.round(-deltaPx * barsPerPx);
+        const total = series.length;
+        let nextStart = origStart + shift;
+        let nextEnd = nextStart + winLen;
+        if (nextStart < 0) {
+          nextStart = 0;
+          nextEnd = winLen;
+        }
+        if (nextEnd > total) {
+          nextEnd = total;
+          nextStart = Math.max(0, total - winLen);
+        }
+        setZoomWindow({ start: nextStart, end: nextEnd });
+        return;
+      }
+      pointerToIndex(e.clientX, e.clientY);
+    },
+    [isZoomed, plotW, series.length, pointerToIndex]
+  );
+
+  const handlePointerUp = React.useCallback(() => {
+    dragStateRef.current = null;
+    setIsDragging(false);
   }, []);
 
   const onKeyDown = React.useCallback(
@@ -263,21 +442,22 @@ export function MarketChart({
 
   const timeTicks = React.useMemo(() => {
     if (!n) return [];
-    const minSpacing = isIntraday && spansMultipleDays ? 118 : 96;
-    const want = Math.max(2, Math.min(6, Math.floor(plotW / minSpacing)));
+    const minSpacing = isIntraday && spansMultipleDays ? 118 : 88;
+    const want = Math.max(2, Math.min(6, Math.floor(contentW / minSpacing) + 1));
     const gap = Math.max(1, Math.floor((n - 1) / (want - 1 || 1)));
     const out = [];
     for (let i = 0; i < n; i += gap) out.push(i);
-    const minGap = isIntraday && spansMultipleDays ? 86 : 62;
-    const xOf = (i) => plotX0 + (plotW / Math.max(n, 1)) * (i + 0.5);
+    const minGap = isIntraday && spansMultipleDays ? 86 : 58;
     if (out[out.length - 1] !== n - 1) {
-      while (out.length && xOf(n - 1) - xOf(out[out.length - 1]) < minGap) {
+      while (out.length > 1 && cx(n - 1) - cx(out[out.length - 1]) < minGap) {
         out.pop();
       }
-      out.push(n - 1);
+      if (out.length === 0 || cx(n - 1) - cx(out[out.length - 1]) >= minGap * 0.7) {
+        out.push(n - 1);
+      }
     }
     return out;
-  }, [n, plotW, plotX0, isIntraday, spansMultipleDays]);
+  }, [n, contentW, cx, isIntraday, spansMultipleDays]);
 
   const uid = React.useId().replace(/:/g, '');
   const ready = width > 0 && n > 0;
@@ -421,7 +601,7 @@ export function MarketChart({
             {showRangeSelector ? (
               <RangeSelector
                 ranges={ranges}
-                value={rangeLabel}
+                value={activeRangeLabel}
                 onChange={handleSelectRange}
               />
             ) : null}
@@ -440,24 +620,44 @@ export function MarketChart({
         }}
         onRetry={onRetry}
       >
-        <div className="relative w-full" style={{ height: h }}>
+        <div
+          ref={chartBoxRef}
+          className={cn(
+            'relative w-full',
+            isZoomed ? (isDragging ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-crosshair'
+          )}
+          style={{ height: h }}
+          onDoubleClick={() => setZoomWindow(null)}
+        >
+          {isZoomed && (
+            <button
+              type="button"
+              onClick={() => setZoomWindow(null)}
+              title="Reset chart zoom (or double-click chart)"
+              className="absolute top-1.5 right-[72px] z-20 px-2 py-0.5 rounded-md bg-white/95 hover:bg-[#e3f5ec] border border-[#cde1d8] text-[10px] font-mono font-bold text-[#008261] shadow-xs transition-colors cursor-pointer"
+            >
+              Reset Zoom ({view.length} bars)
+            </button>
+          )}
           {!ready ? null : (
             <svg
               ref={svgRef}
               width={w}
               height={h}
               viewBox={`0 0 ${w} ${h}`}
-              className="block w-full touch-pan-y select-none overflow-hidden"
+              className="block w-full touch-pan-y select-none overflow-hidden focus:outline-none"
               role="img"
-              aria-label={`${symbol} ${name} price chart, ${rangeLabel} range. ${formatMoney(
+              aria-label={`${symbol} ${name} price chart, ${activeRangeLabel} range. ${formatMoney(
                 last?.close ?? 0,
                 false,
                 currencySymbol
               )}, ${formatSignedPct(delta)}.`}
               tabIndex={0}
               onKeyDown={onKeyDown}
-              onPointerMove={(e) => pointerToIndex(e.clientX, e.clientY)}
-              onPointerDown={(e) => pointerToIndex(e.clientX, e.clientY)}
+              onPointerMove={handlePointerMove}
+              onPointerDown={handlePointerDown}
+              onPointerUp={handlePointerUp}
+              onPointerCancel={handlePointerUp}
               onPointerLeave={clearHover}
               onBlur={clearHover}
             >
@@ -488,8 +688,22 @@ export function MarketChart({
                       y1={y}
                       y2={y}
                       stroke="currentColor"
-                      strokeOpacity={0.1}
-                      strokeDasharray="2 5"
+                      strokeOpacity={0.09}
+                    />
+                  );
+                })}
+                {timeTicks.map((i) => {
+                  const x = cx(i);
+                  if (x <= plotX0 + 2 || x >= plotX1 - 2) return null;
+                  return (
+                    <line
+                      key={`v-${i}`}
+                      x1={x}
+                      x2={x}
+                      y1={priceY0}
+                      y2={innerBottom}
+                      stroke="currentColor"
+                      strokeOpacity={0.06}
                     />
                   );
                 })}
@@ -567,9 +781,9 @@ export function MarketChart({
 
               {hoverIndex != null && view[hoverIndex] ? (
                 <rect
-                  x={cx(hoverIndex) - step / 2}
+                  x={cx(hoverIndex) - Math.min(step, 20) / 2}
                   y={priceY0}
-                  width={step}
+                  width={Math.min(step, 20)}
                   height={innerBottom - priceY0}
                   fill="currentColor"
                   opacity={0.05}
@@ -577,39 +791,22 @@ export function MarketChart({
               ) : null}
 
               {variant === 'area' ? (
-                <g key={introKey}>
+                <g>
                   <path
                     d={areaPath}
                     fill={`url(#${uid}-area)`}
-                    style={
-                      reduce
-                        ? undefined
-                        : {
-                            animation: 'spectrum-mc-rise 420ms ease-out both'
-                          }
-                    }
                   />
                   <path
                     d={linePath}
                     fill="none"
                     stroke={dirColor}
                     strokeWidth={2}
-                    strokeLinecap="butt"
-                    strokeLinejoin="miter"
-                    pathLength={1}
-                    style={
-                      reduce
-                        ? undefined
-                        : {
-                            strokeDasharray: 1,
-                            animation:
-                              'spectrum-mc-draw 650ms cubic-bezier(0.22, 1, 0.36, 1) both'
-                          }
-                    }
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
                   />
                 </g>
               ) : (
-                <g key={introKey}>
+                <g>
                   {view.map((candle, i) => {
                     const isUp = candle.close >= candle.open;
                     const color = isUp

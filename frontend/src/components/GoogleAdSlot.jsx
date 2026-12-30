@@ -53,6 +53,12 @@ const VARIANT_CONFIG = {
     desktopFormat: 'fluid',
     mobileFormat: 'fluid',
   },
+  skyscraper: {
+    label: 'Sidebar Vertical Ad',
+    containerClass: 'block w-full max-w-[240px] mx-auto',
+    desktopFormat: 'vertical',
+    mobileFormat: 'auto',
+  },
 };
 
 function ensureAdSenseScript(client) {

@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import axios from 'axios';
 import { fetchWatchlist } from '../utils/watchlist';
+import { invalidateUserApiCache } from '../utils/apiCache';
 
 const DEFAULT_AUTH_CONTEXT = {
   user: null,
@@ -88,6 +89,7 @@ export function AuthProvider({ children }) {
   const logout = useCallback((expired = false) => {
     localStorage.removeItem('ps_token');
     delete axios.defaults.headers.common['Authorization'];
+    invalidateUserApiCache();
     axios.post('/api/auth/logout', {}, { withCredentials: true }).catch(() => {});
     setToken(null);
     setUser(null);
@@ -100,7 +102,10 @@ export function AuthProvider({ children }) {
       setUser(res.data.user);
       setSessionExpired(false);
     } catch (err) {
-      logout(err?.response?.status === 401);
+      const status = err?.response?.status;
+      if (status === 401 || status === 403) {
+        logout(status === 401);
+      }
     } finally {
       setLoading(false);
     }
@@ -126,11 +131,21 @@ export function AuthProvider({ children }) {
 
     const expMs = getTokenExpiryMs(token);
     if (!expMs) return;
-    const msLeft = expMs - Date.now();
-    const timer = window.setTimeout(() => {
-      logout(true);
-    }, Math.max(0, msLeft));
-    return () => window.clearTimeout(timer);
+    let timer = null;
+    const scheduleExpiry = () => {
+      const msLeft = expMs - Date.now();
+      if (msLeft <= 0) {
+        logout(true);
+        return;
+      }
+      // Clamp to 32-bit signed max (~24.85 days) to avoid immediate setTimeout overflow
+      const delay = Math.min(msLeft, 2147483647);
+      timer = window.setTimeout(scheduleExpiry, delay);
+    };
+    scheduleExpiry();
+    return () => {
+      if (timer) window.clearTimeout(timer);
+    };
   }, [token, fetchCurrentUser, logout]);
 
   // Scoped axios request interceptor (attaches auth ONLY to same-origin /api requests) & 401 listener
@@ -181,6 +196,7 @@ export function AuthProvider({ children }) {
 
   const applyAuthSession = (data) => {
     const { token: newToken, user: newUser } = data;
+    invalidateUserApiCache();
     localStorage.setItem('ps_token', newToken);
     delete axios.defaults.headers.common['Authorization'];
     setSessionExpired(false);

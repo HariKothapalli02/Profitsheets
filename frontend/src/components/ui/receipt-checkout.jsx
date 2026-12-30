@@ -90,18 +90,15 @@ function playDotMatrixPrinterSound(durationMs = 1420) {
 }
 
 export function calculateReceipt(items, brokerage = 0, tax = 0) {
-  const valid = (value) => Number.isSafeInteger(value) && value >= 0;
-  if (
-    !items.length ||
-    !valid(brokerage) ||
-    !valid(tax) ||
-    items.some((item) => !valid(item.price) || !Number.isSafeInteger(item.quantity) || item.quantity < 1)
-  ) {
-    throw new Error('Provide at least one item, positive integer quantities, and non-negative integer amounts.');
-  }
-  const subtotal = items.reduce((sum, item) => sum + item.quantity * item.price, 0);
-  const total = subtotal + brokerage + tax;
-  if (!Number.isSafeInteger(total)) throw new Error('Receipt total exceeds the supported range.');
+  const safeList = Array.isArray(items) ? items : [];
+  const safeBrokerage = Number.isFinite(Number(brokerage)) ? Math.max(0, Math.round(Number(brokerage))) : 0;
+  const safeTax = Number.isFinite(Number(tax)) ? Math.max(0, Math.round(Number(tax))) : 0;
+  const subtotal = safeList.reduce((sum, item) => {
+    const qty = Math.max(1, Math.floor(Number(item?.quantity) || 1));
+    const price = Math.max(0, Math.round(Number(item?.price) || 0));
+    return sum + qty * price;
+  }, 0);
+  const total = Math.min(Number.MAX_SAFE_INTEGER, subtotal + safeBrokerage + safeTax);
   return { subtotal, total };
 }
 

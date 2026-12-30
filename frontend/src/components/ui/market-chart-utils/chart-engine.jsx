@@ -11,8 +11,8 @@ export const DAY_MS = 86_400_000;
 export const MORPH_SAMPLES = 96;
 
 export const MARKET_RANGES = [
-  { label: '30M', bars: null, intraday: true },
-  { label: '1H', bars: null, intraday: true },
+  { label: '30M', bars: 30, intraday: true },
+  { label: '1H', bars: 60, intraday: true },
   { label: '1D', bars: null, intraday: true },
   { label: '1M', bars: 22 },
   { label: '3M', bars: 66 },
@@ -199,6 +199,10 @@ export function useTweenNumber(target, { duration = 320, enabled = true } = {}) 
       return;
     }
     let raf = null;
+    if (!enabled || duration <= 0) {
+      setVal(target);
+      return;
+    }
     const start = performance.now();
     const tick = (now) => {
       const t = Math.min(1, (now - start) / duration);
@@ -230,6 +234,10 @@ export function useTween(targetArr, { duration = 520, enabled = true } = {}) {
         ? arrRef.current
         : targetArr;
     let raf = null;
+    if (!enabled || duration <= 0) {
+      setArr(targetArr);
+      return;
+    }
     const start = performance.now();
     const tick = (now) => {
       const t = Math.min(1, (now - start) / duration);

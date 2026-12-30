@@ -201,21 +201,22 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-// Initialize MongoDB on startup & warm core caches in background
-initMongoDB().then(() => {
-  // Warm settings & top market quotes in background for instant first-byte page loads
-  Promise.allSettled([
-    mongoDao.getSetting('homepage_ticker', null),
-    mongoDao.getSetting('homepage_categories', null),
-    mongoDao.getSetting('paper_suggestions', []),
-    mongoDao.getSetting('manual_news', []),
-    fetchLiveQuote('^NSEI'),
-    fetchLiveQuote('^BSESN'),
-    fetchLiveQuote('^NSEBANK'),
-    fetchLiveQuote('^CNXIT'),
-    ...POPULAR_SYMBOLS.slice(0, 10).map((s) => fetchLiveQuote(s.symbol))
-  ]).catch(() => { });
-});
+// Initialize MongoDB on startup (skip heavy background warm-up storm on Vercel Serverless cold starts)
+if (!process.env.VERCEL) {
+  initMongoDB().then(() => {
+    Promise.allSettled([
+      mongoDao.getSetting('homepage_config', null),
+      mongoDao.getSetting('pricing_config', null),
+      mongoDao.getSetting('paper_suggestions', []),
+      mongoDao.getSetting('manual_news', []),
+      fetchLiveQuote('^NSEI'),
+      fetchLiveQuote('^BSESN'),
+      fetchLiveQuote('^NSEBANK'),
+      fetchLiveQuote('^CNXIT'),
+      ...POPULAR_SYMBOLS.slice(0, 10).map((s) => fetchLiveQuote(s.symbol))
+    ]).catch(() => { });
+  });
+}
 
 function sanitizeUser(user) {
   if (!user) return null;
@@ -1623,21 +1624,23 @@ const inFlightCompanyNews = new Map();
 const COMPANY_NEWS_TTL = 5 * 60 * 1000;
 
 app.get('/api/stocks/news', async (req, res) => {
-  const { symbol, name } = req.query;
+  const { symbol, name, refresh } = req.query;
   if (!symbol) return res.status(400).json({ error: 'Symbol is required' });
 
   const key = `${String(symbol).trim().toUpperCase()}_${String(name || '').trim().toUpperCase()}`;
   const cached = companyNewsCache.get(key);
-  if (cached && (Date.now() - cached.ts < COMPANY_NEWS_TTL)) {
+  if (!refresh && cached && Array.isArray(cached.data) && cached.data.length > 0 && (Date.now() - cached.ts < COMPANY_NEWS_TTL)) {
     return res.json(cached.data);
   }
 
   try {
-    let task = inFlightCompanyNews.get(key);
+    let task = !refresh ? inFlightCompanyNews.get(key) : null;
     if (!task) {
       task = fetchCompanySpecificNews(symbol, name)
         .then((articles) => {
-          companyNewsCache.set(key, { data: articles, ts: Date.now() });
+          if (Array.isArray(articles) && articles.length > 0) {
+            companyNewsCache.set(key, { data: articles, ts: Date.now() });
+          }
           return articles;
         })
         .finally(() => {
@@ -1786,7 +1789,7 @@ function withUserOrderLock(userId, task) {
 }
 
 // POST Create new order (Virtual Demo or Zerodha Kite gateway dispatch)
-app.post('/api/user/orders', authenticateToken, async (req, res) => {
+const handleCreateOrder = async (req, res) => {
   return withUserOrderLock(req.user.id, async () => {
   const {
     symbol,
@@ -1861,9 +1864,11 @@ app.post('/api/user/orders', authenticateToken, async (req, res) => {
     if (actionUpper === 'SELL') {
       const userOrders = await mongoDao.getOrders(req.user.id);
       const targetSym = symbol.toUpperCase();
-      let ownedShares = 0;
-      let avgBuyPrice = 0;
-      let openProduct = 'CNC';
+      // Track holdings strictly per (symbol, product) to prevent MIS/CNC cross-product margin exploits
+      const buckets = {
+        MIS: { shares: 0, avgBuyPrice: 0 },
+        CNC: { shares: 0, avgBuyPrice: 0 }
+      };
 
       userOrders
         .filter((o) => {
@@ -1878,26 +1883,34 @@ app.post('/api/user/orders', authenticateToken, async (req, res) => {
           const filled = Number(o.filledQuantity || o.quantity || 0);
           const px = Number(o.executedPrice || o.price || 0);
           if (filled <= 0) return;
+          const prodKey = String(o.product || 'CNC').toUpperCase() === 'MIS' ? 'MIS' : 'CNC';
+          const bucket = buckets[prodKey];
           if (o.action === 'BUY') {
-            const totalCost = ownedShares * avgBuyPrice + filled * px;
-            ownedShares += filled;
-            avgBuyPrice = ownedShares > 0 ? totalCost / ownedShares : 0;
-            openProduct = String(o.product || 'CNC').toUpperCase();
+            const totalCost = bucket.shares * bucket.avgBuyPrice + filled * px;
+            bucket.shares += filled;
+            bucket.avgBuyPrice = bucket.shares > 0 ? totalCost / bucket.shares : 0;
           } else if (o.action === 'SELL') {
-            ownedShares = Math.max(0, ownedShares - filled);
-            if (ownedShares === 0) avgBuyPrice = 0;
+            bucket.shares = Math.max(0, bucket.shares - filled);
+            if (bucket.shares === 0) bucket.avgBuyPrice = 0;
           }
         });
 
-      if (qty > ownedShares) {
+      const sellProdKey = productUpper === 'MIS' ? 'MIS' : 'CNC';
+      const primaryBucket = buckets[sellProdKey];
+      const fallbackProdKey = sellProdKey === 'MIS' ? 'CNC' : 'MIS';
+      const fallbackBucket = buckets[fallbackProdKey];
+      const activeProdKey = primaryBucket.shares >= qty ? sellProdKey : (fallbackBucket.shares >= qty ? fallbackProdKey : sellProdKey);
+      const activeBucket = buckets[activeProdKey];
+
+      if (qty > activeBucket.shares) {
         return res.status(400).json({
-          error: `Insufficient holdings to sell ${qty} shares of ${targetSym}. You currently hold ${ownedShares} shares.`
+          error: `Insufficient ${sellProdKey} holdings to sell ${qty} shares of ${targetSym}. Held: MIS ${buckets.MIS.shares}, CNC ${buckets.CNC.shares}.`
         });
       }
 
-      // Release blocked margin + realized P&L for MIS (5x), or full sale proceeds for CNC (1x)
-      sellCreditAmount = openProduct === 'MIS'
-        ? (avgBuyPrice * qty) / 5 + (unitPrice - avgBuyPrice) * qty
+      // Release blocked margin + realized P&L strictly for that product bucket
+      sellCreditAmount = activeProdKey === 'MIS'
+        ? (activeBucket.avgBuyPrice * qty) / 5 + (unitPrice - activeBucket.avgBuyPrice) * qty
         : unitPrice * qty;
       computedNextBalance = Math.max(0, Number((currentBalance + sellCreditAmount).toFixed(2)));
     }
@@ -1948,6 +1961,7 @@ app.post('/api/user/orders', authenticateToken, async (req, res) => {
     validity: validity.toUpperCase(),
     variety: normalizedVariety,
     broker: isVirtualDemo ? 'Virtual Demo' : 'Zerodha Kite',
+    isDemo: Boolean(isVirtualDemo),
     status: status,
     tag: orderTag,
     kiteOrderId: req.body.kiteOrderId || null,
@@ -1961,7 +1975,19 @@ app.post('/api/user/orders', authenticateToken, async (req, res) => {
     updatedAt: new Date()
   };
 
-  await mongoDao.createOrder(orderObj);
+  try {
+    await mongoDao.createOrder(orderObj);
+  } catch (createErr) {
+    // Roll back virtual balance mutation if persisting the order fails
+    if (balanceApplied && demoUser) {
+      if (actionUpper === 'BUY') {
+        await mongoDao.atomicCreditUserBalance(req.user.id, requiredMargin).catch(() => {});
+      } else if (actionUpper === 'SELL') {
+        await mongoDao.atomicDeductUserBalance(req.user.id, sellCreditAmount).catch(() => {});
+      }
+    }
+    throw createErr;
+  }
 
   res.status(201).json({
     message: isVirtualDemo
@@ -1971,7 +1997,9 @@ app.post('/api/user/orders', authenticateToken, async (req, res) => {
     walletBalance: finalWalletBalance
   });
   });
-});
+};
+
+app.post('/api/user/orders', authenticateToken, handleCreateOrder);
 
 // PATCH / PUT update order status (strictly restricted: clients cannot finalize execution or mutate virtual walletBalance)
 const handleOrderStatusUpdate = async (req, res) => {
@@ -2053,25 +2081,36 @@ app.post('/api/kite/postback', async (req, res) => {
     if (!providedChecksum || providedBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(providedBuf, expectedBuf)) {
       return res.status(403).json({ error: 'Invalid Kite postback checksum' });
     }
-    const normalizedStatus = (rawStatus === 'EXECUTED' || rawStatus === 'COMPLETE') ? 'COMPLETE' : rawStatus;
+    const mappedStatus = (rawStatus === 'EXECUTED' || rawStatus === 'COMPLETE')
+      ? 'COMPLETE'
+      : ['PENDING', 'OPEN', 'REJECTED', 'CANCELLED'].includes(rawStatus)
+      ? rawStatus
+      : rawStatus.includes('REJECT')
+      ? 'REJECTED'
+      : rawStatus.includes('CANCEL')
+      ? 'CANCELLED'
+      : 'PENDING';
     const avgPrice = payload.average_price || payload.averagePrice || payload.price;
     const filledQty = payload.filled_quantity !== undefined ? payload.filled_quantity : payload.quantity;
     const pendingQty = payload.pending_quantity;
-    const statusMsg = payload.status_message || payload.status_message_raw || `Kite Postback: ${normalizedStatus}`;
+    const statusMsg = payload.status_message || payload.status_message_raw || `Kite Postback: ${rawStatus || mappedStatus}`;
     const exchangeOrderId = payload.exchange_order_id;
 
     if (!orderId && !tag) {
       return res.status(400).json({ error: 'Missing order_id or tag in postback payload' });
     }
 
-    const order = await mongoDao.findOrderByTagOrKiteId(tag || orderId);
+    let order = tag ? await mongoDao.findOrderByTagOrKiteId(tag) : null;
+    if (!order && orderId) {
+      order = await mongoDao.findOrderByTagOrKiteId(orderId);
+    }
     if (!order) {
       console.warn(`[Kite Postback] No order found in database matching tag: ${tag} or orderId: ${orderId}`);
       return res.status(200).json({ status: 'ignored', message: 'Order not found in ProfitSheets' });
     }
 
     const updates = {
-      status: normalizedStatus,
+      status: mappedStatus,
       kiteOrderId: orderId || order.kiteOrderId,
       exchangeOrderId: exchangeOrderId || order.exchangeOrderId,
       statusMessage: statusMsg,
@@ -2082,44 +2121,27 @@ app.post('/api/kite/postback', async (req, res) => {
     if (filledQty !== undefined && !isNaN(filledQty)) updates.filledQuantity = Number(filledQty);
     if (pendingQty !== undefined && !isNaN(pendingQty)) updates.pendingQuantity = Number(pendingQty);
 
-    if (normalizedStatus === 'COMPLETE') {
+    if (mappedStatus === 'COMPLETE') {
       const effectivePrice = updates.executedPrice || order.executedPrice || order.price;
       const effectiveQty = updates.filledQuantity || order.quantity;
       updates.executedPrice = effectivePrice;
       updates.filledQuantity = effectiveQty;
       updates.pendingQuantity = 0;
       updates.total = Number((effectivePrice * effectiveQty).toFixed(2));
-
-      if (!order.balanceApplied) {
-        updates.balanceApplied = true;
-        const user = await mongoDao.findUserById(order.userId);
-        if (user) {
-          let currentBalance = user.walletBalance ?? 0;
-          if (order.action === 'BUY') {
-            currentBalance = Math.max(0, currentBalance - updates.total);
-          } else {
-            currentBalance += updates.total;
-          }
-          await mongoDao.updateUserBalance(order.userId, Number(currentBalance.toFixed(2)));
-        }
-      }
+      // Real Kite orders settle in the user's Zerodha account and must NEVER mutate virtual paper walletBalance
     }
 
     const updated = await mongoDao.updateOrder(order.id, updates);
-    console.log(`[Kite Postback] Order ${order.id} (${order.symbol}) successfully updated to ${normalizedStatus}`);
-    return res.status(200).json({ status: 'success', message: `Order updated to ${normalizedStatus}`, order: updated });
+    console.log(`[Kite Postback] Order ${order.id} (${order.symbol}) successfully updated to ${mappedStatus}`);
+    return res.status(200).json({ status: 'success', message: `Order updated to ${mappedStatus}`, order: updated });
   } catch (err) {
     console.error('[Kite Postback Error]:', err);
     return res.status(500).json({ error: 'Internal error processing postback' });
   }
 });
 
-// Alias for legacy /api/user/trades
-app.post('/api/user/trades', authenticateToken, async (req, res) => {
-  // Delegate directly to /api/user/orders
-  req.url = '/api/user/orders';
-  return app.handle(req, res);
-});
+// Alias for legacy /api/user/trades (shares handler directly without app.handle re-entry)
+app.post('/api/user/trades', authenticateToken, handleCreateOrder);
 
 // Safe paper balance reset: never trusts client-supplied arbitrary amount; resets strictly to active plan's base virtual cash
 app.post('/api/user/reset-balance', authenticateToken, async (req, res) => {
@@ -2882,15 +2904,28 @@ app.get('*', (req, res) => {
   res.redirect(`https://profitsheets.vercel.app${req.path}${queryString}`);
 });
 
-app.listen(PORT, () => {
-  console.log(`[ProfitSheets Production Server] Running on port ${PORT}`);
-  console.log(`[ProfitSheets Engine] Genuine Real-Time Yahoo Finance Stock Quotes Loaded`);
-  console.log(`[ProfitSheets Engine] MongoDB Layer Initialized`);
-  // Non-blocking warm-up for instant initial page loads
-  Promise.allSettled([
-    ...INDICES_CONFIG.map((idx) => fetchLiveQuote(idx.yahoo)),
-    ...POPULAR_SYMBOLS.slice(0, 6).map((p) => fetchLiveQuote(p.yahoo))
-  ]).catch(() => { });
+// Global JSON error handler (handles CORS rejections cleanly instead of HTML 500)
+app.use((err, req, res, next) => {
+  if (!err) return next();
+  if (err.message === 'CORS origin not allowed') {
+    return res.status(403).json({ error: 'Origin not allowed by CORS policy' });
+  }
+  console.error('[Server Error]:', err?.message || err);
+  if (res.headersSent) return next(err);
+  return res.status(err.status || 500).json({ error: 'Internal server error' });
 });
+
+if (!process.env.VERCEL) {
+  app.listen(PORT, () => {
+    console.log(`[ProfitSheets Production Server] Running on port ${PORT}`);
+    console.log(`[ProfitSheets Engine] Genuine Real-Time Yahoo Finance Stock Quotes Loaded`);
+    console.log(`[ProfitSheets Engine] MongoDB Layer Initialized`);
+    // Non-blocking warm-up for instant initial page loads
+    Promise.allSettled([
+      ...INDICES_CONFIG.map((idx) => fetchLiveQuote(idx.yahoo)),
+      ...POPULAR_SYMBOLS.slice(0, 6).map((p) => fetchLiveQuote(p.yahoo))
+    ]).catch(() => { });
+  });
+}
 
 export default app;

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 
 const CHART = {
@@ -53,11 +53,13 @@ export default function MarketSnapshotCard({
 }) {
   const reduced = useReducedMotion();
   const svgRef = useRef(null);
+  const uid = useId().replace(/:/g, '');
   const [period, setPeriod] = useState(defaultPeriod);
   const [hover, setHover] = useState(null);
 
   const normalizedSeries = useMemo(() => {
-    if (Array.isArray(externalData) && externalData.length > 0) {
+    if (externalData !== undefined) {
+      if (!Array.isArray(externalData) || externalData.length === 0) return [];
       return externalData
         .filter((d) => Number.isFinite(Number(d?.close)))
         .map((d) => ({
@@ -218,7 +220,7 @@ export default function MarketSnapshotCard({
             aria-label={`${symbol} price chart over ${period}`}
           >
             <defs>
-              <linearGradient id={`msnap-grad-${symbol}`} x1="0" y1="0" x2="0" y2="1">
+              <linearGradient id={`msnap-grad-${uid}`} x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor={strokeColor} stopOpacity="0.22" />
                 <stop offset="70%" stopColor={strokeColor} stopOpacity="0.05" />
                 <stop offset="100%" stopColor={strokeColor} stopOpacity="0.0" />
@@ -235,7 +237,7 @@ export default function MarketSnapshotCard({
                 strokeDasharray="2 5"
               />
             ))}
-            <path d={areaPath} fill={`url(#msnap-grad-${symbol})`} />
+            <path d={areaPath} fill={`url(#msnap-grad-${uid})`} />
             <motion.path
               key={`${symbol}-${period}`}
               d={path}
@@ -316,7 +318,7 @@ export default function MarketSnapshotCard({
                 {item}
                 {activePeriod && (
                   <motion.span
-                    layoutId={`msnap-period-tab-${symbol}`}
+                    layoutId={`msnap-period-tab-${uid}`}
                     className="absolute inset-x-1.5 -bottom-[4px] h-[2.5px] rounded-t-full"
                     style={{ background: strokeColor }}
                     transition={{ type: 'spring', stiffness: 400, damping: 34 }}

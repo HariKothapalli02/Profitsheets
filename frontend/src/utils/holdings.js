@@ -31,15 +31,17 @@ export function computeHoldingsFromOrders(orders = [], { paperOnly = false, real
   for (const o of completed) {
     const sym = (o.symbol || '').trim().toUpperCase();
     if (!sym) continue;
+    const prod = String(o.product || 'CNC').toUpperCase() === 'MIS' ? 'MIS' : 'CNC';
+    const key = paperOnly ? `${sym}:${prod}` : sym;
 
-    if (!map[sym]) {
-      map[sym] = {
+    if (!map[key]) {
+      map[key] = {
         symbol: sym,
         shares: 0,
         buyValue: 0,
         lastPrice: Number(o.executedPrice || o.price || 0),
         exchange: o.exchange || 'NSE',
-        product: o.product || 'CNC'
+        product: prod
       };
     }
 
@@ -47,16 +49,16 @@ export function computeHoldingsFromOrders(orders = [], { paperOnly = false, real
     const execPrice = Number(o.executedPrice || o.price || 0);
     if (qty <= 0) continue;
 
-    map[sym].lastPrice = execPrice || map[sym].lastPrice;
+    map[key].lastPrice = execPrice || map[key].lastPrice;
 
     if (o.action === 'BUY') {
-      map[sym].shares += qty;
-      map[sym].buyValue += qty * execPrice;
+      map[key].shares += qty;
+      map[key].buyValue += qty * execPrice;
     } else if (o.action === 'SELL') {
-      const avg = map[sym].shares > 0 ? map[sym].buyValue / map[sym].shares : 0;
-      const sellQty = Math.min(map[sym].shares, qty);
-      map[sym].shares = Math.max(0, map[sym].shares - sellQty);
-      map[sym].buyValue = Math.max(0, map[sym].buyValue - avg * sellQty);
+      const avg = map[key].shares > 0 ? map[key].buyValue / map[key].shares : 0;
+      const sellQty = Math.min(map[key].shares, qty);
+      map[key].shares = Math.max(0, map[key].shares - sellQty);
+      map[key].buyValue = Math.max(0, map[key].buyValue - avg * sellQty);
     }
   }
 
@@ -81,7 +83,8 @@ export function enrichHoldingsWithQuotes(holdings = [], quotes = []) {
 
   return holdings.map((h) => {
     const q = quoteMap[h.symbol.toUpperCase()];
-    const ltp = Number(q?.currentPrice ?? h.lastPrice ?? 0);
+    const livePx = Number(q?.currentPrice);
+    const ltp = Number.isFinite(livePx) && livePx > 0 ? livePx : Number(h.lastPrice ?? 0);
     const currentValue = h.shares * ltp;
     const pnl = currentValue - h.buyValue;
     const netChgPct = h.buyValue > 0 ? (pnl / h.buyValue) * 100 : 0;

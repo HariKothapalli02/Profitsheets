@@ -39,6 +39,9 @@ function playExecutionChime(isSuccess = true) {
       osc.start(now + i * 0.09);
       osc.stop(now + i * 0.09 + 0.24);
     });
+    window.setTimeout(() => {
+      ctx.close().catch(() => {});
+    }, 450);
   } catch (_) {}
 }
 
@@ -157,18 +160,30 @@ export default function NeoStoxOrderTicket({
     return { brokerage, stt, exchangeTxn, sebi, gst, stamp, total, breakeven };
   }, [orderValue, effectiveProduct, side, cleanQty, effectivePrice]);
 
-  // Risk / Reward Ratio Preview
+  // Fill limit/trigger once LTP arrives if inputs were still empty
+  useEffect(() => {
+    if (ltp > 0) {
+      setLimitPrice((prev) => (prev === '' ? ltp.toFixed(2) : prev));
+      setTriggerPrice((prev) => (prev === '' ? ltp.toFixed(2) : prev));
+    }
+  }, [ltp]);
+
+  // Risk / Reward Ratio Preview (side-aware: BUY needs SL < entry < Target; SELL needs Target < entry < SL)
   const riskReward = useMemo(() => {
     const slNum = Number(stopLoss);
     const tgtNum = Number(targetPrice);
     if (!effectivePrice || (!slNum && !tgtNum)) return null;
-    const riskPerShare = slNum > 0 ? Math.abs(effectivePrice - slNum) : 0;
-    const rewardPerShare = tgtNum > 0 ? Math.abs(tgtNum - effectivePrice) : 0;
+    const isBuySide = side === 'BUY';
+    const validSl = slNum > 0 && (isBuySide ? slNum < effectivePrice : slNum > effectivePrice);
+    const validTgt = tgtNum > 0 && (isBuySide ? tgtNum > effectivePrice : tgtNum < effectivePrice);
+    const riskPerShare = validSl ? Math.abs(effectivePrice - slNum) : 0;
+    const rewardPerShare = validTgt ? Math.abs(tgtNum - effectivePrice) : 0;
+    if (!riskPerShare && !rewardPerShare) return null;
     const maxRisk = riskPerShare * cleanQty;
     const estReward = rewardPerShare * cleanQty;
     const ratio = riskPerShare > 0 && rewardPerShare > 0 ? rewardPerShare / riskPerShare : null;
     return { maxRisk, estReward, ratio };
-  }, [stopLoss, targetPrice, effectivePrice, cleanQty]);
+  }, [stopLoss, targetPrice, effectivePrice, cleanQty, side]);
 
   const isBuy = side === 'BUY';
   const insufficientCash = isBuy && requiredMargin > walletBalance;

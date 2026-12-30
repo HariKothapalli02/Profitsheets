@@ -29,14 +29,14 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import axios from 'axios';
-import HoldingsSection from '../components/HoldingsSection';
 import GoogleAdSlot from '../components/GoogleAdSlot';
 import { getPwaState, subscribePwaState, triggerPwaInstall } from '../utils/pwaInstall';
 import { getStoredWatchlist, fetchWatchlist, removeWatchlistSymbol } from '../utils/watchlist';
+import { computeHoldingsFromOrders } from '../utils/holdings';
 
 export default function ProfilePage() {
   const navigate = useNavigate();
-  const { user, loading: authLoading, logout } = useAuth();
+  const { user, token, loading: authLoading, logout } = useAuth();
   const [orders, setOrders] = useState([]);
   const [ordersLoading, setOrdersLoading] = useState(true);
   const [copiedEmail, setCopiedEmail] = useState(false);
@@ -91,7 +91,7 @@ export default function ProfilePage() {
     if (user) {
       fetchOrders();
       setWatchlistSymbols(getStoredWatchlist(user.id));
-      fetchWatchlist().then((list) => {
+      fetchWatchlist(token).then((list) => {
         if (isMounted && Array.isArray(list)) setWatchlistSymbols(list);
       });
     }
@@ -101,7 +101,7 @@ export default function ProfilePage() {
       isMounted = false;
       window.removeEventListener('watchlist_updated', syncWatchlist);
     };
-  }, [user]);
+  }, [user, token]);
 
   if (authLoading) {
     return (
@@ -117,6 +117,14 @@ export default function ProfilePage() {
   }
 
   const balance = Number(user.walletBalance ?? 0);
+  const paperOpenHoldings = computeHoldingsFromOrders(orders, { paperOnly: true });
+  const deployedEquity = paperOpenHoldings.reduce((sum, h) => {
+    const isMis = String(h.product || '').toUpperCase() === 'MIS';
+    const marginBlocked = isMis ? h.buyValue / 5 : h.buyValue;
+    const unrealized = h.shares * (h.lastPrice || h.avgPrice) - h.buyValue;
+    return sum + Math.max(0, marginBlocked + unrealized);
+  }, 0);
+  const totalEquity = balance + deployedEquity;
   const planNameUpper = String(user.paperPlan || '').toUpperCase();
   const startingFund = planNameUpper.includes('ELITE')
     ? 1000000
@@ -124,8 +132,8 @@ export default function ProfilePage() {
     ? 200000
     : planNameUpper.includes('BASE')
     ? 10000
-    : balance;
-  const pnl = startingFund > 0 ? balance - startingFund : 0;
+    : totalEquity;
+  const pnl = startingFund > 0 ? totalEquity - startingFund : 0;
   const pnlPct = startingFund > 0 ? ((pnl / startingFund) * 100).toFixed(2) : '0.00';
   const isProfit = pnl >= 0;
 
@@ -640,7 +648,7 @@ export default function ProfilePage() {
                   </Link>
                   <button
                     type="button"
-                    onClick={() => removeWatchlistSymbol(sym)}
+                    onClick={() => removeWatchlistSymbol(sym, token)}
                     className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
                     title="Remove from watchlist"
                   >

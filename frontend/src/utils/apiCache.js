@@ -112,9 +112,16 @@ export function installApiFastCache() {
       return origGet(url, config);
     }
 
-    const authHeader = axios.defaults.headers.common?.Authorization || '';
-    const isPrivate = url.startsWith('/api/user/') || url.startsWith('/api/paper-trading/portfolio');
-    const cacheKey = `GET:${url}:${config?.params ? JSON.stringify(config.params) : ''}:${isPrivate ? authHeader.slice(-12) : ''}`;
+    const storedToken =
+      typeof localStorage !== 'undefined' ? String(localStorage.getItem('ps_token') || '').trim() : '';
+    const authDiscriminator =
+      config?.headers?.Authorization || axios.defaults.headers.common?.Authorization || storedToken;
+    const isPrivate =
+      url.startsWith('/api/user/') ||
+      url.startsWith('/api/paper-trading/') ||
+      url.startsWith('/api/config/kite') ||
+      url.startsWith('/api/auth/');
+    const cacheKey = `GET:${url}:${config?.params ? JSON.stringify(config.params) : ''}:${isPrivate ? String(authDiscriminator).slice(-16) : ''}`;
 
     const cached = readCachedEntry(cacheKey, policy.persist);
     const age = cached ? Date.now() - cached.ts : Infinity;
@@ -208,7 +215,14 @@ export function installApiFastCache() {
     }
 
     const resPromise = origPost(url, data, config);
-    if (typeof url === 'string' && (url.startsWith('/api/user/') || url.startsWith('/api/admin/') || url.startsWith('/api/config/'))) {
+    if (
+      typeof url === 'string' &&
+      (url.startsWith('/api/user/') ||
+        url.startsWith('/api/admin/') ||
+        url.startsWith('/api/config/') ||
+        url.startsWith('/api/paper-trading/') ||
+        url.startsWith('/api/auth/'))
+    ) {
       resPromise.then(() => invalidateUserApiCache()).catch(() => {});
     }
     return resPromise;
