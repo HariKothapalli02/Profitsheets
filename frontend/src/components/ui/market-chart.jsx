@@ -126,6 +126,7 @@ export function MarketChart({
   }, [series, baseView, zoomWindow]);
 
   const isZoomed = zoomWindow != null && view.length < series.length;
+  const atLiveEdge = !zoomWindow || zoomWindow.end >= series.length;
 
   const n = view.length;
   const isMobile = width > 0 && width < 640;
@@ -147,12 +148,13 @@ export function MarketChart({
   const volY1 = innerBottom;
   const priceH = Math.max(1, priceY1 - priceY0);
 
-  // Pack candles neatly from the left with a professional max pitch (leaving open future-price grid space on the right like TradingView)
-  const usablePlotW = Math.max(40, plotW - (isMobile ? 18 : 42));
-  const maxBarStep = isMobile ? 14 : 18;
+  // At the live right edge, keep a clean TradingView future-price margin; when panned left into history, fill 100% edge-to-edge so candles never hide on the right
+  const liveRightSpace = atLiveEdge ? (isMobile ? 20 : Math.min(84, Math.round(plotW * 0.1))) : 4;
+  const usablePlotW = Math.max(40, plotW - liveRightSpace);
+  const maxBarStep = isMobile ? 16 : 22;
   const step = Math.min(usablePlotW / Math.max(n, 1), maxBarStep);
   const contentW = Math.min(usablePlotW, step * Math.max(n, 1));
-  const bodyW = Math.max(1.5, Math.min(step * 0.66, 12));
+  const bodyW = Math.max(1.5, Math.min(step * 0.66, 14));
   const cx = React.useCallback(
     (i) => {
       if (variant === 'area') {
@@ -266,7 +268,9 @@ export function MarketChart({
       if (total < 2) return;
 
       const zoomIn = event.deltaY < 0;
-      const minBars = Math.min(total, isIntraday ? 8 : 10);
+      // Keep enough visible bars to fill the chart width cleanly at maxBarStep so zooming never leaves a blank right half
+      const fitMinBars = Math.max(12, Math.floor((plotW * 0.9) / maxBarStep));
+      const minBars = Math.min(total, fitMinBars);
 
       // Compute current visible slice inside `series`
       const defaultStart = range.bars != null && range.bars < total ? total - range.bars : 0;
@@ -341,7 +345,7 @@ export function MarketChart({
 
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
-  }, [series.length, range.bars, zoomWindow, isIntraday, ranges, plotX0, plotW, handleSelectRange]);
+  }, [series.length, range.bars, zoomWindow, isIntraday, ranges, plotX0, plotW, maxBarStep, handleSelectRange]);
 
   const handlePointerDown = React.useCallback(
     (e) => {
