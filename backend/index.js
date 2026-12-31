@@ -117,8 +117,10 @@ app.use((req, res, next) => {
   next();
 });
 
-// Built-in gzip compression for API JSON responses > 1KB (cuts payload size by 70-85%)
+// Built-in gzip compression for local Node server API JSON > 1KB.
+// On Vercel, skip manual gzip so Vercel Edge serves Brotli (smaller & zero Lambda CPU overhead).
 app.use((req, res, next) => {
+  if (process.env.VERCEL) return next();
   const acceptEnc = String(req.headers['accept-encoding'] || '');
   if (!acceptEnc.includes('gzip') || !req.path.startsWith('/api')) {
     return next();
@@ -146,24 +148,36 @@ app.use((req, res, next) => {
   next();
 });
 
-// Public market & config endpoints: enable short browser SWR caching (except live quote/candle endpoints)
+// Public market & config endpoints: tiered Edge CDN (s-maxage) + browser SWR caching
 app.use((req, res, next) => {
   if (req.method === 'GET') {
-    if (
-      req.path === '/api/stocks/quote' ||
-      req.path === '/api/stocks/candles' ||
-      req.query?.fresh === '1'
-    ) {
+    if (req.query?.fresh === '1' || req.query?.refresh === '1') {
       res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    } else if (req.path === '/api/stocks/quote' || req.path === '/api/stocks/batch') {
+      res.setHeader('Cache-Control', 'public, max-age=5, s-maxage=10, stale-while-revalidate=30');
+    } else if (req.path === '/api/stocks/candles') {
+      const tf = String(req.query?.timeframe || '').toUpperCase();
+      const isIntraday = ['5M', '30M', '1H', '1D'].includes(tf);
+      res.setHeader(
+        'Cache-Control',
+        isIntraday
+          ? 'public, max-age=5, s-maxage=10, stale-while-revalidate=30'
+          : 'public, max-age=60, s-maxage=300, stale-while-revalidate=900'
+      );
     } else if (
-      req.path.startsWith('/api/stocks/') ||
+      req.path === '/api/stocks/financials' ||
+      req.path === '/api/stocks/fundamentals' ||
+      req.path === '/api/stocks/bse-announcements' ||
+      req.path === '/api/stocks/news' ||
       req.path.startsWith('/api/news/') ||
       req.path === '/api/config/homepage' ||
       req.path === '/api/config/categories' ||
       req.path === '/api/config/paper-suggestions' ||
       req.path === '/api/config/pricing'
     ) {
-      res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=60');
+      res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=180, stale-while-revalidate=600');
+    } else if (req.path.startsWith('/api/stocks/')) {
+      res.setHeader('Cache-Control', 'public, max-age=15, s-maxage=30, stale-while-revalidate=90');
     }
   }
   next();
@@ -974,6 +988,8 @@ function resolveTickerYahooSymbol(rawSymbol, label) {
   return { yahoo: `${sym}.NS`, isIndex: false };
 }
 
+let inFlightIndices = null;
+
 app.get('/api/stocks/indices', async (req, res) => {
   try {
     const now = Date.now();
@@ -981,49 +997,58 @@ app.get('/api/stocks/indices', async (req, res) => {
       return res.json(indicesCache.data);
     }
 
-    const saved = await mongoDao.getSetting('homepage_config', DEFAULT_HOMEPAGE_CONFIG);
-    const configured = Array.isArray(saved?.marqueeItems) && saved.marqueeItems.length > 0
-      ? saved.marqueeItems
-      : DEFAULT_HOMEPAGE_CONFIG.marqueeItems;
+    if (!inFlightIndices) {
+      inFlightIndices = (async () => {
+        const saved = await mongoDao.getSetting('homepage_config', DEFAULT_HOMEPAGE_CONFIG);
+        const configured = Array.isArray(saved?.marqueeItems) && saved.marqueeItems.length > 0
+          ? saved.marqueeItems
+          : DEFAULT_HOMEPAGE_CONFIG.marqueeItems;
 
-    const data = await Promise.all(
-      configured.map(async (item) => {
-        const displaySymbol = String(item.label || item.symbol || '').trim().toUpperCase();
-        const rawSym = String(item.symbol || item.label || '').trim().toUpperCase();
-        const { yahoo, isIndex } = resolveTickerYahooSymbol(rawSym, displaySymbol);
-        try {
-          const q = await fetchLiveQuote(yahoo);
-          return {
-            name: q?.name || displaySymbol,
-            symbol: displaySymbol,
-            navSymbol: isIndex ? null : rawSym.replace(/\.(NS|BO)$/i, ''),
-            isIndex,
-            exchange: yahoo.endsWith('.BO') || displaySymbol === 'SENSEX' ? 'BSE' : isIndex ? 'NSE' : (q?.exchange || 'NSE'),
-            currency: q?.currency || (yahoo.startsWith('^GSPC') || yahoo.startsWith('^IXIC') ? 'USD' : 'INR'),
-            price: q?.price ?? 0,
-            change: q?.change ?? 0,
-            changePercent: q?.changePercent ?? 0,
-            high: q?.high ?? 0,
-            low: q?.low ?? 0,
-            previousClose: q?.previousClose ?? 0
-          };
-        } catch (e) {
-          return {
-            name: displaySymbol,
-            symbol: displaySymbol,
-            navSymbol: isIndex ? null : rawSym.replace(/\.(NS|BO)$/i, ''),
-            isIndex,
-            exchange: 'NSE',
-            currency: 'INR',
-            price: 0,
-            change: 0,
-            changePercent: 0
-          };
-        }
-      })
-    );
+        const data = await Promise.all(
+          configured.map(async (item) => {
+            const displaySymbol = String(item.label || item.symbol || '').trim().toUpperCase();
+            const rawSym = String(item.symbol || item.label || '').trim().toUpperCase();
+            const { yahoo, isIndex } = resolveTickerYahooSymbol(rawSym, displaySymbol);
+            try {
+              const q = await fetchLiveQuote(yahoo);
+              return {
+                name: q?.name || displaySymbol,
+                symbol: displaySymbol,
+                navSymbol: isIndex ? null : rawSym.replace(/\.(NS|BO)$/i, ''),
+                isIndex,
+                exchange: yahoo.endsWith('.BO') || displaySymbol === 'SENSEX' ? 'BSE' : isIndex ? 'NSE' : (q?.exchange || 'NSE'),
+                currency: q?.currency || (yahoo.startsWith('^GSPC') || yahoo.startsWith('^IXIC') ? 'USD' : 'INR'),
+                price: q?.price ?? 0,
+                change: q?.change ?? 0,
+                changePercent: q?.changePercent ?? 0,
+                high: q?.high ?? 0,
+                low: q?.low ?? 0,
+                previousClose: q?.previousClose ?? 0
+              };
+            } catch (e) {
+              return {
+                name: displaySymbol,
+                symbol: displaySymbol,
+                navSymbol: isIndex ? null : rawSym.replace(/\.(NS|BO)$/i, ''),
+                isIndex,
+                exchange: 'NSE',
+                currency: 'INR',
+                price: 0,
+                change: 0,
+                changePercent: 0
+              };
+            }
+          })
+        );
 
-    indicesCache = { data, timestamp: now };
+        indicesCache = { data, timestamp: Date.now() };
+        return data;
+      })().finally(() => {
+        inFlightIndices = null;
+      });
+    }
+
+    const data = await inFlightIndices;
     res.json(data);
   } catch (err) {
     console.error('Indices fetch error:', err);
@@ -1033,6 +1058,7 @@ app.get('/api/stocks/indices', async (req, res) => {
 
 // Complete Live Market Pulse (Benchmarks, Real Sectoral Movement, Real Global & Macro, Dynamic Breadth)
 let pulseCache = { data: null, timestamp: 0 };
+let inFlightPulse = null;
 
 app.get('/api/stocks/market-pulse', async (req, res) => {
   const now = Date.now();
@@ -1041,35 +1067,51 @@ app.get('/api/stocks/market-pulse', async (req, res) => {
   }
 
   try {
-    const [
-      niftyQuote, sensexQuote, bankQuote, itQuote, energyQuote, autoQuote, fmcgQuote, metalQuote, pharmaQuote, realtyQuote,
-      vixQuote, brentQuote, usdinrQuote
-    ] = await Promise.all([
-      fetchLiveQuote('^NSEI').catch(() => null),
-      fetchLiveQuote('^BSESN').catch(() => null),
-      fetchLiveQuote('^NSEBANK').catch(() => null),
-      fetchLiveQuote('^CNXIT').catch(() => null),
-      fetchLiveQuote('^CNXENERGY').catch(() => null),
-      fetchLiveQuote('^CNXAUTO').catch(() => null),
-      fetchLiveQuote('^CNXFMCG').catch(() => null),
-      fetchLiveQuote('^CNXMETAL').catch(() => null),
-      fetchLiveQuote('^CNXPHARMA').catch(() => null),
-      fetchLiveQuote('^CNXREALTY').catch(() => null),
-      fetchLiveQuote('^INDIAVIX').catch(() => null),
-      fetchLiveQuote('BZ=F').catch(() => null),
-      fetchLiveQuote('INR=X').catch(() => null)
-    ]);
+    if (!inFlightPulse) {
+      inFlightPulse = (async () => {
+        // Fetch all 21 quotes in ONE parallel wave (eliminates sequential Wave 1 -> Wave 2 waterfall)
+        const [
+          niftyQuote, sensexQuote, bankQuote, itQuote, energyQuote, autoQuote, fmcgQuote, metalQuote, pharmaQuote, realtyQuote,
+          vixQuote, brentQuote, usdinrQuote,
+          infyQ, hdfcQ, relQ, tataQ, hulQ, steelQ, sunQ, dlfQ
+        ] = await Promise.all([
+          fetchLiveQuote('^NSEI').catch(() => null),
+          fetchLiveQuote('^BSESN').catch(() => null),
+          fetchLiveQuote('^NSEBANK').catch(() => null),
+          fetchLiveQuote('^CNXIT').catch(() => null),
+          fetchLiveQuote('^CNXENERGY').catch(() => null),
+          fetchLiveQuote('^CNXAUTO').catch(() => null),
+          fetchLiveQuote('^CNXFMCG').catch(() => null),
+          fetchLiveQuote('^CNXMETAL').catch(() => null),
+          fetchLiveQuote('^CNXPHARMA').catch(() => null),
+          fetchLiveQuote('^CNXREALTY').catch(() => null),
+          fetchLiveQuote('^INDIAVIX').catch(() => null),
+          fetchLiveQuote('BZ=F').catch(() => null),
+          fetchLiveQuote('INR=X').catch(() => null),
+          fetchLiveQuote('INFY.NS').catch(() => null),
+          fetchLiveQuote('HDFCBANK.NS').catch(() => null),
+          fetchLiveQuote('RELIANCE.NS').catch(() => null),
+          fetchLiveQuote('TATAMOTORS').catch(() => null),
+          fetchLiveQuote('HINDUNILVR.NS').catch(() => null),
+          fetchLiveQuote('TATASTEEL.NS').catch(() => null),
+          fetchLiveQuote('SUNPHARMA.NS').catch(() => null),
+          fetchLiveQuote('DLF.NS').catch(() => null)
+        ]);
+        return {
+          niftyQuote, sensexQuote, bankQuote, itQuote, energyQuote, autoQuote, fmcgQuote, metalQuote, pharmaQuote, realtyQuote,
+          vixQuote, brentQuote, usdinrQuote,
+          infyQ, hdfcQ, relQ, tataQ, hulQ, steelQ, sunQ, dlfQ
+        };
+      })().finally(() => {
+        inFlightPulse = null;
+      });
+    }
 
-    const [infyQ, hdfcQ, relQ, tataQ, hulQ, steelQ, sunQ, dlfQ] = await Promise.all([
-      fetchLiveQuote('INFY.NS').catch(() => null),
-      fetchLiveQuote('HDFCBANK.NS').catch(() => null),
-      fetchLiveQuote('RELIANCE.NS').catch(() => null),
-      fetchLiveQuote('TATAMOTORS').catch(() => null),
-      fetchLiveQuote('HINDUNILVR.NS').catch(() => null),
-      fetchLiveQuote('TATASTEEL.NS').catch(() => null),
-      fetchLiveQuote('SUNPHARMA.NS').catch(() => null),
-      fetchLiveQuote('DLF.NS').catch(() => null)
-    ]);
+    const {
+      niftyQuote, sensexQuote, bankQuote, itQuote, energyQuote, autoQuote, fmcgQuote, metalQuote, pharmaQuote, realtyQuote,
+      vixQuote, brentQuote, usdinrQuote,
+      infyQ, hdfcQ, relQ, tataQ, hulQ, steelQ, sunQ, dlfQ
+    } = await inFlightPulse;
 
     const benchmarks = [
       { name: 'NIFTY 50', symbol: 'NIFTY 50', exchange: 'NSE', price: niftyQuote?.price || 25379.6, change: niftyQuote?.change || 0, changePercent: niftyQuote?.changePercent || 0.35, high: niftyQuote?.high || 0, low: niftyQuote?.low || 0, previousClose: niftyQuote?.previousClose || 0 },
@@ -1378,6 +1420,8 @@ const SECTOR_CONSTITUENTS = {
 
 const sectorStocksCache = new Map();
 
+const inFlightSector = new Map();
+
 app.get('/api/stocks/sector/:sectorName', async (req, res) => {
   try {
     const rawName = decodeURIComponent(req.params.sectorName || '').trim();
@@ -1393,54 +1437,65 @@ app.get('/api/stocks/sector/:sectorName', async (req, res) => {
       return res.json(cached.data);
     }
 
-    const list = SECTOR_CONSTITUENTS[matchedKey];
-    const companies = [];
-    const CHUNK_SIZE = 12;
-    for (let i = 0; i < list.length; i += CHUNK_SIZE) {
-      const batch = list.slice(i, i + CHUNK_SIZE);
-      const batchResults = await Promise.all(
-        batch.map(async (item) => {
-          try {
-            const q = await fetchLiveQuote(`${item.symbol}.NS`);
-            return {
-              symbol: item.symbol,
-              name: q?.name || item.name,
-              price: q?.price ?? 0,
-              change: q?.change ?? 0,
-              changePercent: q?.changePercent ?? 0,
-              high: q?.high ?? 0,
-              low: q?.low ?? 0,
-              previousClose: q?.previousClose ?? 0,
-              volume: q?.volume ?? 0,
-              currency: 'INR',
-              exchange: 'NSE'
-            };
-          } catch (_) {
-            return {
-              symbol: item.symbol,
-              name: item.name,
-              price: 0,
-              change: 0,
-              changePercent: 0,
-              high: 0,
-              low: 0,
-              previousClose: 0,
-              volume: 0,
-              currency: 'INR',
-              exchange: 'NSE'
-            };
-          }
-        })
-      );
-      companies.push(...batchResults);
+    let task = inFlightSector.get(matchedKey);
+    if (!task) {
+      task = (async () => {
+        const list = SECTOR_CONSTITUENTS[matchedKey];
+        const companies = [];
+        const CHUNK_SIZE = 25;
+        for (let i = 0; i < list.length; i += CHUNK_SIZE) {
+          const batch = list.slice(i, i + CHUNK_SIZE);
+          const batchResults = await Promise.all(
+            batch.map(async (item) => {
+              try {
+                const q = await fetchLiveQuote(`${item.symbol}.NS`);
+                return {
+                  symbol: item.symbol,
+                  name: q?.name || item.name,
+                  price: q?.price ?? 0,
+                  change: q?.change ?? 0,
+                  changePercent: q?.changePercent ?? 0,
+                  high: q?.high ?? 0,
+                  low: q?.low ?? 0,
+                  previousClose: q?.previousClose ?? 0,
+                  volume: q?.volume ?? 0,
+                  currency: 'INR',
+                  exchange: 'NSE'
+                };
+              } catch (_) {
+                return {
+                  symbol: item.symbol,
+                  name: item.name,
+                  price: 0,
+                  change: 0,
+                  changePercent: 0,
+                  high: 0,
+                  low: 0,
+                  previousClose: 0,
+                  volume: 0,
+                  currency: 'INR',
+                  exchange: 'NSE'
+                };
+              }
+            })
+          );
+          companies.push(...batchResults);
+        }
+
+        const payload = {
+          sector: matchedKey,
+          count: companies.length,
+          companies
+        };
+        sectorStocksCache.set(matchedKey, { data: payload, ts: Date.now() });
+        return payload;
+      })().finally(() => {
+        inFlightSector.delete(matchedKey);
+      });
+      inFlightSector.set(matchedKey, task);
     }
 
-    const payload = {
-      sector: matchedKey,
-      count: companies.length,
-      companies
-    };
-    sectorStocksCache.set(matchedKey, { data: payload, ts: Date.now() });
+    const payload = await task;
     res.json(payload);
   } catch (err) {
     console.error('Sector companies error:', err.message);
@@ -1627,7 +1682,8 @@ app.get('/api/stocks/news', async (req, res) => {
   const { symbol, name, refresh } = req.query;
   if (!symbol) return res.status(400).json({ error: 'Symbol is required' });
 
-  const key = `${String(symbol).trim().toUpperCase()}_${String(name || '').trim().toUpperCase()}`;
+  // Unified cache key by symbol so requests with/without `name` share the exact same cache
+  const key = String(symbol).trim().toUpperCase().replace(/\.(NS|BO)$/i, '');
   const cached = companyNewsCache.get(key);
   if (!refresh && cached && Array.isArray(cached.data) && cached.data.length > 0 && (Date.now() - cached.ts < COMPANY_NEWS_TTL)) {
     return res.json(cached.data);
@@ -1696,17 +1752,20 @@ app.get('/api/user/watchlist/details', authenticateToken, async (req, res) => {
   }
 });
 
-// Batch quotes for symbols (public or guest)
-app.post('/api/stocks/batch', async (req, res) => {
+// Batch quotes for symbols (supports both GET for Edge CDN caching and POST for legacy callers)
+const handleBatchQuotes = async (req, res) => {
   try {
-    const { symbols = [] } = req.body;
-    if (!Array.isArray(symbols) || symbols.length === 0) return res.json({ stocks: [] });
+    const rawSymbols = req.method === 'GET'
+      ? String(req.query.symbols || '').split(',').map((s) => s.trim()).filter(Boolean)
+      : req.body?.symbols;
+    if (!Array.isArray(rawSymbols) || rawSymbols.length === 0) return res.json({ stocks: [] });
 
+    const uniqueSymbols = [...new Set(rawSymbols.map((s) => String(s).trim().toUpperCase()).filter(Boolean))].slice(0, 30);
     const quotes = await Promise.all(
-      symbols.slice(0, 30).map(async (sym) => {
+      uniqueSymbols.map(async (cleanSym) => {
         try {
-          const cleanSym = String(sym).trim().toUpperCase();
           const q = await fetchLiveQuote(cleanSym);
+          if (!q) return null;
           const curr = q.currency || 'INR';
           const currSym = q.currencySymbol || (curr === 'USD' ? '$' : '₹');
           return {
@@ -1733,7 +1792,9 @@ app.post('/api/stocks/batch', async (req, res) => {
   } catch (err) {
     res.status(500).json({ error: 'Failed to fetch batch quotes' });
   }
-});
+};
+app.get('/api/stocks/batch', handleBatchQuotes);
+app.post('/api/stocks/batch', handleBatchQuotes);
 
 app.post('/api/user/watchlist', authenticateToken, async (req, res) => {
   const { symbol } = req.body;

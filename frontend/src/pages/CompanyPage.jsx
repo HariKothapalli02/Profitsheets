@@ -268,17 +268,21 @@ export default function CompanyPage() {
     fetchCompanyCandles();
   }, [currentSymbol]);
 
-  // Automatic 10-second live price & chart polling (paused when browser tab is hidden or symbol not found)
+  // Automatic 10-second live quote polling (patches last candle in place; full intraday candle refresh only every 60s)
   useEffect(() => {
     if (!currentSymbol || notFound || !data?.symbol) return;
     let isMounted = true;
+    let pollCount = 0;
 
     const pollLiveQuoteAndChart = async () => {
       if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      pollCount += 1;
       try {
+        const isIntraday = ['30M', '5M', '1H', '1D'].includes(String(activeChartTfRef.current || '').toUpperCase());
+        const shouldRefreshCandles = isIntraday && pollCount % 6 === 0;
         const [quoteRes] = await Promise.all([
           axios.get(`/api/stocks/quote?symbol=${encodeURIComponent(currentSymbol)}&fresh=1&_t=${Date.now()}`, { timeout: 8000, skipCache: true }),
-          fetchCompanyCandles(activeChartTfRef.current, { silent: true })
+          shouldRefreshCandles ? fetchCompanyCandles(activeChartTfRef.current, { silent: true }) : Promise.resolve()
         ]);
         const q = quoteRes.data;
         const rawPrice = q?.currentPrice ?? q?.price;
@@ -428,7 +432,11 @@ export default function CompanyPage() {
   };
 
   if (loading) {
-    return <CompanyPageSkeleton symbol={currentSymbol} />;
+    return (
+      <div className="min-h-[100dvh] w-full overflow-x-clip">
+        <CompanyPageSkeleton symbol={currentSymbol} />
+      </div>
+    );
   }
 
   if (!data) {

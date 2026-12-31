@@ -313,17 +313,36 @@ async function _fetchLiveQuoteInternal(symbol, cleanSym) {
         cleanSym
       ].filter((v, i, a) => a.indexOf(v) === i);
 
-  for (const cand of candidates) {
-    try {
-      const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(cand)}?interval=1d&range=5d`;
-      const res = await axios.get(url, { headers: HEADERS, timeout: 2500 });
-      const result = res.data?.chart?.result?.[0];
+  // Race all candidate suffixes in parallel so BSE-only & US tickers never wait sequentially for .NS to fail
+  const fetchCandidate = async (cand) => {
+    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(cand)}?interval=1d&range=5d`;
+    const res = await axios.get(url, { headers: HEADERS, timeout: 2500 });
+    const result = res.data?.chart?.result?.[0];
+    if (!result || !result.meta || !(result.meta.regularMarketPrice || result.meta.chartPreviousClose)) {
+      throw new Error('No quote meta');
+    }
+    const price = Number((result.meta.regularMarketPrice || result.meta.chartPreviousClose || 0).toFixed(2));
+    if (!(price > 0)) throw new Error('Invalid price');
+    return { cand, result };
+  };
 
-      if (result && result.meta && (result.meta.regularMarketPrice || result.meta.chartPreviousClose)) {
-        const meta = result.meta;
-        const isIndian = cand.endsWith('.NS') || cand.endsWith('.BO') || String(meta.currency || '').toUpperCase() === 'INR';
-        const price = Number((meta.regularMarketPrice || meta.chartPreviousClose || 0).toFixed(2));
-        if (price > 0) {
+  let winner = null;
+  try {
+    if (candidates.length === 1) {
+      winner = await fetchCandidate(candidates[0]);
+    } else {
+      winner = await Promise.any(candidates.map(fetchCandidate));
+    }
+  } catch (_) {
+    winner = null;
+  }
+
+  if (winner) {
+    const { cand, result } = winner;
+    const meta = result.meta;
+    const isIndian = cand.endsWith('.NS') || cand.endsWith('.BO') || String(meta.currency || '').toUpperCase() === 'INR';
+    const price = Number((meta.regularMarketPrice || meta.chartPreviousClose || 0).toFixed(2));
+    if (price > 0) {
           const previousClose = Number((meta.chartPreviousClose || meta.previousClose || price).toFixed(2));
           const change = Number((price - previousClose).toFixed(2));
           const changePercent = previousClose > 0 ? Number(((change / previousClose) * 100).toFixed(2)) : 0;
@@ -410,10 +429,6 @@ async function _fetchLiveQuoteInternal(symbol, cleanSym) {
           return quote;
         }
       }
-    } catch (e) {
-      // Continue to next candidate
-    }
-  }
 
   // Only allow fallback quote for verified master-list symbols during transient upstream outages.
   // For unknown / non-existent symbols, return null so callers respond with 404.

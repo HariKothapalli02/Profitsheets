@@ -2,7 +2,7 @@ import axios from 'axios';
 
 const responseCache = new Map(); // key -> { data, ts }
 const inFlightRequests = new Map(); // key -> Promise
-const SESSION_PREFIX = 'ps_api_swr_v3:';
+const STORAGE_PREFIX = 'ps_api_swr_v4:';
 
 function getCachePolicy(url = '') {
   if (!url || typeof url !== 'string') return { freshMs: 0, swrMs: 0, persist: false };
@@ -10,16 +10,16 @@ function getCachePolicy(url = '') {
     return { freshMs: 0, swrMs: 0, persist: false };
   }
   if (url.startsWith('/api/config/') || url.startsWith('/api/paper-trading/plans')) {
-    return { freshMs: 60 * 1000, swrMs: 5 * 60 * 1000, persist: true };
+    return { freshMs: 60 * 1000, swrMs: 15 * 60 * 1000, persist: true };
   }
   if (url.startsWith('/api/stocks/financials') || url.startsWith('/api/stocks/news') || url.startsWith('/api/stocks/candles')) {
-    return { freshMs: 90 * 1000, swrMs: 10 * 60 * 1000, persist: true };
+    return { freshMs: 90 * 1000, swrMs: 20 * 60 * 1000, persist: true };
   }
   if (url.startsWith('/api/stocks/') || url.startsWith('/api/news')) {
-    return { freshMs: 30 * 1000, swrMs: 3 * 60 * 1000, persist: true };
+    return { freshMs: 30 * 1000, swrMs: 10 * 60 * 1000, persist: true };
   }
   if (url.startsWith('/api/user/orders') || url.startsWith('/api/user/watchlist') || url.startsWith('/api/paper-trading/')) {
-    return { freshMs: 10 * 1000, swrMs: 0, persist: false };
+    return { freshMs: 12 * 1000, swrMs: 60 * 1000, persist: false };
   }
   return { freshMs: 0, swrMs: 0, persist: false };
 }
@@ -29,7 +29,7 @@ function readCachedEntry(cacheKey, persist) {
   if (mem) return mem;
   if (!persist || typeof window === 'undefined') return null;
   try {
-    const raw = window.sessionStorage.getItem(SESSION_PREFIX + cacheKey);
+    const raw = window.localStorage.getItem(STORAGE_PREFIX + cacheKey);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (parsed && typeof parsed.ts === 'number') {
@@ -42,6 +42,30 @@ function readCachedEntry(cacheKey, persist) {
   return null;
 }
 
+function pruneOldStorageEntries() {
+  try {
+    const entries = [];
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const k = window.localStorage.key(i);
+      if (k && k.startsWith(STORAGE_PREFIX)) {
+        try {
+          const parsed = JSON.parse(window.localStorage.getItem(k) || '{}');
+          entries.push({ k, ts: parsed.ts || 0 });
+        } catch {
+          entries.push({ k, ts: 0 });
+        }
+      }
+    }
+    entries.sort((a, b) => a.ts - b.ts);
+    const toRemove = Math.max(5, Math.ceil(entries.length * 0.4));
+    for (let i = 0; i < Math.min(toRemove, entries.length); i++) {
+      window.localStorage.removeItem(entries[i].k);
+    }
+  } catch {
+    // ignore
+  }
+}
+
 function writeCachedEntry(cacheKey, data, persist) {
   const entry = { data, ts: Date.now() };
   responseCache.set(cacheKey, entry);
@@ -49,7 +73,16 @@ function writeCachedEntry(cacheKey, data, persist) {
     try {
       const serialized = JSON.stringify(entry);
       if (serialized.length < 180000) {
-        window.sessionStorage.setItem(SESSION_PREFIX + cacheKey, serialized);
+        try {
+          window.localStorage.setItem(STORAGE_PREFIX + cacheKey, serialized);
+        } catch {
+          pruneOldStorageEntries();
+          try {
+            window.localStorage.setItem(STORAGE_PREFIX + cacheKey, serialized);
+          } catch {
+            // still full, skip
+          }
+        }
       }
     } catch {
       // ignore storage quota errors
@@ -57,23 +90,28 @@ function writeCachedEntry(cacheKey, data, persist) {
   }
 }
 
-export function invalidateUserApiCache() {
+export function invalidateUserApiCache(mutatedUrl = '') {
+  const isConfigOrNewsMutation =
+    !mutatedUrl ||
+    mutatedUrl.startsWith('/api/admin/') ||
+    mutatedUrl.startsWith('/api/config/') ||
+    mutatedUrl.startsWith('/api/news');
+
   for (const key of responseCache.keys()) {
     if (
       key.includes('/api/user/') ||
-      key.includes('/api/config/') ||
-      key.includes('/api/news') ||
-      key.includes('/api/paper-trading/')
+      key.includes('/api/paper-trading/') ||
+      (isConfigOrNewsMutation && (key.includes('/api/config/') || key.includes('/api/news')))
     ) {
       responseCache.delete(key);
     }
   }
-  if (typeof window !== 'undefined') {
+  if (isConfigOrNewsMutation && typeof window !== 'undefined') {
     try {
-      for (let i = window.sessionStorage.length - 1; i >= 0; i--) {
-        const k = window.sessionStorage.key(i);
-        if (k && k.startsWith(SESSION_PREFIX) && (k.includes('/api/config/') || k.includes('/api/news') || k.includes('/api/paper-trading/'))) {
-          window.sessionStorage.removeItem(k);
+      for (let i = window.localStorage.length - 1; i >= 0; i--) {
+        const k = window.localStorage.key(i);
+        if (k && k.startsWith(STORAGE_PREFIX) && (k.includes('/api/config/') || k.includes('/api/news'))) {
+          window.localStorage.removeItem(k);
         }
       }
     } catch {
@@ -184,34 +222,12 @@ export function installApiFastCache() {
 
   axios.post = function cachedPost(url, data, config = {}) {
     if (!config?.skipCache && url === '/api/stocks/batch' && data && Array.isArray(data.symbols)) {
-      const sortedSyms = [...data.symbols].map((s) => String(s).trim().toUpperCase()).sort().join(',');
-      const cacheKey = `POST:/api/stocks/batch:${sortedSyms}`;
-      const cached = responseCache.get(cacheKey);
-      if (cached && Date.now() - cached.ts < 20 * 1000) {
-        return Promise.resolve({
-          data: cached.data,
-          status: 200,
-          statusText: 'OK',
-          headers: {},
-          config,
-          fromCache: true,
-        });
+      const sortedSyms = [...new Set(data.symbols.map((s) => String(s).trim().toUpperCase()).filter(Boolean))].sort().join(',');
+      if (!sortedSyms) {
+        return Promise.resolve({ data: { stocks: [] }, status: 200, statusText: 'OK', headers: {}, config });
       }
-      if (inFlightRequests.has(cacheKey)) {
-        return inFlightRequests.get(cacheKey);
-      }
-      const reqPromise = origPost(url, data, config)
-        .then((res) => {
-          if (res && res.status >= 200 && res.status < 300) {
-            responseCache.set(cacheKey, { data: res.data, ts: Date.now() });
-          }
-          return res;
-        })
-        .finally(() => {
-          inFlightRequests.delete(cacheKey);
-        });
-      inFlightRequests.set(cacheKey, reqPromise);
-      return reqPromise;
+      // Route cacheable batch requests via GET /api/stocks/batch so Vercel Edge CDN + localStorage SWR cache both apply
+      return axios.get(`/api/stocks/batch?symbols=${encodeURIComponent(sortedSyms)}`, config);
     }
 
     const resPromise = origPost(url, data, config);
@@ -223,26 +239,26 @@ export function installApiFastCache() {
         url.startsWith('/api/paper-trading/') ||
         url.startsWith('/api/auth/'))
     ) {
-      resPromise.then(() => invalidateUserApiCache()).catch(() => {});
+      resPromise.then(() => invalidateUserApiCache(url)).catch(() => {});
     }
     return resPromise;
   };
 
   axios.patch = function mutatingPatch(url, data, config) {
     const p = origPatch(url, data, config);
-    p.then(() => invalidateUserApiCache()).catch(() => {});
+    p.then(() => invalidateUserApiCache(url)).catch(() => {});
     return p;
   };
 
   axios.put = function mutatingPut(url, data, config) {
     const p = origPut(url, data, config);
-    p.then(() => invalidateUserApiCache()).catch(() => {});
+    p.then(() => invalidateUserApiCache(url)).catch(() => {});
     return p;
   };
 
   axios.delete = function mutatingDelete(url, config) {
     const p = origDelete(url, config);
-    p.then(() => invalidateUserApiCache()).catch(() => {});
+    p.then(() => invalidateUserApiCache(url)).catch(() => {});
     return p;
   };
 }

@@ -1,4 +1,5 @@
-import React, { useMemo, useState, useEffect, useCallback } from 'react';
+import React, { useMemo, useState, useEffect, useCallback, useRef, startTransition } from 'react';
+import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { getLastScreenSymbol } from '../utils/recentSearches';
@@ -8,20 +9,22 @@ export default function MobileBottomNav() {
   const location = useLocation();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const [lastScreen, setLastScreen] = useState(() => getLastScreenSymbol(user?.id));
+  const lastScreenRef = useRef(getLastScreenSymbol(user?.id));
 
   useEffect(() => {
     const syncLastScreen = () => {
-      setLastScreen(getLastScreenSymbol(user?.id));
+      lastScreenRef.current = getLastScreenSymbol(user?.id);
     };
     syncLastScreen();
     window.addEventListener('last_screen_updated', syncLastScreen);
     return () => window.removeEventListener('last_screen_updated', syncLastScreen);
   }, [user?.id]);
 
+  // Keep `items` referentially stable across symbol changes so MeniscusTabBar never resets mid-animation when opening Screen
+  const isAuthed = Boolean(user);
   const items = useMemo(
     () =>
-      user
+      isAuthed
         ? [
             {
               label: 'Home',
@@ -51,7 +54,8 @@ export default function MobileBottomNav() {
             },
             {
               label: 'Screen',
-              to: `/company/${lastScreen}`,
+              to: '/company',
+              isScreenTab: true,
               matchPrefixes: ['/company'],
               accent: '#009973',
               icon: (
@@ -105,7 +109,8 @@ export default function MobileBottomNav() {
             },
             {
               label: 'Screen',
-              to: `/company/${lastScreen}`,
+              to: '/company',
+              isScreenTab: true,
               matchPrefixes: ['/company'],
               accent: '#009973',
               icon: (
@@ -155,7 +160,7 @@ export default function MobileBottomNav() {
               )
             }
           ],
-    [Boolean(user), lastScreen]
+    [isAuthed]
   );
 
   const getIndexForPath = useCallback(() => {
@@ -174,25 +179,43 @@ export default function MobileBottomNav() {
     setActiveIdx(getIndexForPath());
   }, [getIndexForPath]);
 
-  return (
-    <div className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-[#f9fcfa] border-t border-[#b6ccc1] pb-[env(safe-area-inset-bottom)]">
-      <div className="w-full">
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
+    <div
+      className="md:hidden fixed bottom-0 left-0 right-0 z-[90] pointer-events-none px-2.5 pb-[max(8px,env(safe-area-inset-bottom))] pt-7"
+      style={{
+        transform: 'translate3d(0, 0, 0)',
+        WebkitTransform: 'translate3d(0, 0, 0)',
+        backfaceVisibility: 'hidden',
+        contain: 'layout style'
+      }}
+    >
+      <div className="w-full pointer-events-auto">
         <MeniscusTabBar
           items={items}
           value={activeIdx}
           onChange={(idx) => {
             setActiveIdx(idx);
-            const target = items[idx]?.to;
+            const item = items[idx];
+            const target = item?.isScreenTab
+              ? `/company/${lastScreenRef.current || 'RELIANCE'}`
+              : item?.to;
             if (target && target !== location.pathname) {
-              navigate(target);
+              // Give the spring animation 1 frame to launch cleanly on the compositor before mounting the next route
+              requestAnimationFrame(() => {
+                startTransition(() => {
+                  navigate(target);
+                });
+              });
             }
           }}
           theme="light"
-          height={64}
-          radius={0}
+          height={68}
           ariaLabel="Mobile Navigation Bar"
         />
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

@@ -156,11 +156,12 @@ export default function PaperTradingPage() {
     }
   }, []);
 
-  // Fetch live Nifty 50 & Sensex quotes for the top terminal status strip
+  // Fetch live Nifty 50 & Sensex quotes for the top terminal status strip (paused when tab is hidden)
   useEffect(() => {
     if (!user) return;
     let active = true;
     const loadTopIndices = async () => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
       try {
         const res = await axios.get('/api/stocks/indices');
         if (!active) return;
@@ -384,13 +385,17 @@ export default function PaperTradingPage() {
     const sym = activeStock?.symbol;
     if (!sym) return;
     let isMounted = true;
+    let pollTick = 0;
 
     const pollPaperLive = async () => {
       if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      pollTick += 1;
       try {
+        const isIntraday = ['30M', '5M', '1H', '1D'].includes(String(activeTf || '').toUpperCase());
+        const shouldRefreshCandles = isIntraday && pollTick % 6 === 0;
         const [quoteRes] = await Promise.all([
           axios.get(`/api/stocks/quote?symbol=${encodeURIComponent(sym)}&fresh=1&_t=${Date.now()}`, { timeout: 8000, skipCache: true }),
-          fetchActiveCandles(sym, activeTf, { silent: true })
+          shouldRefreshCandles ? fetchActiveCandles(sym, activeTf, { silent: true }) : Promise.resolve()
         ]);
         const q = quoteRes.data;
         if (!isMounted || !q) return;
@@ -459,7 +464,7 @@ export default function PaperTradingPage() {
     [activeTf, fetchActiveCandles]
   );
 
-  // Fetch Watchlist + Quotes
+  // Fetch per-user Watchlist + Quotes (strictly scoped to the logged-in user; never injects shared defaults)
   const loadWatchlistSidebar = useCallback(async () => {
     setWatchlistLoading(true);
     try {
@@ -469,8 +474,28 @@ export default function PaperTradingPage() {
       } else {
         syms = getStoredWatchlist();
       }
-      const listToLoad = Array.isArray(syms) && syms.length > 0 ? syms : DEFAULT_TERMINAL_SYMBOLS;
-      const qRes = await axios.post('/api/stocks/batch', { symbols: listToLoad });
+      const cleanSyms = Array.isArray(syms) ? syms.filter(Boolean) : [];
+      if (cleanSyms.length === 0) {
+        setWatchlistQuotes([]);
+        // Still ensure the chart loads a default stock even if this user's personal watchlist is empty
+        setActiveStock((prev) => {
+          if (prev) return prev;
+          const fallbackSym = DEFAULT_TERMINAL_SYMBOLS[0] || 'RELIANCE';
+          axios
+            .get(`/api/stocks/quote?symbol=${encodeURIComponent(fallbackSym)}`)
+            .then((r) => {
+              const q = r.data;
+              if (q && q.symbol) {
+                setActiveStock((cur) => cur || q);
+                fetchActiveCandles(q.symbol, '1D');
+              }
+            })
+            .catch(() => {});
+          return prev;
+        });
+        return;
+      }
+      const qRes = await axios.post('/api/stocks/batch', { symbols: cleanSyms });
       const stocks = qRes.data?.stocks || [];
       setWatchlistQuotes(stocks);
       setActiveStock((prev) => {
@@ -487,7 +512,7 @@ export default function PaperTradingPage() {
     } finally {
       setWatchlistLoading(false);
     }
-  }, [user, token, fetchActiveCandles]);
+  }, [user?.id, token, fetchActiveCandles]);
 
   // Fetch Admin Suggestions
   const fetchAdminSuggestions = useCallback(async () => {
@@ -847,7 +872,21 @@ export default function PaperTradingPage() {
   }
 
   const walletBalance = Number(user.walletBalance ?? 0);
-  const sidebarList = sidebarTab === 'WATCHLIST' ? watchlistQuotes : suggestions;
+  const activeSidebarItems = enrichedPositions.map((p) => ({
+    symbol: p.symbol,
+    name: p.name || p.symbol,
+    currentPrice: Number(p.ltp || p.avgPrice || 0),
+    changePercent: Number(p.netChgPct || 0),
+    exchange: p.exchange || 'NSE',
+    currency: p.currencySymbol === '$' ? 'USD' : 'INR',
+    tag: `${p.shares} · ${p.product || 'CNC'}`,
+  }));
+  const sidebarList =
+    railSection === 'watchlist'
+      ? watchlistQuotes
+      : sidebarTab === 'ACTIVE'
+        ? activeSidebarItems
+        : suggestions;
   const activeCurrSym = activeStock?.currency === 'USD' ? '$' : '₹';
 
   const handleSelectPlan = async (plan) => {
@@ -877,7 +916,7 @@ export default function PaperTradingPage() {
         {/* LEFT VERTICAL ICON RAIL (DESKTOP — COMPACT 96px BOLD ICON+LABEL, LOCKED STICKY FULL-HEIGHT) */}
         <nav
           aria-label="Paper Terminal Navigation"
-          className="hidden xl:flex flex-col justify-between items-center w-[96px] shrink-0 ps-paper-card py-2.5 px-1.5 sticky top-[72px] h-[calc(100dvh-92px)] self-start overflow-y-auto no-scrollbar"
+          className="hidden xl:flex flex-col justify-between items-center w-[96px] shrink-0 ps-paper-card border-r border-[#c8dcd3] py-2.5 pr-2 pl-1 sticky top-[72px] h-[calc(100dvh-92px)] self-start overflow-y-auto no-scrollbar"
         >
           <div className="w-full flex flex-col items-center gap-1">
             {[
@@ -1147,11 +1186,10 @@ export default function PaperTradingPage() {
                   </div>
                 ) : (
                   <div className="overflow-x-auto">
-                    <table className="w-full min-w-[780px] text-left border-collapse">
+                    <table className="w-full min-w-[680px] text-left border-collapse">
                       <thead>
                         <tr className="bg-[#f9fcfb] border-b border-[#e4efea] text-[11px] font-semibold text-[#567079]">
-                          <th className="py-2.5 px-4">Actions</th>
-                          <th className="py-2.5 px-3">Instrument</th>
+                          <th className="py-2.5 px-4">Instrument</th>
                           <th className="py-2.5 px-3">Product</th>
                           <th className="py-2.5 px-3 text-right">Qty</th>
                           <th className="py-2.5 px-3 text-right">Avg Price</th>
@@ -1166,14 +1204,7 @@ export default function PaperTradingPage() {
                           const currSym = pos.currencySymbol || '₹';
                           return (
                             <tr key={`${pos.symbol}-${pos.product || 'CNC'}`} className="hover:bg-[#f6fbf8]">
-                              <td className="py-2.5 px-4">
-                                <div className="flex items-center gap-1.5">
-                                  <button type="button" onClick={() => openPaperTrade({ symbol: pos.symbol, name: pos.name, currentPrice: pos.ltp, exchange: pos.exchange }, 'BUY')} className="px-2 py-1 rounded bg-[#009973] text-white text-[10px] font-bold cursor-pointer">BUY</button>
-                                  <button type="button" onClick={() => openPaperTrade({ symbol: pos.symbol, name: pos.name, currentPrice: pos.ltp, exchange: pos.exchange }, 'SELL')} className="px-2 py-1 rounded bg-rose-600 text-white text-[10px] font-bold cursor-pointer">SELL</button>
-                                  <button type="button" onClick={() => handleExitPosition(pos)} className="px-2 py-1 rounded border border-[#d4e3dc] bg-white hover:bg-slate-50 text-[10px] font-bold text-[#142d36] cursor-pointer">Exit</button>
-                                </div>
-                              </td>
-                              <td className="py-2.5 px-3 font-sans font-bold text-[#142d36]">
+                              <td className="py-2.5 px-4 font-sans font-bold text-[#142d36]">
                                 <button type="button" onClick={() => { selectChartStock(pos.symbol); setRailSection('markets'); }} className="hover:text-[#008261] cursor-pointer">
                                   {pos.symbol}
                                 </button>
@@ -1571,39 +1602,49 @@ export default function PaperTradingPage() {
           {/* ROW 1: BALANCED 3-COLUMN WORKSPACE (WATCHLIST | CHART | COMPANY INFO) */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
             {/* LEFT COLUMN (3 cols): WATCHLIST, ADMIN PICKS & SEARCH */}
-            <aside className="lg:col-span-3 ps-paper-card overflow-hidden flex flex-col">
+            <aside className="lg:col-span-3 ps-paper-card lg:border-r lg:border-[#c8dcd3] lg:pr-3 overflow-hidden flex flex-col">
               {/* Soft Pill Tabs Header */}
               <div className="px-3 pt-3 pb-2 flex items-center justify-between gap-1.5 border-b border-[#e4efea]">
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <button
-                    type="button"
-                    onClick={() => setSidebarTab('PICKS')}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
-                      sidebarTab === 'PICKS'
-                        ? 'bg-[#009973] text-white shadow-2xs'
-                        : 'bg-[#f1f7f4] text-[#48626b] hover:bg-[#e4f0ea]'
-                    }`}
-                  >
-                    <Star className="w-3 h-3 shrink-0" />
-                    <span>Admin Picks ({suggestions.length})</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSidebarTab('WATCHLIST')}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
-                      sidebarTab === 'WATCHLIST'
-                        ? 'bg-[#009973] text-white shadow-2xs'
-                        : 'bg-[#f1f7f4] text-[#48626b] hover:bg-[#e4f0ea]'
-                    }`}
-                  >
-                    <span>Watchlist</span>
-                  </button>
-                </div>
+                {railSection === 'watchlist' ? (
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#009973] text-white text-[11px] font-bold whitespace-nowrap">
+                      <Star className="w-3 h-3 shrink-0" />
+                      <span>My Watchlist ({watchlistQuotes.length})</span>
+                    </span>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => setSidebarTab('PICKS')}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                        sidebarTab === 'PICKS'
+                          ? 'bg-[#009973] text-white shadow-2xs'
+                          : 'bg-[#f1f7f4] text-[#48626b] hover:bg-[#e4f0ea]'
+                      }`}
+                    >
+                      <Star className="w-3 h-3 shrink-0" />
+                      <span>Admin Picks ({suggestions.length})</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSidebarTab('ACTIVE')}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                        sidebarTab === 'ACTIVE'
+                          ? 'bg-[#009973] text-white shadow-2xs'
+                          : 'bg-[#f1f7f4] text-[#48626b] hover:bg-[#e4f0ea]'
+                      }`}
+                    >
+                      <span>Active ({enrichedPositions.length})</span>
+                    </button>
+                  </div>
+                )}
                 <button
                   type="button"
                   onClick={() => {
                     loadWatchlistSidebar();
                     fetchAdminSuggestions();
+                    fetchPaperOrders();
                   }}
                   className="p-1.5 rounded-lg bg-[#e6f6ef] hover:bg-[#d2eee2] text-[#008261] transition-colors cursor-pointer shrink-0"
                   title="Refresh quotes"
@@ -1708,11 +1749,17 @@ export default function PaperTradingPage() {
             </p>
           </div>
 
-          {/* Watchlist / Admin Picks Rows */}
+          {/* Watchlist / Active / Admin Picks Rows */}
           <div className="divide-y divide-slate-100 max-h-[260px] lg:max-h-[540px] overflow-y-auto">
             {sidebarList.length === 0 ? (
               <div className="p-6 text-center text-xs text-slate-400">
-                {sidebarTab === 'PICKS' ? 'No admin stock suggestions yet.' : 'Loading watchlist quotes...'}
+                {railSection === 'watchlist'
+                  ? watchlistLoading
+                    ? 'Loading your watchlist...'
+                    : 'Your personal watchlist is empty. Search a stock above and click + to add it.'
+                  : sidebarTab === 'ACTIVE'
+                    ? 'No active paper positions yet.'
+                    : 'No admin stock suggestions yet.'}
               </div>
             ) : (
               sidebarList.map((item) => {
@@ -1793,7 +1840,7 @@ export default function PaperTradingPage() {
 
         {/* CENTER COLUMN (6 cols): LIVE CHART */}
         {showGraph && (
-          <div className={`${showOrderPanel ? 'lg:col-span-6' : 'lg:col-span-9'} ps-paper-card overflow-hidden flex flex-col`}>
+          <div className={`${showOrderPanel ? 'lg:col-span-6 lg:border-r lg:border-[#c8dcd3] lg:pr-3' : 'lg:col-span-9'} ps-paper-card overflow-hidden flex flex-col`}>
                 {activeStock ? (
                   <>
                     <div className="px-4 py-3 border-b border-[#e4efea] flex flex-wrap items-center justify-between gap-2 bg-[#f9fcfb]">
@@ -2036,7 +2083,7 @@ export default function PaperTradingPage() {
           </div>
 
           {/* ROW 2: FULL-WIDTH BOTTOM TERMINAL DOCK (SPANS UNDER WATCHLIST + CHART + COMPANY INFO) */}
-          <div ref={bottomDockRef} className="ps-paper-card overflow-hidden">
+          <div ref={bottomDockRef} className="ps-paper-card border-t border-[#c8dcd3] pt-2 overflow-hidden">
             {/* Terminal Tabs + Live P/L Summary + Hide/Show Graph */}
             <div className="px-3 sm:px-4 pt-2.5 border-b border-[#e4efea] flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2 bg-[#f9fcfb]">
               <div className="flex items-center gap-1 overflow-x-auto no-scrollbar w-full sm:w-auto -mb-px">

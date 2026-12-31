@@ -80,14 +80,27 @@ function getValidInitialToken() {
   }
 }
 
+function getCachedInitialUser(initialToken) {
+  if (!initialToken) return null;
+  try {
+    const raw = localStorage.getItem('ps_user_cache');
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && parsed.id ? parsed : null;
+  } catch (_) {
+    return null;
+  }
+}
+
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null);
   const [token, setToken] = useState(getValidInitialToken);
-  const [loading, setLoading] = useState(true);
+  const [user, setUser] = useState(() => getCachedInitialUser(getValidInitialToken()));
+  const [loading, setLoading] = useState(() => Boolean(getValidInitialToken()) && !getCachedInitialUser(getValidInitialToken()));
   const [sessionExpired, setSessionExpired] = useState(false);
 
   const logout = useCallback((expired = false) => {
     localStorage.removeItem('ps_token');
+    localStorage.removeItem('ps_user_cache');
     delete axios.defaults.headers.common['Authorization'];
     invalidateUserApiCache();
     axios.post('/api/auth/logout', {}, { withCredentials: true }).catch(() => {});
@@ -99,7 +112,11 @@ export function AuthProvider({ children }) {
   const fetchCurrentUser = useCallback(async () => {
     try {
       const res = await axios.get('/api/auth/me', { withCredentials: true });
-      setUser(res.data.user);
+      const freshUser = res.data.user;
+      setUser(freshUser);
+      try {
+        if (freshUser) localStorage.setItem('ps_user_cache', JSON.stringify(freshUser));
+      } catch (_) {}
       setSessionExpired(false);
     } catch (err) {
       const status = err?.response?.status;

@@ -135,10 +135,10 @@ export default function OrdersPage({ onGoToMarkets, modeLock = null }) {
     }
   }, [user]);
 
-  const fetchOrders = async () => {
+  const fetchOrders = async (forceRefresh = false) => {
     setLoading(true);
     try {
-      const res = await axios.get('/api/user/orders', { skipCache: true });
+      const res = await axios.get('/api/user/orders', forceRefresh ? { skipCache: true } : undefined);
       setOrders(res.data.orders || []);
     } catch (err) {
       console.warn('Orders fetch error:', err);

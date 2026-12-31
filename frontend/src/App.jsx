@@ -8,7 +8,7 @@ import KiteSettingsModal from './components/KiteSettingsModal';
 import ScrollToTop from './components/ScrollToTop';
 import ScrollManager from './components/ScrollManager';
 import HeroText from './components/ui/hero-shutter-text';
-import { ReceiptCheckout } from './components/ui/receipt-checkout';
+import { CheckCircle2, X } from 'lucide-react';
 import GoogleAdSlot from './components/GoogleAdSlot';
 import { ADMIN_PORTAL_PATH } from './utils/adminRoute';
 import ErrorBoundary from './components/ErrorBoundary';
@@ -79,13 +79,21 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    let dismissTimer = null;
     const handleOrderReceipt = (e) => {
-      if (e?.detail?.items?.length) {
+      if (e?.detail?.items?.length || e?.detail?.successMessage) {
         setOrderReceipt(e.detail);
+        if (dismissTimer) window.clearTimeout(dismissTimer);
+        dismissTimer = window.setTimeout(() => {
+          setOrderReceipt(null);
+        }, 4200);
       }
     };
     window.addEventListener('ps_order_receipt', handleOrderReceipt);
-    return () => window.removeEventListener('ps_order_receipt', handleOrderReceipt);
+    return () => {
+      window.removeEventListener('ps_order_receipt', handleOrderReceipt);
+      if (dismissTimer) window.clearTimeout(dismissTimer);
+    };
   }, []);
 
   useEffect(() => {
@@ -155,27 +163,52 @@ export default function App() {
         />
       )}
       {orderReceipt && typeof document !== 'undefined' && createPortal(
-        <ErrorBoundary resetKey={orderReceipt?.orderNumber || 'receipt'}>
-          <div
-            className="fixed inset-0 z-[10050] backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto no-scrollbar"
-            style={{ backgroundColor: 'rgba(8, 30, 48, 0.84)' }}
-            onClick={() => setOrderReceipt(null)}
-          >
-            <div onClick={(e) => e.stopPropagation()} className="w-full max-w-[460px] flex justify-center">
-              <ReceiptCheckout
-                items={orderReceipt.items}
-                storeName="PROFITSHEETS"
-                orderNumber={orderReceipt.orderNumber}
-                currency={orderReceipt.currency}
-                locale={orderReceipt.locale}
-                stampLabel={orderReceipt.stampLabel}
-                successMessage={orderReceipt.successMessage}
-                initialPaid={true}
-                onClose={() => setOrderReceipt(null)}
-              />
+        (() => {
+          const item = orderReceipt.items?.[0];
+          const headline = item
+            ? `${item.name}${item.quantity ? ` × ${item.quantity}` : ''}`
+            : (orderReceipt.successMessage || 'Order Executed');
+          const badge = orderReceipt.stampLabel || 'EXECUTED';
+          const subtitle = item?.description || orderReceipt.successMessage || '';
+          return (
+            <div
+              role="status"
+              aria-live="polite"
+              className="fixed top-[74px] left-1/2 -translate-x-1/2 z-[10050] w-[calc(100%-24px)] max-w-[440px] pointer-events-auto"
+            >
+              <div className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-white/95 backdrop-blur-md border border-[#b6dccb] shadow-[0_10px_28px_-10px_rgba(20,45,54,0.2)]">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="w-7 h-7 rounded-full bg-[#dff5eb] text-[#008261] flex items-center justify-center shrink-0">
+                    <CheckCircle2 className="w-4 h-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs sm:text-[13px] font-bold text-[#142d36] truncate">
+                        {headline}
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded-md bg-[#009973] text-white text-[9.5px] font-mono font-bold uppercase tracking-wider shrink-0">
+                        {badge}
+                      </span>
+                    </div>
+                    {subtitle && (
+                      <p className="text-[11px] text-[#567079] truncate mt-0.5">
+                        {subtitle}
+                      </p>
+                    )}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setOrderReceipt(null)}
+                  aria-label="Dismiss notification"
+                  className="p-1 rounded-lg text-[#567079] hover:text-[#142d36] hover:bg-[#edf5f1] transition-colors shrink-0 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
-          </div>
-        </ErrorBoundary>,
+          );
+        })(),
         document.body
       )}
       {/* Global Scroll-to-Top Enforcer on all route changes */}

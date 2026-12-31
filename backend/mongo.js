@@ -714,22 +714,28 @@ export const mongoDao = {
   },
 
   updateOrder: async (id, updates) => {
-    ordersCache.clear();
     allOrdersCache.clear();
     const cleanUpdates = { ...updates, updatedAt: new Date() };
     if (!mongoDao.isConnected()) await initMongoDB();
     if (mongoDao.isConnected()) {
-      return await OrderModel.findOneAndUpdate(
+      const updated = await OrderModel.findOneAndUpdate(
         { id },
         { $set: cleanUpdates },
-        { new: true }
+        { returnDocument: 'after' }
       ).lean();
+      if (updated?.userId) {
+        ordersCache.delete(updated.userId);
+      } else {
+        ordersCache.clear();
+      }
+      return updated;
     }
     const data = readLocal();
     if (!data.trades) data.trades = [];
     const idx = data.trades.findIndex(t => t.id === id);
     if (idx !== -1) {
       data.trades[idx] = { ...data.trades[idx], ...cleanUpdates };
+      if (data.trades[idx]?.userId) ordersCache.delete(data.trades[idx].userId);
       writeLocal(data);
       return data.trades[idx];
     }
@@ -831,10 +837,11 @@ export const mongoDao = {
     if (!mongoDao.isConnected()) await initMongoDB();
     if (mongoDao.isConnected()) {
       try {
-        await FinancialCacheModel.findOneAndUpdate(
+        // Use updateOne so Atlas does not serialize & return the entire 100-300KB document over the wire
+        await FinancialCacheModel.updateOne(
           { symbol: cleanSym },
-          { data: financialsData, updatedAt: new Date() },
-          { upsert: true, new: true }
+          { $set: { data: financialsData, updatedAt: new Date() } },
+          { upsert: true }
         );
       } catch (err) {
         console.warn(`[MongoDB] Error saving financials cache for ${cleanSym}:`, err.message);

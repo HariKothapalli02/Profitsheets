@@ -174,11 +174,21 @@ body::-webkit-scrollbar,
   border-radius: 0 !important;
   box-shadow: none !important;
 }
+/* Paper Trading Terminal: flat containerless soft-mint theme matching all other pages (zero white boxes, zero depth shadows) */
 .ps-paper-card {
-  background-color: #ffffff !important;
-  border: 1px solid #d4e3dc !important;
-  border-radius: 1rem !important;
-  box-shadow: 0 2px 10px -4px rgba(15, 45, 54, 0.06) !important;
+  background-color: transparent !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  transition: background-color 220ms cubic-bezier(0.22, 1, 0.36, 1), border-color 220ms ease;
+}
+.ps-paper-card .bg-\[\#f9fcfb\],
+.ps-paper-card .bg-white:not(.absolute):not(.fixed) {
+  background-color: transparent !important;
+  box-shadow: none !important;
+}
+.ps-paper-card button,
+.ps-paper-card a {
+  transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease, color 180ms ease;
 }
 .ps-app-shell main:not(.ps-standalone-main) :is(button, a).bg-white:not(.fixed) {
   background-color: var(--ps-bg) !important;

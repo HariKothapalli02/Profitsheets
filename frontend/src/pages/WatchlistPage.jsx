@@ -79,11 +79,14 @@ export default function WatchlistPage() {
 
     setLoading(true);
     try {
-      const currentList = await fetchWatchlist(token);
+      // Run watchlist + orders in parallel (breaks serial waterfall)
+      const [currentList, ordersRes] = await Promise.all([
+        fetchWatchlist(token),
+        axios.get('/api/user/orders').catch(() => ({ data: { orders: [] } }))
+      ]);
       setSymbols(currentList);
 
       try {
-        const ordersRes = await axios.get('/api/user/orders');
         const holdings = computeHoldingsFromOrders(ordersRes.data?.orders || [], { realOnly: true });
         const hMap = {};
         holdings.forEach((h) => {
@@ -96,7 +99,7 @@ export default function WatchlistPage() {
 
       if (currentList.length > 0) {
         try {
-          const res = await axios.post('/api/stocks/batch', { symbols: currentList });
+          const res = await axios.get(`/api/stocks/batch?symbols=${encodeURIComponent(currentList.join(','))}`);
           const fetched = Array.isArray(res.data?.stocks) ? res.data.stocks : [];
           setStockDetails(
             fetched.length > 0

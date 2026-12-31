@@ -314,17 +314,32 @@ export default function AdminPage() {
     } catch (_) {}
   }, [isAdmin]);
 
+  const loadedTabsRef = useRef(new Set());
+
+  // Lazy-load only the active admin tab's data instead of firing 9 heavy DB endpoints on initial mount
   useEffect(() => {
     if (!isAdmin) return;
-    loadOverview();
-    loadUsers();
-    loadOrders();
-    loadHomepageConfig();
-    loadSecurityLogs();
-    loadManualNews();
-    loadPaperSuggestions();
-    loadPricingConfig();
-  }, [isAdmin, loadOverview, loadUsers, loadOrders, loadHomepageConfig, loadSecurityLogs, loadManualNews, loadPaperSuggestions, loadPricingConfig]);
+    if (loadedTabsRef.current.has(activeTab)) return;
+    loadedTabsRef.current.add(activeTab);
+
+    if (activeTab === 'overview') {
+      loadOverview();
+    } else if (activeTab === 'users') {
+      loadUsers();
+    } else if (activeTab === 'orders') {
+      loadOrders();
+    } else if (activeTab === 'logs') {
+      loadSecurityLogs();
+    } else if (activeTab === 'news') {
+      loadManualNews();
+    } else if (activeTab === 'paper') {
+      loadPaperSuggestions();
+    } else if (activeTab === 'homepage') {
+      loadHomepageConfig();
+    } else if (activeTab === 'pricing') {
+      loadPricingConfig();
+    }
+  }, [isAdmin, activeTab, loadOverview, loadUsers, loadOrders, loadHomepageConfig, loadSecurityLogs, loadManualNews, loadPaperSuggestions, loadPricingConfig]);
 
   // Debounced search for Paper Trading Suggestions
   useEffect(() => {

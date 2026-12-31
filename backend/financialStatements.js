@@ -8,39 +8,48 @@ const CACHE_TTL = 30 * 60 * 1000;
 let cachedCrumb = null;
 let cachedCookie = null;
 let lastCrumbFetch = 0;
+let inFlightCrumb = null;
 
 export async function getYahooCrumbSession() {
   if (cachedCrumb && cachedCookie && (Date.now() - lastCrumbFetch < 60 * 60 * 1000)) {
     return { crumb: cachedCrumb, cookie: cachedCookie };
   }
 
-  try {
-    const r1 = await axios.get('https://fc.yahoo.com', {
-      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36' },
-      timeout: 5000,
-      validateStatus: () => true
-    });
-    const cookie = r1.headers['set-cookie'] ? r1.headers['set-cookie'].join('; ') : '';
+  if (inFlightCrumb) return inFlightCrumb;
 
-    const r2 = await axios.get('https://query1.finance.yahoo.com/v1/test/getcrumb', {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-        'Cookie': cookie
-      },
-      timeout: 5000
-    });
-    const crumb = r2.data;
+  inFlightCrumb = (async () => {
+    try {
+      const r1 = await axios.get('https://fc.yahoo.com', {
+        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36' },
+        timeout: 4000,
+        validateStatus: () => true
+      });
+      const cookie = r1.headers['set-cookie'] ? r1.headers['set-cookie'].join('; ') : '';
 
-    if (crumb && typeof crumb === 'string' && !crumb.includes('<html')) {
-      cachedCrumb = crumb;
-      cachedCookie = cookie;
-      lastCrumbFetch = Date.now();
-      return { crumb, cookie };
+      const r2 = await axios.get('https://query1.finance.yahoo.com/v1/test/getcrumb', {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+          'Cookie': cookie
+        },
+        timeout: 4000
+      });
+      const crumb = r2.data;
+
+      if (crumb && typeof crumb === 'string' && !crumb.includes('<html')) {
+        cachedCrumb = crumb;
+        cachedCookie = cookie;
+        lastCrumbFetch = Date.now();
+        return { crumb, cookie };
+      }
+    } catch (e) {
+      console.warn('Failed to obtain Yahoo Finance crumb session:', e.message);
     }
-  } catch (e) {
-    console.warn('Failed to obtain Yahoo Finance crumb session:', e.message);
-  }
-  return { crumb: null, cookie: null };
+    return { crumb: null, cookie: null };
+  })().finally(() => {
+    inFlightCrumb = null;
+  });
+
+  return inFlightCrumb;
 }
 
 // Convert large currency values to Crores (₹ Cr.)

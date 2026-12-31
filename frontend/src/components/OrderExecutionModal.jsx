@@ -223,6 +223,22 @@ export default function OrderExecutionModal({
           type: 'success',
           msg: '✓ Order execution confirmed on Zerodha Kite!'
         });
+        window.dispatchEvent(
+          new CustomEvent('ps_order_receipt', {
+            detail: {
+              stampLabel: 'KITE FILLED',
+              successMessage: `${action} ${stock.symbol} confirmed on Zerodha Kite`,
+              items: [
+                {
+                  id: stock.symbol,
+                  name: `${action} ${stock.symbol}`,
+                  description: `Zerodha Kite · ${exchange} · ${product} · ${orderType}`,
+                  quantity: Number(updated.filledQuantity || quantity)
+                }
+              ]
+            }
+          })
+        );
       }
     };
 
@@ -488,6 +504,23 @@ export default function OrderExecutionModal({
       setManualFillQty(Number(quantity));
 
       if (onTradeComplete) onTradeComplete();
+
+      window.dispatchEvent(
+        new CustomEvent('ps_order_receipt', {
+          detail: {
+            stampLabel: 'KITE ORDER',
+            successMessage: `Opening Zerodha Kite for ${action} ${quantity} ${stock.symbol}`,
+            items: [
+              {
+                id: stock.symbol,
+                name: `${action} ${stock.symbol}`,
+                description: `Zerodha Kite · ${exchange} · ${product} · ${orderType}`,
+                quantity: Number(quantity)
+              }
+            ]
+          }
+        })
+      );
 
       // Step B: Submit order form in the same tab so Kite redirects back cleanly to /orders
       const dispatched = dispatchKiteBasket(orderTag, '_self');
