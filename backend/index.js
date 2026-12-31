@@ -89,15 +89,17 @@ const DEFAULT_ALLOWED_ORIGINS = [
   'https://profitsheets.com',
   'https://www.profitsheets.com',
   'https://test.profitsheets.com',
+  'https://dev-api.profitsheets.com',
   'http://localhost:3000',
   'http://localhost:5173',
   'http://127.0.0.1:3000',
   'http://127.0.0.1:5173'
 ];
+const envOrigins = process.env.CORS_ORIGIN || process.env.ALLOWED_ORIGINS || '';
 const allowedOrigins = new Set(
-  (process.env.CORS_ORIGIN
-    ? process.env.CORS_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean)
-    : DEFAULT_ALLOWED_ORIGINS)
+  envOrigins
+    ? envOrigins.split(',').map((o) => o.trim()).filter(Boolean)
+    : DEFAULT_ALLOWED_ORIGINS
 );
 app.use(cors({
   origin: (origin, callback) => {
@@ -117,24 +119,68 @@ app.use((req, res, next) => {
   next();
 });
 
-// Built-in gzip compression for local Node server API JSON > 1KB.
+// 1. Block direct browser address-bar navigation to /api/* -> show 404 Page Not Found instead of raw JSON
+const API_404_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>404 — Page Not Found | ProfitSheets</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f4f8f6;color:#142d36;font-family:system-ui,-apple-system,sans-serif;text-align:center;padding:24px}h1{font-size:64px;margin:0;letter-spacing:-2px;color:#0f2a33}p{color:#567079;margin:10px 0 24px;font-size:15px}a{display:inline-block;padding:10px 22px;border-radius:999px;background:#009973;color:#fff;text-decoration:none;font-weight:600;font-size:14px}</style></head><body><div><h1>404</h1><p>Page not found. The requested resource is not directly accessible.</p><a href="https://test.profitsheets.com/">Back to ProfitSheets</a></div></body></html>`;
+
+app.use((req, res, next) => {
+  if (!req.path.startsWith('/api/')) return next();
+  if (req.path === '/api/health' || req.path === '/api/kite/postback') return next();
+
+  const secFetchMode = String(req.headers['sec-fetch-mode'] || '').toLowerCase();
+  const accept = String(req.headers['accept'] || '').toLowerCase();
+  const hasAppHeader = Boolean(req.headers['x-ps-client']);
+  const isDirectBrowserNav =
+    req.method === 'GET' &&
+    !hasAppHeader &&
+    (secFetchMode === 'navigate' || (accept.includes('text/html') && !accept.includes('application/json')));
+
+  if (isDirectBrowserNav) {
+    const host = String(req.headers.host || '').toLowerCase();
+    const indexPath = path.join(DIST_PATH, 'index.html');
+    res.setHeader('Cache-Control', 'no-store');
+    if (!host.startsWith('dev-api.') && !host.startsWith('api.') && fs.existsSync(indexPath)) {
+      return res.status(404).sendFile(indexPath);
+    }
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    return res.status(404).send(API_404_HTML);
+  }
+  next();
+});
+
+// 2. Opaque payload envelope for ProfitSheets web app requests (hides readable JSON in browser Network tab)
+const PS_CODEC_KEY = Buffer.from('PS_WIRE_MASK_2026_V2', 'utf8');
+function encodeOpaquePayload(obj) {
+  const raw = Buffer.from(JSON.stringify(obj), 'utf8');
+  const masked = Buffer.allocUnsafe(raw.length);
+  for (let i = 0; i < raw.length; i++) {
+    masked[i] = raw[i] ^ PS_CODEC_KEY[i % PS_CODEC_KEY.length];
+  }
+  return { _ps: 1, status: 'ok', p: masked.toString('base64') };
+}
+
+// Built-in gzip compression for local Node server API JSON > 1KB + optional opaque envelope.
 // On Vercel, skip manual gzip so Vercel Edge serves Brotli (smaller & zero Lambda CPU overhead).
 app.use((req, res, next) => {
-  if (process.env.VERCEL) return next();
+  if (!req.path.startsWith('/api')) return next();
+  const useCodec = req.headers['x-ps-codec'] === '1' && req.path !== '/api/health';
   const acceptEnc = String(req.headers['accept-encoding'] || '');
-  if (!acceptEnc.includes('gzip') || !req.path.startsWith('/api')) {
-    return next();
-  }
+  const useGzip = !process.env.VERCEL && acceptEnc.includes('gzip');
+  if (!useCodec && !useGzip) return next();
+
   const origJson = res.json.bind(res);
   res.json = (body) => {
     try {
-      const jsonStr = JSON.stringify(body);
+      const payload = useCodec ? encodeOpaquePayload(body) : body;
+      if (!useGzip) {
+        return origJson(payload);
+      }
+      const jsonStr = JSON.stringify(payload);
       if (jsonStr.length < 1024) {
-        return origJson(body);
+        return origJson(payload);
       }
       zlib.gzip(Buffer.from(jsonStr, 'utf8'), (err, compressed) => {
         if (err || res.headersSent) {
-          return origJson(body);
+          return origJson(payload);
         }
         res.setHeader('Content-Encoding', 'gzip');
         res.setHeader('Content-Type', 'application/json; charset=utf-8');

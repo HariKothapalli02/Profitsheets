@@ -133,10 +133,72 @@ export function prefetchCommonEndpoints() {
   });
 }
 
+const PS_CODEC_KEY = new TextEncoder().encode('PS_WIRE_MASK_2026_V2');
+const utf8Decoder = new TextDecoder('utf-8');
+
+function decodeOpaquePayload(data) {
+  if (!data || typeof data !== 'object' || data._ps !== 1 || typeof data.p !== 'string') {
+    return data;
+  }
+  try {
+    const bin = atob(data.p);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) {
+      bytes[i] = bin.charCodeAt(i) ^ PS_CODEC_KEY[i % PS_CODEC_KEY.length];
+    }
+    return JSON.parse(utf8Decoder.decode(bytes));
+  } catch {
+    return data;
+  }
+}
+
+function isAppApiRequest(url = '') {
+  if (!url || typeof url !== 'string') return false;
+  if (url.startsWith('/api/')) return true;
+  if (typeof window !== 'undefined') {
+    try {
+      const parsed = new URL(url, window.location.origin);
+      return (
+        parsed.pathname.startsWith('/api/') &&
+        (parsed.origin === window.location.origin || parsed.hostname.endsWith('.profitsheets.com'))
+      );
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
 let installed = false;
 export function installApiFastCache() {
   if (installed) return;
   installed = true;
+
+  // Attach client identification + opaque payload codec headers on all ProfitSheets API calls,
+  // and transparently decode opaque wire responses before cache or React sees them.
+  axios.interceptors.request.use((config) => {
+    if (isAppApiRequest(config.url)) {
+      config.headers = config.headers || {};
+      config.headers['X-PS-Client'] = 'profitsheets-web';
+      config.headers['X-PS-Codec'] = '1';
+    }
+    return config;
+  });
+
+  axios.interceptors.response.use(
+    (response) => {
+      if (response && response.data && response.data._ps === 1) {
+        response.data = decodeOpaquePayload(response.data);
+      }
+      return response;
+    },
+    (error) => {
+      if (error?.response?.data && error.response.data._ps === 1) {
+        error.response.data = decodeOpaquePayload(error.response.data);
+      }
+      return Promise.reject(error);
+    }
+  );
 
   const origGet = axios.get.bind(axios);
   const origPost = axios.post.bind(axios);
