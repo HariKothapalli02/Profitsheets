@@ -123,6 +123,16 @@ app.use((req, res, next) => {
 const API_404_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>404 — Page Not Found | ProfitSheets</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f4f8f6;color:#142d36;font-family:system-ui,-apple-system,sans-serif;text-align:center;padding:24px}h1{font-size:64px;margin:0;letter-spacing:-2px;color:#0f2a33}p{color:#567079;margin:10px 0 24px;font-size:15px}a{display:inline-block;padding:10px 22px;border-radius:999px;background:#009973;color:#fff;text-decoration:none;font-weight:600;font-size:14px}</style></head><body><div><h1>404</h1><p>Page not found. The requested resource is not directly accessible.</p><a href="https://test.profitsheets.com/">Back to ProfitSheets</a></div></body></html>`;
 
 app.use((req, res, next) => {
+  const host = String(req.headers.host || '').toLowerCase();
+  const isApiSubdomain = host.startsWith('dev-api.') || host.startsWith('api.');
+
+  // Dedicated API host (dev-api.profitsheets.com) must NEVER serve the frontend website
+  if (isApiSubdomain && !req.path.startsWith('/api/')) {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    return res.status(404).send(API_404_HTML);
+  }
+
   if (!req.path.startsWith('/api/')) return next();
   if (req.path === '/api/health' || req.path === '/api/kite/postback') return next();
 
@@ -135,10 +145,9 @@ app.use((req, res, next) => {
     (secFetchMode === 'navigate' || (accept.includes('text/html') && !accept.includes('application/json')));
 
   if (isDirectBrowserNav) {
-    const host = String(req.headers.host || '').toLowerCase();
     const indexPath = path.join(DIST_PATH, 'index.html');
     res.setHeader('Cache-Control', 'no-store');
-    if (!host.startsWith('dev-api.') && !host.startsWith('api.') && fs.existsSync(indexPath)) {
+    if (!isApiSubdomain && fs.existsSync(indexPath)) {
       return res.status(404).sendFile(indexPath);
     }
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
