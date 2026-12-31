@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { searchScripMaster } from './scripMaster.js';
 
 const HEADERS = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
@@ -591,8 +592,8 @@ export async function searchStocks(query) {
   }
 
   const task = (async () => {
-    // 1. First search our rich local list
-    const localMatches = POPULAR_SYMBOLS.filter(s => 
+    // 1. Search curated popular list + full 15,800+ NSE/BSE scrip master (<2ms local lookup)
+    const popularMatches = POPULAR_SYMBOLS.filter(s => 
       s.symbol.toLowerCase().includes(q) || 
       s.name.toLowerCase().includes(q) ||
       s.sector.toLowerCase().includes(q)
@@ -608,10 +609,11 @@ export async function searchStocks(query) {
         currencySymbol: isIndian ? '₹' : '$'
       };
     });
+    const masterMatches = searchScripMaster(q, 10);
 
     try {
-      const url = `https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(q)}&quotesCount=8&newsCount=0`;
-      const res = await axios.get(url, { headers: HEADERS, timeout: 3500 });
+      const url = `https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(q)}&quotesCount=10&newsCount=0`;
+      const res = await axios.get(url, { headers: HEADERS, timeout: 3000 });
       const quotes = res.data?.quotes || [];
 
       const onlineMatches = quotes
@@ -629,19 +631,26 @@ export async function searchStocks(query) {
           };
         });
 
-      // Merge and deduplicate
+      // Merge & deduplicate: Popular -> Yahoo (rich names + global US stocks) -> Full NSE/BSE Master (covers every Indian listed stock)
       const seen = new Set();
-      const combined = [...localMatches, ...onlineMatches].filter(item => {
-        if (seen.has(item.symbol)) return false;
-        seen.add(item.symbol);
+      const combined = [...popularMatches, ...onlineMatches, ...masterMatches].filter(item => {
+        const key = String(item.symbol || '').toUpperCase();
+        if (!key || seen.has(key)) return false;
+        seen.add(key);
         return true;
       });
 
-      const finalResults = combined.slice(0, 10);
+      const finalResults = combined.slice(0, 12);
       cache.search.set(q, { data: finalResults, ts: Date.now() });
       return finalResults;
     } catch (err) {
-      return localMatches;
+      const seen = new Set();
+      return [...popularMatches, ...masterMatches].filter(item => {
+        const key = String(item.symbol || '').toUpperCase();
+        if (!key || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      }).slice(0, 12);
     }
   })().finally(() => {
     inFlightSearch.delete(q);

@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { lookupAngelToken } from './scripMaster.js';
 
 // Angel One Official Instrument Token Mapping for popular NSE/BSE Equities
 export const ANGEL_TOKENS = {
@@ -50,7 +51,7 @@ export function getAngelSession() {
 export async function fetchAngelMarketQuote(symbol) {
   if (!ANGEL_API_KEY || !angelSession.jwtToken) return null;
   const sym = (symbol || '').trim().toUpperCase().replace('.NS', '').replace('.BO', '');
-  const info = ANGEL_TOKENS[sym];
+  const info = ANGEL_TOKENS[sym] || lookupAngelToken(sym);
   if (!info) return null;
 
   // Headers required by Angel One SmartAPI

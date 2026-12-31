@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { lookupBseScripCode, refreshScripMaster } from './scripMaster.js';
 
 // Map of common symbols to BSE scrip codes
 export const BSE_SCRIP_CODES = {
@@ -43,12 +44,17 @@ const CACHE_TTL = 10 * 60 * 1000; // 10 minutes cache
 export function getBseScripCode(symbol) {
   if (!symbol) return null;
   const clean = symbol.trim().toUpperCase().replace('.NS', '').replace('.BO', '');
-  return BSE_SCRIP_CODES[clean] || null;
+  return BSE_SCRIP_CODES[clean] || lookupBseScripCode(clean) || null;
 }
 
 export async function fetchBseCorporateAnnouncements(symbol) {
   const cleanSym = (symbol || '').trim().toUpperCase().replace('.NS', '').replace('.BO', '');
-  const scripCode = getBseScripCode(cleanSym);
+  let scripCode = getBseScripCode(cleanSym);
+
+  if (!scripCode) {
+    await refreshScripMaster();
+    scripCode = getBseScripCode(cleanSym);
+  }
 
   if (!scripCode) {
     return [];
